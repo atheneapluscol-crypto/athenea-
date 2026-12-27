@@ -8,6 +8,7 @@ import { useLayoutEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api, query } from '@/lib/api';
 import { plain, sentenceCase } from '@/lib/copy';
+import { SITE_URL } from '@/lib/env';
 import { count, plural } from '@/lib/format';
 import { useCategories, useSave, useUnsavedGuard } from '@/lib/hooks';
 import { descendants, flatten, onPage } from '@/lib/tree';
@@ -177,14 +178,12 @@ function Products({ category: c, published }: { category: Category; published: n
 
 /** El enlace como llega a un chat. */
 function Shared({ name, text, image }: { name: string; text: string; image: string | null }) {
-  const [host, setHost] = useState('');
-  useLayoutEffect(() => setHost(window.location.host), []);
   return (
     <figure>
       <figcaption className="mb-1.5 font-medium text-ink">Así llega</figcaption>
       <div className="flex max-w-md gap-3 rounded-2xl rounded-tl-sm bg-canvas p-2">
         <Thumb src={image} className="size-20 rounded-xl border-0! bg-sheet" />
-        <div className="min-w-0 flex-1 py-1 pr-2"><p className="truncate font-semibold text-ink">{name}</p><p className="line-clamp-2 text-xs text-text [overflow-wrap:anywhere]">{text}</p><p className="mt-0.5 truncate text-xs text-muted">{host}</p></div>
+        <div className="min-w-0 flex-1 py-1 pr-2"><p className="truncate font-semibold text-ink">{name}</p><p className="line-clamp-2 text-xs text-text [overflow-wrap:anywhere]">{text}</p><p className="mt-0.5 truncate text-xs text-muted">{new URL(SITE_URL).host}</p></div>
       </div>
     </figure>
   );

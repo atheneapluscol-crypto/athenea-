@@ -3,7 +3,7 @@
 | Carpeta | Qué es |
 |---|---|
 | `apps/api` | Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas con BullMQ) |
-| `apps/web` | Next.js: página pública (`/`) y panel del dueño (`/panel`) |
+| `apps/web` | Next.js: página pública (`/`) y panel del dueño (`/panel`; en producción, en su propio dominio) |
 | `packages/contracts` | Esquemas zod que comparten la API y la web |
 | `deploy` | Producción: nginx, Docker, respaldos |
 
@@ -44,7 +44,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 - Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
 - Una pestaña abierta se entera de que hay otra versión (`/version`) y se actualiza al volver a ella o en el siguiente enlace. En el panel, solo en el siguiente enlace y avisando si hay cambios sin guardar.
 - Para publicar sin cortes, compila aparte, deja en la versión nueva los archivos de `.next/static` de la anterior y cambia al final. Así siguen funcionando las pestañas que ya estaban abiertas.
-- Las guías en PDF se leen dentro de la página. Para eso el almacenamiento (R2) debe permitir `GET` y `PUT` desde la dirección del sitio en su configuración de CORS. Un PDF de otro sitio que no lo permita se ofrece para abrir aparte.
+- Las guías en PDF se leen dentro de la página. Para eso el almacenamiento (R2) debe permitir en su configuración de CORS `GET` desde la dirección de la página, y `GET` y `PUT` desde la del panel. Un PDF de otro sitio que no lo permita se ofrece para abrir aparte.
 - Cada orden y cada página del catálogo tienen su dirección (`/catalogo/menor-precio/2`, ver `src/lib/listing-url.ts`) y se guardan ya hechos. Lo único que se arma en cada visita es una búsqueda (`/buscar?q=…`). No uses `?` para cambiar lo que muestra una página ya hecha: al navegar, Next no lo distingue.
 - Las figuras son archivos (`public/figuras`). Se dibujan en `figures/figures.ts` y se escriben con `npm run figures`.
 - Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
@@ -62,11 +62,11 @@ Se guardan en R2 si está configurado; si no, en `MEDIA_DIR`, que la API entrega
 
 ## Publicar
 
-En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). HTTPS va por delante: Cloudflare o el proxy del servidor.
+En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). Sale a internet por un túnel de Cloudflare, que pone el HTTPS: el servidor no abre ningún puerto web. Antes de la primera vez, prepara lo de "La página y el panel, separados".
 
 ```bash
 cd deploy
-cp .env.example .env                      # dirección y claves
+cp .env.example .env                      # las dos direcciones, la clave del túnel y las demás
 docker compose build api
 docker compose up -d --wait api worker    # la web necesita la API encendida para compilarse
 docker compose build web1
@@ -76,6 +76,27 @@ docker compose up -d
 Para una versión nueva, los mismos pasos. Con solo cambios en la web, `docker compose build web1` y luego `docker compose up -d --no-deps web1`, y después `web2`: siempre queda una atendiendo.
 
 `backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
+
+### La página y el panel, separados
+
+| Dominio | Qué hay |
+|---|---|
+| `atheneaplusdistribuidores.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
+| `panel.atheneaplusdistribuidores.com` | El panel. Cloudflare pide un código al correo del dueño antes de mostrar nada, y después va su contraseña. "Ver en la página" abre en el otro dominio |
+
+La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar y en la vista previa) todo comparte dominio.
+
+En Cloudflare, con el dominio ya allá, una sola vez:
+
+1. **Access, antes que el túnel**, para que el panel nunca quede a la vista: una aplicación *self-hosted* para `panel.atheneaplusdistribuidores.com`, con el código por correo (*One-time PIN*) y una política *Allow* con el correo del dueño y el de quien desarrolla. La sesión, de un mes: así no lo pide a cada rato.
+2. **El túnel**: créalo, copia su clave en `TUNNEL_TOKEN` y dale dos direcciones públicas, la de la página y la del panel, ambas a `http://nginx:80`. En la del panel activa *Protect with Access*: el túnel rechaza lo que no haya pasado por el código.
+3. En el servidor, cierra en el cortafuegos todo menos SSH. nginx ya solo atiende al propio servidor.
+
+Después de publicar, y cada vez que se toque algo de esto, desde cualquier equipo:
+
+```bash
+sh deploy/puertas.sh https://atheneaplusdistribuidores.com https://panel.atheneaplusdistribuidores.com
+```
 
 ## Vista previa en Vercel
 
@@ -140,6 +161,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 
 - Un módulo usa a otro solo por su `index.ts`, sin ciclos (`test/unit/architecture.test.ts` lo exige).
 - Toda ruta exige sesión del panel salvo que declare `@Access('public')`.
+- Lo que sea del panel va en `/admin/…` o `/auth/…`: por eso queda solo en su dominio. `test/integration/puertas.test.ts` recorre todas las rutas y lo exige.
 - Los precios son pesos enteros; `null` es "Consultar". El servidor nunca confía en precios del navegador.
 - Lo que un visitante puede inventar (búsquedas, páginas) se guarda en la caché solo con tope: `{ local: true }`.
 - Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché.

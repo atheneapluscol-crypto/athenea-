@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
-import cors from '@fastify/cors';
 import etag from '@fastify/etag';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
@@ -16,6 +15,7 @@ import { ErrorFilter } from './platform/http.js';
 
 const MEDIA = '/media/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+const PANEL_ROUTE = /^\/(admin|auth)(\/|$)/;
 
 export const createAdapter = (trustedProxies: string[]) => new FastifyAdapter({ trustProxy: trustedProxies.length ? trustedProxies : false, bodyLimit: 1024 * 1024, requestTimeout: 30_000 });
 
@@ -30,7 +30,6 @@ export async function setUp(app: NestFastifyApplication, redis?: Redis): Promise
 
   await app.register(helmet);
   await app.register(cookie);
-  await app.register(cors, { origin: config.WEB_ORIGINS, credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 } });
   await app.register(etag);
   await app.register(rateLimit, {
@@ -47,10 +46,12 @@ export async function setUp(app: NestFastifyApplication, redis?: Redis): Promise
     // También termina si el visitante se va antes de la respuesta
     reply.raw.once('close', () => { inFlight--; });
   });
-  // Segunda barrera contra CSRF, además de SameSite: otra web no puede escribir con la sesión del usuario
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
-    const { origin } = req.headers;
-    if (origin && !SAFE.has(req.method) && !config.WEB_ORIGINS.includes(origin)) {
+    const { origin, host } = req.headers, panel = PANEL_ROUTE.test(req.routeOptions.url ?? '') ? config.PANEL_URL : undefined;
+    // Desde el dominio de la página, las rutas del panel responden igual que una que no existe. nginx ya las tapa; esto cubre lo que se le escape
+    if (panel && host !== panel.host) return reply.callNotFound();
+    // Segunda barrera contra CSRF, además de SameSite: otra web no puede escribir con la sesión del usuario. La página pública tampoco
+    if (origin && !SAFE.has(req.method) && !(panel ? [panel.origin] : config.WEB_ORIGINS).includes(origin)) {
       return reply.status(403).send({ statusCode: 403, message: 'Origen no permitido' });
     }
   });

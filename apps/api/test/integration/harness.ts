@@ -42,7 +42,8 @@ export async function startApp() {
       const found: { method: Method; path: string }[] = [], stack: string[] = [];
       for (const line of app.getHttpAdapter().getInstance().printRoutes({ commonPrefix: false }).split('\n')) {
         const m = /^([│\s]*)[├└]── (\S*)(?: \(([A-Z, ]+)\))?/.exec(line);
-        if (!m) continue;
+        // `*` son los archivos de /media/, que el listado muestra sin su carpeta: no es una ruta de la API
+        if (!m || m[2] === '*') continue;
         stack.length = m[1]!.length / 4; stack.push(m[2]!);
         for (const method of m[3]?.split(', ') ?? []) if (method !== 'HEAD' && method !== 'OPTIONS') found.push({ method: method as Method, path: stack.join('').replace(/:\w+\|/g, '') });
       }

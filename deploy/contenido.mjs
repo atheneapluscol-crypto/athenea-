@@ -4,6 +4,9 @@
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs bajar contenido.json
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs subir contenido.json
 //
+// En producción se corre en el mismo servidor, con API=http://127.0.0.1:4000 y PANEL=panel.atheneaplusdistribuidores.com:
+// las rutas del panel solo existen con ese nombre, y desde afuera Cloudflare pide además el código del correo.
+//
 // Las líneas de contacto van en `channels`, en el orden en que se ofrecen:
 //   { "app": "whatsapp", "name": "Soporte principal", "phone": "300 123 4567" }
 //   { "app": "telegram", "name": "Soporte principal", "url": "https://t.me/usuario" }   con usuario, el mensaje llega escrito; con invitación a un grupo, no
@@ -11,14 +14,20 @@
 //
 // Subir solo cambia las partes que son distintas a las que ya hay, y dice cuáles. Con PROBAR=1 las dice sin tocar nada.
 import { readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 
-const { API, CORREO, CLAVE, PROBAR } = process.env, [, , action, file] = process.argv;
+const { API, PANEL, CORREO, CLAVE, PROBAR } = process.env, [, , action, file] = process.argv;
 if (!API || !file || !['bajar', 'subir'].includes(action)) { console.error('Uso: API=… CORREO=… CLAVE=… node deploy/contenido.mjs bajar|subir <archivo.json>'); process.exit(2); }
 
-async function call(path, init = {}) {
-  const res = await fetch(API.replace(/\/$/, '') + path, { ...init, headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers } }), text = await res.text();
-  if (!res.ok) throw new Error(`${path} respondió ${res.status}: ${text.slice(0, 600)}`);
-  return { res, data: text ? JSON.parse(text) : null };
+// Con `fetch` no se puede escribir el nombre del dominio (Host)
+async function call(path, { method = 'GET', body, cookie } = {}) {
+  const res = await new Promise((done, fail) => (API.startsWith('https') ? https : http).request(API.replace(/\/$/, '') + path, {
+    method, headers: { ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } : {}), ...(cookie ? { cookie } : {}), ...(PANEL ? { host: PANEL } : {}) },
+  }, done).on('error', fail).end(body));
+  const text = (await res.setEncoding('utf8').toArray()).join('');
+  if (res.statusCode >= 300) throw new Error(`${path} respondió ${res.statusCode}: ${text.slice(0, 600)}`);
+  return { cookies: res.headers['set-cookie'] ?? [], data: text ? JSON.parse(text) : null };
 }
 // Mismo contenido aunque las llaves vengan en otro orden
 const flat = (v) => (Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, flat(v[k])])) : v);
@@ -32,6 +41,6 @@ if (unknown.length) throw new Error(`Estas partes no existen: ${unknown.join(', 
 if (!changed.length || PROBAR) { console.log(changed.length ? `Cambiaría: ${changed.join(', ')}` : 'Nada que cambiar'); process.exit(); }
 if (!CORREO || !CLAVE) throw new Error('Faltan CORREO y CLAVE de alguien con acceso al panel');
 const login = await call('/auth/login', { method: 'POST', body: JSON.stringify({ email: CORREO, password: CLAVE }) });
-const cookie = login.res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-for (const key of changed) { await call(`/admin/site/${key}`, { method: 'PUT', headers: { cookie }, body: JSON.stringify(next[key]) }); console.log(`Actualizado: ${key}`); }
-await call('/auth/logout', { method: 'POST', headers: { cookie } }).catch(() => undefined);
+const cookie = login.cookies.map((c) => c.split(';')[0]).join('; ');
+for (const key of changed) { await call(`/admin/site/${key}`, { method: 'PUT', cookie, body: JSON.stringify(next[key]) }); console.log(`Actualizado: ${key}`); }
+await call('/auth/logout', { method: 'POST', cookie }).catch(() => undefined);

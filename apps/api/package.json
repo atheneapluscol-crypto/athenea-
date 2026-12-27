@@ -21,7 +21,6 @@
   "dependencies": {
     "@athenea/contracts": "^0.1.0",
     "@fastify/cookie": "^11.1.6",
-    "@fastify/cors": "^11.4.3",
     "@fastify/etag": "^6.2.2",
     "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.10",

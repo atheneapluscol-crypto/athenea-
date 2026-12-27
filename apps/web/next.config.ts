@@ -8,7 +8,7 @@ const VERSION = (process.env.BUILD_STAMP ??= Date.now().toString(36));
 export default {
   poweredByHeader: false,
   agentRules: false,
-  env: { VERSION },
+  env: { VERSION, SITE_URL: process.env.SITE_URL ?? 'http://localhost:3100' },
   // Las fotos ya vienen preparadas en varios tamaños: nada se convierte mientras alguien espera
   images: { unoptimized: true },
   // Las páginas ya hechas viven en memoria, con tope. En disco no: cada dirección inventada por un robot dejaría archivos para siempre. Vercel las guarda a su manera

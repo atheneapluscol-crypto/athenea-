@@ -8,6 +8,8 @@ const Env = z.object({
   DATABASE_POOL: z.coerce.number().int().min(1).max(100).default(15),
   REDIS_URL: z.string().min(1),
   WEB_ORIGINS: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
+  /** Dirección propia del panel. Con ella, sus rutas solo existen en ese dominio. Sin ella (al desarrollar), panel y página comparten el mismo. */
+  PANEL_URL: z.url().transform((v) => new URL(v)).optional().or(z.literal('').transform(() => undefined)),
   /** IP o rangos CIDR del proxy, separados por coma. Sin esto todos los usuarios compartirían la IP del proxy. */
   TRUSTED_PROXIES: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   /** Dirección interna de la web, o de cada copia separada por coma: la API les avisa cuándo rehacer sus páginas. */
