@@ -120,6 +120,7 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |
+| `tasks` | Pendientes del equipo en el calendario del panel; no salen en la página |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Consulta por WhatsApp: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |

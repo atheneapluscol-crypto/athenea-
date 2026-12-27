@@ -1,6 +1,6 @@
 import type { LiveSession } from '@athenea/contracts';
 import { describe, expect, it } from 'vitest';
-import { addDays, calendarFile, canJoin, countdown, dayKey, fromField, googleCalendar, isLive, longDate, monthGrid, monthName, onDay, parseTime, platform, shiftMonth, timeRange, toField, upcoming } from '@/lib/live';
+import { addDays, calendarFile, canJoin, countdown, dayKey, fromField, googleCalendar, isLive, longDate, monthGrid, monthName, parseTime, platform, shiftMonth, timeRange, toField, upcoming } from '@/lib/live';
 
 const session = (startsAt: string, minutes = 60, over: Partial<LiveSession> = {}): LiveSession => ({ id: startsAt, title: 'Vender streaming', description: null, host: null, joinUrl: null, startsAt, minutes, ...over });
 const at = (iso: string) => Date.parse(iso);
@@ -52,7 +52,6 @@ describe('programar desde el panel', () => {
     expect(['', 'tarde', '25', '7:75', '13 pm', '0 am', '7 x'].map(parseTime)).toEqual(Array(7).fill(null));
   });
   it('cambia de día sin mover la hora', () => {
-    expect(at(onDay(S.startsAt, '2027-03-01'))).toBe(at('2027-03-01T19:00:00-05:00'));
     expect([addDays('2027-01-31', 1), addDays('2027-01-01', -1), addDays('2027-01-07', 21)]).toEqual(['2027-02-01', '2026-12-31', '2027-01-28']);
   });
   it('reconoce por dónde es la llamada', () => {

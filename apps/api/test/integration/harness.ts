@@ -30,7 +30,7 @@ export async function startApp() {
   return {
     app, db, redis, call, cookieOf,
     async reset() {
-      await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs, images, live_sessions, referrals CASCADE`;
+      await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs, images, live_sessions, tasks, referrals CASCADE`;
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };

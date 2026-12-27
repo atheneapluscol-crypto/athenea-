@@ -82,8 +82,6 @@ export function parseTime(text: string): string | null {
 /** "7 p. m." */
 export const timeName = (value: string) => clock(value);
 export const addDays = (day: string, by: number) => new Date(Date.parse(day) + by * DAY).toISOString().slice(0, 10);
-/** La misma sesión otro día, a la misma hora. */
-export const onDay = (iso: string, day: string) => fromField(`${day}T${toField(iso).slice(11)}`);
 
 /** Por dónde es la llamada, para confirmar que se pegó el enlace que era. */
 export function platform(url: string): string | null {

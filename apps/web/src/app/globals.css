@@ -95,6 +95,9 @@
   @media (pointer: coarse) { font-size: 1rem; }
 }
 
+/* Mientras se arrastra algo en el calendario */
+[data-dragging] * { cursor: grabbing !important; user-select: none; }
+
 dialog::backdrop { background: oklch(0.24 0.045 262 / 0.35); }
 dialog[open] { animation: aparecer 180ms var(--ease-out); }
 .menu { animation: aparecer 150ms var(--ease-out); }

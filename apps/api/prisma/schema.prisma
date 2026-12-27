@@ -216,9 +216,25 @@ model LiveSession {
   startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
   minutes     Int
   joinUrl     String?  @map("join_url")
+  // Las que se programaron juntas, una por semana
+  seriesId    String?  @map("series_id") @db.Uuid
 
   @@index([startsAt])
+  @@index([seriesId, startsAt])
   @@map("live_sessions")
+}
+
+/// Un pendiente del equipo en el calendario del panel. Nunca sale en la página
+model Task {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  title     String
+  day       String   @db.VarChar(10)
+  time      String?  @db.VarChar(5)
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([done, day])
+  @@map("tasks")
 }
 
 model Referral {

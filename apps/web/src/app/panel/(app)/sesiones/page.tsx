@@ -1,3 +1,3 @@
-import { LivePlanner } from '@/components/live-planner';
+import { Planner } from '@/components/agenda/planner';
 
-export default function LiveSessions() { return <LivePlanner />; }
+export default function LiveSessions() { return <Planner />; }

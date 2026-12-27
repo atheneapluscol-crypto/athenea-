@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Post, Put, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { CourseInput, LessonInput, LiveSessionCreate, LiveSessionInput, ReorderInput, SurveyAnswer, VisitInput } from '@athenea/contracts';
+import { CourseInput, LessonInput, LiveSessionCreate, LiveSessionRemove, LiveSessionUpdate, ReorderInput, SurveyAnswer, VisitInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { MediaModule } from '../media/index.js';
@@ -52,8 +52,8 @@ class AdminLiveController {
   constructor(private readonly live: LiveService) {}
   @Get() list() { return this.live.adminList(); }
   @Post() create(@Body(zod(LiveSessionCreate)) body: z.output<typeof LiveSessionCreate>) { return this.live.create(body); }
-  @Put(':id') update(@Param('id', uuid) id: string, @Body(zod(LiveSessionInput)) body: z.output<typeof LiveSessionInput>) { return this.live.update(id, body); }
-  @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.live.remove(id); }
+  @Put(':id') update(@Param('id', uuid) id: string, @Body(zod(LiveSessionUpdate)) body: z.output<typeof LiveSessionUpdate>) { return this.live.update(id, body); }
+  @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string, @Query(zod(LiveSessionRemove)) query: z.output<typeof LiveSessionRemove>) { return this.live.remove(id, query.following); }
 }
 
 @Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController, LiveController, AdminLiveController], providers: [TrainingService, ProgressService, LiveService], exports: [TrainingService] })

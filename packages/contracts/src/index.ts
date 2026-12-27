@@ -152,6 +152,18 @@ export const LiveSessionInput = z.object({
 export const LiveSessionCreate = LiveSessionInput.extend({ weeks: z.number().int().min(1).max(26).default(1) });
 export interface LiveSession { id: string; title: string; description: string | null; host: string | null; startsAt: string; minutes: number; joinUrl: string | null }
 
+/** `following`: las que siguen en la misma serie toman los mismos datos, y se corren lo mismo si cambió la hora o el día. */
+export const LiveSessionUpdate = LiveSessionInput.extend({ following: z.boolean().default(false) });
+export const LiveSessionRemove = z.object({ following: z.stringbool().default(false) });
+/** Lo que además ve el panel. `seriesId` une a las que se programaron juntas, una por semana. */
+export interface AdminLiveSession extends LiveSession { seriesId: string | null }
+
+/** Un pendiente del equipo, solo en el panel. Sin hora es de todo el día. Día y hora son los de Colombia, tal como se escriben. */
+export const TaskInput = z.object({
+  title: text(200), day: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullish().transform((v) => v ?? null), done: z.boolean().default(false),
+});
+export interface Task { id: string; title: string; day: string; time: string | null; done: boolean }
+
 // ---------- Referidos ----------
 /** Un distribuidor presenta a alguien que quiere vender. Ninguno de los dos necesita cuenta. */
 export const ReferralInput = z.object({

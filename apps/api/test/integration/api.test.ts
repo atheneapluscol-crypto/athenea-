@@ -486,6 +486,25 @@ describe('sesiones en línea', () => {
     expect((await h.call('GET', '/training/live')).body.map((s: { title: string }) => s.title)).toEqual(['Nuevo título', session.title]);
   });
 
+  it('las de una serie se cambian o se borran juntas, solo de ahí en adelante', async () => {
+    const { cookie } = await h.admin(), all = async () => (await h.call('GET', '/admin/training/live', { cookie })).body as { id: string; title: string; startsAt: string; joinUrl: string }[];
+    await h.call('POST', '/admin/training/live', { cookie, body: { ...session, joinUrl: null, weeks: 4 } });
+    await h.call('POST', '/admin/training/live', { cookie, body: { ...session, title: 'Otra', startsAt: '2099-01-20T10:00:00-05:00' } });
+    const second = (await all())[1]!;
+    // Un día y media hora más tarde, con enlace: las dos que siguen se corren igual; la primera y la de otra serie, no
+    expect((await h.call('PUT', `/admin/training/live/${second.id}`, { cookie, body: { ...session, title: 'Nueva', startsAt: '2099-01-15T19:30:00-05:00', following: true } })).status).toBe(200);
+    expect((await all()).map((s) => [s.title, s.startsAt.slice(0, 16), Boolean(s.joinUrl)])).toEqual([
+      [session.title, '2099-01-08T00:00', false], ['Nueva', '2099-01-16T00:30', true], ['Otra', '2099-01-20T15:00', true], ['Nueva', '2099-01-23T00:30', true], ['Nueva', '2099-01-30T00:30', true],
+    ]);
+    expect((await h.call('GET', '/training/live')).body[0]).not.toHaveProperty('seriesId');
+    // Sin pedirlo, cambia solo esa
+    await h.call('PUT', `/admin/training/live/${second.id}`, { cookie, body: { ...session, title: 'Sola', startsAt: second.startsAt } });
+    expect((await all()).filter((s) => s.title === 'Sola')).toHaveLength(1);
+    expect((await h.call('DELETE', `/admin/training/live/${second.id}?following=true`, { cookie })).status).toBe(204);
+    expect((await all()).map((s) => s.title)).toEqual([session.title, 'Otra']);
+    expect((await h.call('PUT', `/admin/training/live/${second.id}`, { cookie, body: session })).status).toBe(404);
+  });
+
   it('lo muy viejo sale de la página pero no del panel, y valida la fecha y el enlace', async () => {
     const { cookie } = await h.admin(), day = 86_400_000, at = (days: number) => new Date(Date.now() + days * day).toISOString();
     for (const [title, days] of [['ayer', -2], ['vieja', -60], ['luego', 9], ['pronto', 1]] as const) await h.call('POST', '/admin/training/live', { cookie, body: { ...session, title, startsAt: at(days) } });
@@ -493,6 +512,22 @@ describe('sesiones en línea', () => {
     expect(names((await h.call('GET', '/training/live')).body)).toEqual(['ayer', 'pronto', 'luego']);
     expect(names((await h.call('GET', '/admin/training/live', { cookie })).body)).toEqual(['pronto', 'luego', 'ayer', 'vieja']);
     for (const bad of [{ startsAt: 'mañana' }, { startsAt: '2099-01-07T19:00' }, { joinUrl: 'javascript:alert(1)' }, { minutes: 0 }, { weeks: 99 }]) expect((await h.call('POST', '/admin/training/live', { cookie, body: { ...session, ...bad } })).status).toBe(400);
+  });
+});
+
+describe('pendientes', () => {
+  it('se anotan, se mueven, se marcan y se borran; solo el equipo los ve', async () => {
+    const { cookie } = await h.admin(), list = async () => (await h.call('GET', '/admin/tasks', { cookie })).body;
+    const task = (await h.call('POST', '/admin/tasks', { cookie, body: { title: ' Preparar diapositivas ', day: '2099-01-07' } })).body;
+    expect(task).toMatchObject({ title: 'Preparar diapositivas', day: '2099-01-07', time: null, done: false });
+    await h.call('POST', '/admin/tasks', { cookie, body: { title: 'Antes', day: '2020-01-01', time: '09:30' } });
+    await h.call('POST', '/admin/tasks', { cookie, body: { title: 'Hecho hace años', day: '2020-01-01', done: true } });
+    expect((await list()).map((t: { title: string }) => t.title)).toEqual(['Antes', 'Preparar diapositivas']);
+    expect((await h.call('PUT', `/admin/tasks/${task.id}`, { cookie, body: { ...task, day: '2099-01-09', time: '15:00', done: true } })).body).toMatchObject({ day: '2099-01-09', time: '15:00', done: true });
+    for (const bad of [{ title: '' }, { day: '2099-02-31' }, { day: 'mañana' }, { time: '25:00' }]) expect((await h.call('POST', '/admin/tasks', { cookie, body: { title: 'x', day: '2099-01-07', ...bad } })).status).toBe(400);
+    expect((await h.call('GET', '/admin/tasks')).status).toBe(401);
+    expect((await h.call('DELETE', `/admin/tasks/${task.id}`, { cookie })).status).toBe(204);
+    expect(await list()).toHaveLength(1);
   });
 });
 

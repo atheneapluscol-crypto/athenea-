@@ -56,6 +56,7 @@ export function describeAudit(method: string, path: string): string {
     if (last === 'order') return 'Reordenó los videos y las guías';
     return `${verb} ${section === 'lessons' || extra === 'lessons' ? 'un video o una guía' : 'una capacitación'}`;
   }
+  if (area === 'tasks') return method === 'POST' ? 'Anotó un pendiente' : `${verb} un pendiente`;
   if (area === 'users') return id === 'reset-link' ? 'Generó un enlace de acceso' : method === 'POST' ? 'Agregó a una persona al equipo' : 'Cambió el acceso de una persona';
   if (area === 'media') return 'Subió un archivo';
   return `${method} ${path}`;
