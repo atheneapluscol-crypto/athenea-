@@ -3,6 +3,7 @@ import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contract
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
+import { since } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/whatsapp.js';
 import { whatsappUrl } from '../../src/platform/text.js';
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
@@ -139,3 +140,9 @@ describe('contratos', () => {
 });
 
 it('la configuración falla al arrancar nombrando lo que falta', () => expect(() => loadConfig({})).toThrow(/DATABASE_URL/));
+
+it('el día de una consulta es el de Colombia, no el del servidor', () => {
+  // 2:00 del 28 en UTC son las 9 de la noche del 27 en Colombia
+  const now = Date.parse('2026-12-28T02:00:00Z');
+  expect([since('TODAY', now), since('WEEK', now), since('MONTH', now)].map((d) => d.toISOString())).toEqual(['2026-12-27T05:00:00.000Z', '2026-12-21T05:00:00.000Z', '2026-11-28T05:00:00.000Z']);
+});

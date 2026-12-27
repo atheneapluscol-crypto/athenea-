@@ -40,7 +40,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const groups: { label: string; items: Item[] }[] = [
     { label: 'Negocio', items: [
       { href: '/panel', label: 'Resumen', icon: IconHome },
-      { href: '/panel/consultas', label: 'Consultas', icon: IconBrandWhatsapp, badge: data?.orders.NEW, badgeLabel: 'nuevas' },
+      { href: '/panel/consultas', label: 'Consultas', icon: IconBrandWhatsapp },
       { href: '/panel/referidos', label: 'Referidos', icon: IconUserPlus, badge: data?.referrals.NEW, badgeLabel: 'nuevos' },
       { href: '/panel/productos', label: 'Productos', icon: IconPackage, badge: data?.products.DRAFT, badgeLabel: 'por revisar' },
       { href: '/panel/categorias', label: 'Categorías', icon: IconCategory },

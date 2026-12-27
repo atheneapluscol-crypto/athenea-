@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import { REDIS } from '../../platform/cache.service.js';
 import { Access, zod, type Req } from '../../platform/http.js';
 import { PrismaService } from '../../platform/prisma.service.js';
+import { OrdersModule, OrdersService } from '../orders/index.js';
 
 /** Registra quién cambió qué en el panel. Guarda los nombres de los campos, nunca sus valores. */
 @Injectable()
@@ -30,29 +31,22 @@ class AuditInterceptor implements NestInterceptor {
 
 @Controller('admin') @Access('admin')
 class BackofficeController {
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService, private readonly orders: OrdersService) {}
 
   @Get('dashboard')
   async dashboard() {
-    const since = new Date(Date.now() - 30 * 86_400_000);
-    const [products, noPrice, noImage, orders, referrals, last30, sales, top] = await Promise.all([
+    const [products, noPrice, noImage, referrals, orders] = await Promise.all([
       this.db.product.groupBy({ by: ['status'], _count: true }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, variants: { some: { price: null } } } }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, imageUrls: { isEmpty: true } } }),
-      this.db.order.groupBy({ by: ['status'], _count: true }),
       this.db.referral.groupBy({ by: ['status'], _count: true }),
-      this.db.order.count({ where: { createdAt: { gte: since } } }),
-      this.db.order.aggregate({ where: { status: 'COMPLETED', createdAt: { gte: since } }, _sum: { total: true }, _count: true }),
-      this.db.$queryRaw<{ name: string; count: number }[]>`
-        SELECT i.product_name AS name, count(DISTINCT i.order_id)::int AS count FROM order_items i JOIN orders o ON o.id = i.order_id
-        WHERE o.created_at >= ${since} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 6`,
+      this.orders.overview(),
     ]);
     const counts = (rows: { status: string; _count: number }[]) => Object.fromEntries(rows.map((r) => [r.status, r._count]));
     return {
       products: { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0, ...counts(products), noPrice, noImage },
-      orders: { NEW: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0, ...counts(orders) },
+      orders,
       referrals: { NEW: 0, CONTACTED: 0, JOINED: 0, DISCARDED: 0, ...counts(referrals) },
-      last30Days: { orders: last30, sold: sales._count, soldTotal: Number(sales._sum.total ?? 0), topProducts: top },
     };
   }
 
@@ -84,5 +78,5 @@ class HealthController {
   }
 }
 
-@Module({ controllers: [BackofficeController, HealthController], providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }] })
+@Module({ imports: [OrdersModule], controllers: [BackofficeController, HealthController], providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }] })
 export class BackofficeModule {}

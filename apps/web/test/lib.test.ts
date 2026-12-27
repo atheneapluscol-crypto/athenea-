@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, cop, describeAudit, parseCop, plural, priceRange } from '../src/lib/format';
+import { ago, cop, describeAudit, pastDay, parseCop, plural, priceRange } from '../src/lib/format';
 import { descendants, flatten } from '../src/lib/tree';
 import type { Category } from '../src/lib/types';
 
@@ -31,4 +31,8 @@ it('la actividad se lee como una frase', () => {
     'Editó un producto', 'Editó varios productos a la vez', 'Eliminó una categoría', 'Aplicó una carga masiva', 'Subió un archivo de productos', 'Editó la portada', 'Cambió el estado de una consulta',
     'Creó un video o una guía', 'Reordenó los videos y las guías', 'Editó una capacitación', 'Eliminó un video o una guía', 'Agregó a una persona al equipo', 'Generó un enlace de acceso',
   ]);
+});
+it('el día de una consulta se dice como lo diría una persona', () => {
+  const now = Date.parse('2027-01-02T03:00:00Z'); // 1 de enero, 10 p. m. en Colombia
+  expect(['2027-01-01T15:00:00Z', '2027-01-01T03:00:00Z', '2026-12-25T15:00:00Z'].map((d) => pastDay(d, now))).toEqual(['Hoy', 'Ayer', 'Viernes 25 de diciembre de 2026']);
 });

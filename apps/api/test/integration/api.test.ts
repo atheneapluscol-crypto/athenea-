@@ -211,17 +211,22 @@ describe('pedidos', () => {
     expect((await h.call('DELETE', `/admin/catalog/products/${product.id}`, { cookie: admin.cookie })).status).toBe(204);
     expect((await h.call('GET', '/admin/orders', { cookie: admin.cookie })).body.items[0].items[0]).toMatchObject({ productName: 'NETFLIX PANTALLA', unitPrice: 8000 });
   });
-  it('consulta sin nombre ni cuenta, y el dueño la ve y la cierra', async () => {
+  it('consulta sin nombre ni cuenta, y al dueño le queda el registro', async () => {
     const { product, admin } = await catalog();
     const res = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items: [{ variantId: product.variants[0].id, quantity: 1 }] } });
     expect(res.status).toBe(201);
     expect(new URL(res.body.whatsappUrl).searchParams.get('text')).toMatch(/^Hola ATHENEA\+\. Me interesa/);
-    const { items, counts } = (await h.call('GET', '/admin/orders?status=NEW', admin)).body;
-    expect([items.length, counts.NEW]).toEqual([1, 1]);
+    // Otra de hace 10 días: cuenta en el mes, no en la semana
+    const old = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items: [{ variantId: product.variants[0].id, quantity: 1 }] } });
+    await h.db.order.update({ where: { code: old.body.code }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+    const list = async (query = '') => (await h.call('GET', `/admin/orders${query}`, admin)).body;
+    const today = await list('?period=TODAY');
+    expect(today).toMatchObject({ total: 1, counts: { TODAY: 1, WEEK: 1, MONTH: 2, ALL: 2 }, topProducts: [{ name: 'NETFLIX PANTALLA', count: 1 }] });
+    expect(today.items.map((o: { code: string }) => o.code)).toEqual([res.body.code]);
+    expect(await list()).toMatchObject({ total: 2, topProducts: [{ name: 'NETFLIX PANTALLA', count: 2 }] });
     const found = async (q: string) => (await h.call('GET', `/admin/orders?q=${q}`, admin)).body.total;
-    expect([await found(res.body.code.toLowerCase()), await found('netflix'), await found('nada')]).toEqual([1, 1, 0]);
-    await h.call('PATCH', `/admin/orders/${items[0].id}`, { ...admin, body: { status: 'COMPLETED' } });
-    expect((await h.call('GET', '/admin/dashboard', admin)).body.last30Days).toEqual({ orders: 1, sold: 1, soldTotal: 8000, topProducts: [{ name: 'NETFLIX PANTALLA', count: 1 }] });
+    expect([await found(res.body.code.toLowerCase()), await found('netflix'), await found('nada')]).toEqual([1, 2, 0]);
+    expect((await h.call('GET', '/admin/dashboard', admin)).body.orders).toEqual({ TODAY: 1, WEEK: 1, MONTH: 2, ALL: 2, topProducts: [{ name: 'NETFLIX PANTALLA', count: 2 }] });
   });
 });
 

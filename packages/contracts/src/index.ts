@@ -141,9 +141,9 @@ export const OrderInput = z.object({
   items: z.array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(99) })).min(1).max(50)
     .refine((v) => new Set(v.map((i) => i.variantId)).size === v.length, 'Productos repetidos'),
 });
-export const OrderStatus = z.enum(['NEW', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']);
-export const OrderQuery = Paging.extend({ status: OrderStatus.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
-export const OrderPatch = z.object({ status: OrderStatus });
+/** Hoy, los últimos 7 días y los últimos 30, en días de Colombia. */
+export const OrderPeriod = z.enum(['TODAY', 'WEEK', 'MONTH']);
+export const OrderQuery = Paging.extend({ period: OrderPeriod.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
 
 // ---------- Contenido del sitio ----------
 const Color = z.string().regex(/^#[0-9a-f]{6}$/i);

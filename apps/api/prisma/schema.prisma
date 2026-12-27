@@ -26,13 +26,6 @@ enum ImportStatus {
   FAILED
 }
 
-enum OrderStatus {
-  NEW
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
 enum ReferralStatus {
   NEW
   CONTACTED
@@ -219,6 +212,7 @@ model Referral {
   @@map("referrals")
 }
 
+// Registro de lo que se preguntó. La atención y la venta se llevan en WhatsApp
 model Order {
   id             String      @id @default(uuid(7)) @db.Uuid
   code           String      @unique
@@ -226,13 +220,11 @@ model Order {
   customerName   String?     @map("customer_name")
   customerPhone  String?     @map("customer_phone")
   note           String?
-  status         OrderStatus @default(NEW)
   // Suma de lo que tiene precio; puede haber ítems "por consultar"
   total          BigInt
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   items          OrderItem[]
 
-  @@index([status, createdAt])
   @@index([createdAt])
   @@map("orders")
 }

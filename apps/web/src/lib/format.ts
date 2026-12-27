@@ -1,3 +1,5 @@
+import { dayKey, longDate } from './live';
+
 const number = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 export const count = (n: number) => number.format(n);
 /** El espacio es fijo: el signo nunca queda en un renglón y el número en otro. */
@@ -22,6 +24,16 @@ export function ago(iso: string, now = Date.now()) {
   return dateTime(iso);
 }
 
+const clock = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+export const timeOfDay = (iso: string) => clock.format(new Date(iso));
+/** El día de algo que ya pasó, como título de un grupo: Hoy, Ayer o la fecha. */
+export function pastDay(iso: string, now = Date.now()) {
+  const day = dayKey(iso);
+  if (day === dayKey(now)) return 'Hoy';
+  if (day === dayKey(now - 86_400_000)) return 'Ayer';
+  return `${longDate(iso)}${day.slice(0, 4) === dayKey(now).slice(0, 4) ? '' : ` de ${day.slice(0, 4)}`}`;
+}
+
 const SECTIONS: Record<string, string> = {
   announcement: 'la barra de anuncios', hero: 'la portada', contact: 'el contacto y horario', faqs: 'las preguntas frecuentes', tools: 'el centro de gestiones', legal: 'los textos legales',
 };
@@ -34,6 +46,7 @@ export function describeAudit(method: string, path: string): string {
     return `${verb} una categoría`;
   }
   if (area === 'imports') return id === 'confirm' ? 'Aplicó una carga masiva' : 'Subió un archivo de productos';
+  // Ya no se puede, pero quedan registros de cuando sí
   if (area === 'orders') return 'Cambió el estado de una consulta';
   if (area === 'referrals') return method === 'DELETE' ? 'Eliminó un referido' : 'Cambió el estado de un referido';
   if (area === 'site') return `Editó ${SECTIONS[section ?? ''] ?? 'el sitio'}`;

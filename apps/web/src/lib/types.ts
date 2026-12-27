@@ -1,8 +1,8 @@
-import type { OrderStatus, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, UserStatus } from '@athenea/contracts';
+import type { OrderPeriod, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, UserStatus } from '@athenea/contracts';
 import type { z } from 'zod';
 
 export type PStatus = z.infer<typeof ProductStatus>;
-export type OStatus = z.infer<typeof OrderStatus>;
+export type Period = z.infer<typeof OrderPeriod>;
 export type RStatus = z.infer<typeof ReferralStatus>;
 export type Counted<T, S extends string> = Page<T> & { counts: Record<S, number> };
 export type Site = { [K in SiteKey]: SiteValue<K> };
@@ -20,9 +20,11 @@ export interface Category {
   position: number; isActive: boolean; _count: { products: number };
 }
 export interface Order {
-  id: string; code: string; customerName: string | null; customerPhone: string | null; note: string | null; status: OStatus; total: number; createdAt: string;
+  id: string; code: string; total: number; createdAt: string;
   items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number }[];
 }
+/** En cuántas consultas aparece un producto. */
+export interface Top { name: string; count: number }
 export interface Referral {
   id: string; code: string; referrerName: string; referrerPhone: string; name: string; phone: string; city: string | null; note: string | null; status: RStatus; createdAt: string;
   /** Otro distribuidor registró antes a la misma persona. */
@@ -40,6 +42,5 @@ export interface Course { id: string; slug: string; title: string; description: 
 export interface PanelUser { id: string; name: string; email: string; status: z.infer<typeof UserStatus>; createdAt: string }
 export interface AuditEntry { id: string; actorName: string; method: string; path: string; fields: string[]; createdAt: string }
 export interface Dashboard {
-  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<OStatus, number>; referrals: Record<RStatus, number>;
-  last30Days: { orders: number; sold: number; soldTotal: number; topProducts: { name: string; count: number }[] };
+  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number> & { topProducts: Top[] }; referrals: Record<RStatus, number>;
 }

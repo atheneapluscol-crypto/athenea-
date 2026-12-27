@@ -1,27 +1,27 @@
 'use client';
 import { IconChevronRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import type { OStatus, Order } from '@/lib/types';
-import type { Counted } from '@/lib/types';
+import type { Order } from '@/lib/types';
+import type { Page } from '@athenea/contracts';
 import Link from 'next/link';
-import { Badge, Empty, Failed, Frame, LinkButton, PageHeader, Skeleton, cx } from '@/components/ui';
-import { ORDER_STATUS, orderSummary } from '@/components/labels';
+import { Empty, Failed, Frame, LinkButton, PageHeader, Skeleton } from '@/components/ui';
+import { orderSummary } from '@/components/labels';
+import { TopProducts } from '@/components/top-products';
 import { api } from '@/lib/api';
-import { ago, cop, count, plural } from '@/lib/format';
+import { ago, count, plural } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
 
 export default function Overview() {
   const { data, error, refetch } = useDashboard();
-  const recent = useQuery({ queryKey: ['orders', 'recent'], queryFn: () => api<Counted<Order, OStatus>>('/admin/orders?pageSize=6') });
+  const recent = useQuery({ queryKey: ['orders', 'recent'], queryFn: () => api<Page<Order>>('/admin/orders?pageSize=6') });
   if (error) return <Failed error={error} retry={() => void refetch()} />;
   const p = data?.products;
-  const top = data?.last30Days.topProducts ?? [];
-  const max = top[0]?.count ?? 1;
+  const top = data?.orders.topProducts ?? [];
   const figures = [
-    { label: 'Consultas nuevas', value: data && count(data.orders.NEW), note: data && plural(data.orders.IN_PROGRESS, 'en conversación', 'en conversación'), href: '/panel/consultas?estado=NEW' },
+    { label: 'Consultas hoy', value: data && count(data.orders.TODAY), note: data && `${count(data.orders.WEEK)} en los últimos 7 días`, href: '/panel/consultas?periodo=TODAY' },
+    { label: 'Consultas en 30 días', value: data && count(data.orders.MONTH), note: data && `${count(data.orders.ALL)} en total`, href: '/panel/consultas?periodo=MONTH' },
     { label: 'Productos por revisar', value: p && count(p.DRAFT), note: p && `${count(p.ACTIVE)} publicados`, href: '/panel/productos?estado=DRAFT' },
-    { label: 'Consultas en 30 días', value: data && count(data.last30Days.orders), note: data && plural(data.last30Days.sold, 'terminó en venta', 'terminaron en venta'), href: '/panel/consultas' },
-    { label: 'Vendido en 30 días', value: data && cop(data.last30Days.soldTotal), note: 'Consultas marcadas como vendidas', href: '/panel/consultas?estado=COMPLETED' },
+    { label: 'Referidos nuevos', value: data && count(data.referrals.NEW), note: data && plural(data.referrals.JOINED, 'ya vende', 'ya venden'), href: '/panel/referidos?estado=NEW' },
   ];
   const pending = p ? [
     { n: data!.referrals.NEW, text: plural(data!.referrals.NEW, 'referido por contactar', 'referidos por contactar'), href: '/panel/referidos?estado=NEW' },
@@ -52,9 +52,8 @@ export default function Overview() {
                 {recent.data.items.map((o) => (
                   <li key={o.id}>
                     <Link href={`/panel/consultas?q=${o.code}`} className="flex items-center gap-4 px-4 py-3 -outline-offset-2 transition-colors duration-150 hover:bg-wash">
-                      <span className="min-w-0 flex-1"><span className="block truncate font-medium text-ink">{orderSummary(o)}</span><span className="tnum block text-xs text-muted">{o.code}{o.customerName ? `, ${o.customerName}` : ''}</span></span>
-                      <span className="text-xs whitespace-nowrap text-muted max-sm:hidden">{ago(o.createdAt)}</span>
-                      <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-medium text-ink">{orderSummary(o)}</span><span className="tnum block text-xs text-muted">{o.code}</span></span>
+                      <span className="text-xs whitespace-nowrap text-muted">{ago(o.createdAt)}</span>
                     </Link>
                   </li>
                 ))}
@@ -75,14 +74,7 @@ export default function Overview() {
           {top.length ? (
             <section>
               <h2 className="text-base">Lo más consultado</h2><p className="mb-3 text-muted">Últimos 30 días</p>
-              <ol className="space-y-2.5">
-                {top.map((t) => (
-                  <li key={t.name}>
-                    <div className="flex justify-between gap-3"><span className="truncate">{t.name}</span><span className="tnum text-ink">{count(t.count)}</span></div>
-                    <div className="mt-1 h-1 rounded-full bg-ink/6"><div className={cx('h-full rounded-full bg-brand')} style={{ width: `${(t.count / max) * 100}%` }} /></div>
-                  </li>
-                ))}
-              </ol>
+              <TopProducts items={top} href={(name) => `/panel/consultas?periodo=MONTH&q=${encodeURIComponent(name)}`} />
             </section>
           ) : null}
         </div>

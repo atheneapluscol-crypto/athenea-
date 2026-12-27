@@ -121,7 +121,7 @@ export function Search({ value, onSearch, placeholder, className }: { value: str
 
 export function Tabs({ items, value, onChange }: { items: { value: string; label: string; count?: number }[]; value: string; onChange: (value: string) => void }) {
   return (
-    <div className="flex overflow-x-auto border-b border-line bg-wash px-1.5 pt-1.5 [scrollbar-width:none]" role="group" aria-label="Filtrar por estado">
+    <div className="flex overflow-x-auto border-b border-line bg-wash px-1.5 pt-1.5 [scrollbar-width:none]" role="group" aria-label="Filtrar la lista">
       {items.map((t) => (
         <button key={t.value} type="button" aria-pressed={t.value === value} onClick={() => onChange(t.value)}
           className={cx('-mb-px flex h-9 items-center gap-1.5 rounded-t-lg border border-b-0 px-3 font-medium whitespace-nowrap transition-colors duration-150 -outline-offset-2',

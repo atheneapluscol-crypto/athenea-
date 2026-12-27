@@ -5,6 +5,7 @@ import { PrismaService } from '../../platform/prisma.service.js';
 import { shortCode, whatsappUrl } from '../../platform/text.js';
 import { CatalogService } from '../catalog/index.js';
 import { SiteService } from '../site/index.js';
+import { since } from './periods.js';
 import { orderMessage, orderTotal } from './whatsapp.js';
 
 const WITH_ITEMS = { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' as const } } };
@@ -38,25 +39,37 @@ export class OrdersService {
         if (!order) throw error;
       }
     }
-    const { code, status } = order;
-    return { code, status, total: Number(order.total), whatsappUrl: whatsappUrl(contact.whatsapp, orderMessage(order)) };
+    return { code: order.code, total: Number(order.total), whatsappUrl: whatsappUrl(contact.whatsapp, orderMessage(order)) };
   }
 
   /** Se busca por el código que llega en el mensaje de WhatsApp, por nombre o por producto. */
-  async list({ status, q, page, pageSize }: z.output<typeof OrderQuery>) {
+  async list({ period, q, page, pageSize }: z.output<typeof OrderQuery>) {
     const like = { contains: q, mode: 'insensitive' as const };
     const base = q ? { OR: [{ code: like }, { customerName: like }, { items: { some: { productName: like } } }] } : {};
-    const [items, groups] = await Promise.all([
-      this.db.order.findMany({ where: { ...base, status }, include: WITH_ITEMS, omit: { idempotencyKey: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
-      this.db.order.groupBy({ by: ['status'], where: base, _count: true }),
+    const [items, counts, topProducts] = await Promise.all([
+      this.db.order.findMany({ where: { ...base, ...(period ? { createdAt: { gte: since(period) } } : {}) }, include: WITH_ITEMS, omit: { idempotencyKey: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.counts(base), this.topProducts(period),
     ]);
-    const counts = { NEW: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0, ...Object.fromEntries(groups.map((g) => [g.status, g._count])) };
-    const total = status ? counts[status] : Object.values(counts).reduce((a, b) => a + b, 0);
-    return { items: items.map(plain), total, page, pageSize, counts };
+    return { items: items.map(plain), total: counts[period ?? 'ALL'], page, pageSize, counts, topProducts };
   }
 
-  async setStatus(id: string, status: z.output<typeof OrderQuery>['status']) {
-    return plain(await this.db.order.update({ where: { id }, data: { status }, omit: { idempotencyKey: true } }));
+  /** Lo del resumen del panel. */
+  async overview() {
+    const [counts, topProducts] = await Promise.all([this.counts(), this.topProducts('MONTH')]);
+    return { ...counts, topProducts };
+  }
+
+  private async counts(base = {}) {
+    const from = (period: 'TODAY' | 'WEEK' | 'MONTH') => this.db.order.count({ where: { ...base, createdAt: { gte: since(period) } } });
+    const [TODAY, WEEK, MONTH, ALL] = await Promise.all([from('TODAY'), from('WEEK'), from('MONTH'), this.db.order.count({ where: base })]);
+    return { TODAY, WEEK, MONTH, ALL };
+  }
+
+  /** En cuántas consultas aparece cada producto. */
+  private topProducts(period?: 'TODAY' | 'WEEK' | 'MONTH') {
+    return this.db.$queryRaw<{ name: string; count: number }[]>`
+      SELECT i.product_name AS name, count(DISTINCT i.order_id)::int AS count FROM order_items i JOIN orders o ON o.id = i.order_id
+      WHERE o.created_at >= ${period ? since(period) : new Date(0)} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 6`;
   }
 
   private findByKey(idempotencyKey: string) { return this.db.order.findUnique({ where: { idempotencyKey }, include: WITH_ITEMS }); }
