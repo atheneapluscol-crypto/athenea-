@@ -5,44 +5,97 @@ import type { Redis } from 'ioredis';
 export const REDIS = Symbol('REDIS');
 type Store = Pick<Redis, 'get' | 'set' | 'incr'>;
 export type CacheSpace = 'catalog' | 'site' | 'training';
+export const VERSION_KEYS = (['catalog', 'site', 'training'] satisfies CacheSpace[]).map((space) => `v:${space}`);
 export const NOTIFY_WEB = Symbol('NOTIFY_WEB');
 export type NotifyWeb = (space: CacheSpace) => void;
 /** Fecha de compilación de este archivo: igual en todas las copias de una misma versión, distinta en la siguiente. */
 export const CACHE_BUILD = Symbol('CACHE_BUILD');
 const BUILD = Math.trunc(statSync(new URL(import.meta.url)).mtimeMs).toString(36);
 
+/** Cada cuánto se pregunta a Redis si otra copia de la API cambió algo. Lo que cambia esta copia se sabe al instante. */
+const VERSION_MS = 500;
+/** Con la base lenta, cuánto se espera antes de entregar la última respuesta buena. */
+const PATIENCE_MS = 1_000;
+const MEMORY_BYTES = 48 * 1024 * 1024;
+
+interface Entry { body: string; version: string; until: number }
+interface Options { ttlSeconds?: number; /** Solo en la memoria de este proceso: para lo que cualquiera puede inventar, como una búsqueda. */ local?: boolean }
+
 /**
- * Guarda respuestas ya serializadas. Cada espacio tiene una versión: invalidar es
- * incrementarla. La versión se lee ANTES de consultar la base, así una lectura vieja
- * nunca queda guardada bajo la versión nueva. Si Redis cae, se responde desde la base.
- * Cada compilación guarda aparte: una API recién publicada nunca entrega respuestas con la forma anterior.
+ * Guarda respuestas ya serializadas: primero en la memoria del proceso, luego en Redis. Cada espacio tiene una
+ * versión: invalidar es incrementarla. La versión se lee ANTES de consultar la base, así una lectura vieja nunca
+ * queda guardada bajo la versión nueva. Sin Redis se sigue desde la memoria y la base; sin base, con la última
+ * respuesta buena. Cada compilación guarda aparte: una API recién publicada nunca entrega la forma anterior.
  */
 @Injectable()
 export class CacheService {
   private readonly inFlight = new Map<string, Promise<string>>();
+  /** En orden de uso: la primera es la que hace más tiempo nadie pide. */
+  private readonly memory = new Map<string, Entry>();
+  private bytes = 0;
+  private readonly versions = new Map<CacheSpace, { value: Promise<string | undefined>; at: number }>();
   constructor(
     @Inject(REDIS) private readonly redis: Store,
     @Optional() @Inject(NOTIFY_WEB) private readonly notifyWeb?: NotifyWeb,
     @Optional() @Inject(CACHE_BUILD) private readonly build: string = BUILD,
   ) {}
 
-  async json(space: CacheSpace, key: string, load: () => Promise<unknown>, ttlSeconds = 60): Promise<string> {
-    const version = await this.redis.get(`v:${space}`).catch(() => undefined);
-    if (version === undefined) return this.once(`down:${space}:${key}`, async () => JSON.stringify(await load()));
-    const fullKey = `c:${this.build}:${space}:${version ?? 0}:${key}`;
-    const hit = await this.redis.get(fullKey).catch(() => null);
-    if (hit !== null) return hit;
-    return this.once(fullKey, async () => {
-      const body = JSON.stringify(await load());
-      await this.redis.set(fullKey, body, 'EX', ttlSeconds).catch(() => undefined);
+  async json(space: CacheSpace, key: string, load: () => Promise<unknown>, { ttlSeconds = 60, local = false }: Options = {}): Promise<string> {
+    const known = await this.version(space);
+    const version = known ?? 'sin-redis', id = `${space}:${key}`;
+    const kept = this.memory.get(id);
+    if (kept) { this.memory.delete(id); this.memory.set(id, kept); }
+    if (kept && kept.version === version && kept.until > Date.now()) return kept.body;
+    const fresh = this.once(`${version}:${id}`, async () => {
+      const shared = !local && known !== undefined, fullKey = `c:${this.build}:${space}:${version}:${key}`;
+      const hit = shared ? await this.redis.get(fullKey).catch(() => null) : null;
+      const body = hit ?? JSON.stringify(await load());
+      if (shared && hit === null) await this.redis.set(fullKey, body, 'EX', ttlSeconds).catch(() => undefined);
+      this.keep(id, { body, version, until: Date.now() + ttlSeconds * 1000 });
       return body;
     });
+    return kept ? this.orLast(fresh, kept.body, id) : fresh;
   }
 
   async invalidate(space: CacheSpace): Promise<void> {
-    // Si Redis no responde, el TTL de 60 s acota lo desactualizado
-    await this.redis.incr(`v:${space}`).catch(() => undefined);
-    this.notifyWeb?.(space);
+    // Si Redis no responde, el TTL de 60 s acota lo desactualizado en las otras copias; en esta se olvida ya
+    const value = await this.redis.incr(`v:${space}`).then(String, () => undefined);
+    for (const [id, entry] of this.memory) if (id.startsWith(`${space}:`)) entry.until = 0;
+    this.versions.set(space, { value: Promise.resolve(value), at: Date.now() });
+    if (!this.notifyWeb) return;
+    this.notifyWeb(space);
+    // Otra copia de la API pudo contestarle a la web justo antes de enterarse: se avisa de nuevo cuando ya lo saben todas
+    setTimeout(() => this.notifyWeb?.(space), VERSION_MS * 2).unref();
+  }
+
+  private version(space: CacheSpace): Promise<string | undefined> {
+    const current = this.versions.get(space);
+    if (current && Date.now() - current.at < VERSION_MS) return current.value;
+    const value = this.redis.get(`v:${space}`).then((v) => v ?? '0', () => undefined);
+    this.versions.set(space, { value, at: Date.now() });
+    return value;
+  }
+
+  /** La nueva si llega a tiempo. Si la base falla o se demora, la última buena; un "no existe" sí se respeta. */
+  private async orLast(fresh: Promise<string>, last: string, id: string): Promise<string> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(last), PATIENCE_MS); });
+    const settled = fresh.catch((error: { getStatus?: () => number }) => {
+      if ((error.getStatus?.() ?? 500) >= 500) return last;
+      this.drop(id);
+      throw error;
+    });
+    return Promise.race([settled, late]).finally(() => clearTimeout(timer));
+  }
+
+  private keep(id: string, entry: Entry) {
+    this.drop(id);
+    this.memory.set(id, entry); this.bytes += entry.body.length;
+    for (const old of this.memory.keys()) { if (this.bytes <= MEMORY_BYTES) break; this.drop(old); }
+  }
+  private drop(id: string) {
+    this.bytes -= this.memory.get(id)?.body.length ?? 0;
+    this.memory.delete(id);
   }
 
   /** Muchas peticiones simultáneas por lo mismo hacen una sola consulta. */
@@ -50,6 +103,8 @@ export class CacheService {
     const current = this.inFlight.get(key);
     if (current) return current;
     const promise = run().finally(() => this.inFlight.delete(key));
+    // Si quien esperaba ya se fue con la respuesta anterior, el fallo no debe tumbar el proceso
+    promise.catch(() => undefined);
     this.inFlight.set(key, promise);
     return promise;
   }

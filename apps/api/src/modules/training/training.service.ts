@@ -70,6 +70,14 @@ export class TrainingService {
     await this.write(this.db.$transaction(ids.map((id, position) => this.db.lesson.update({ where: { id }, data: { position } }))));
   }
 
+  async imageUrls() {
+    return (await this.db.course.findMany({ where: { coverUrl: { not: null } }, select: { coverUrl: true } })).map((c) => c.coverUrl!);
+  }
+  async replaceImages(urls: Map<string, string>) {
+    const changed = await this.db.$executeRaw`UPDATE courses SET cover_url = ${JSON.stringify(Object.fromEntries(urls))}::jsonb ->> cover_url WHERE cover_url = ANY(${[...urls.keys()]}::text[])`;
+    if (changed) await this.cache.invalidate('training');
+  }
+
   private card({ lessons, ...course }: Prisma.CourseGetPayload<{ select: typeof COURSE }>): CourseCard {
     return {
       ...course,

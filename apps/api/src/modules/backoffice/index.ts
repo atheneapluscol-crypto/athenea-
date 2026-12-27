@@ -64,6 +64,9 @@ class BackofficeController {
   }
 }
 
+/** Quien pregunta por la salud no puede quedarse esperando: tardar también es estar mal. */
+const answers = (check: Promise<unknown>) => Promise.race([check.then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), 1_500).unref())]);
+
 @Controller('health') @Access('public')
 class HealthController {
   constructor(private readonly db: PrismaService, @Inject(REDIS) private readonly redis: Redis) {}
@@ -72,7 +75,7 @@ class HealthController {
   @Get('ready')
   async ready() {
     const [database, redis] = await Promise.all([
-      this.db.$queryRaw`SELECT 1`.then(() => true, () => false), this.redis.ping().then(() => true, () => false),
+      answers(this.db.$queryRaw`SELECT 1`), answers(this.redis.ping()),
     ]);
     if (!database) throw new ServiceUnavailableException({ statusCode: 503, database, redis });
     return { database, redis };

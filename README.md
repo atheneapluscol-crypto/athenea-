@@ -5,6 +5,7 @@
 | `apps/api` | Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas con BullMQ) |
 | `apps/web` | Next.js: página pública (`/`) y panel del dueño (`/panel`) |
 | `packages/contracts` | Esquemas zod que comparten la API y la web |
+| `deploy` | Producción: nginx, Docker, respaldos |
 
 El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 
@@ -33,15 +34,59 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 ## Página pública
 
 - Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
-- Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Sin eso puede tardar alrededor de un minuto.
+- Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Con varias copias de la web, `WEB_URL` lleva todas, separadas por coma. Sin el aviso, un cambio puede tardar unos 5 minutos.
 - Al publicar una versión, primero la API (con `prisma migrate deploy`) y luego la web, siempre con `npm run build`: así ninguna arranca con respuestas guardadas por la versión anterior.
 - Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
 - Una pestaña abierta se entera de que hay otra versión (`/version`) y se actualiza al volver a ella o en el siguiente enlace. En el panel, solo en el siguiente enlace y avisando si hay cambios sin guardar.
 - Para publicar sin cortes, compila aparte, deja en la versión nueva los archivos de `.next/static` de la anterior y cambia al final. Así siguen funcionando las pestañas que ya estaban abiertas.
 - Las guías en PDF se leen dentro de la página. Para eso el almacenamiento (R2) debe permitir `GET` y `PUT` desde la dirección del sitio en su configuración de CORS. Un PDF de otro sitio que no lo permita se ofrece para abrir aparte.
-- Con varias copias de la web, el aviso llega solo a una: las demás se ponen al día solas.
+- Cada orden y cada página del catálogo tienen su dirección (`/catalogo/menor-precio/2`, ver `src/lib/listing-url.ts`) y se guardan ya hechos. Lo único que se arma en cada visita es una búsqueda (`/buscar?q=…`). No uses `?` para cambiar lo que muestra una página ya hecha: al navegar, Next no lo distingue.
+- Las figuras son archivos (`public/figuras`). Se dibujan en `figures/figures.ts` y se escriben con `npm run figures`.
 - Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
 - Las demás variables están en `apps/web/.env.example`.
+
+## Fotos
+
+Visitar la página nunca descarga ni convierte una foto: solo entrega archivos listos.
+
+1. Se puede enlazar una imagen de cualquier sitio, en el panel o en el Excel.
+2. El proceso de tareas la nota en segundos, la trae, la guarda en varios tamaños (WebP, y un JPG para la vista previa en WhatsApp) y cambia el enlace. Mientras tanto se ve la original.
+3. Si no se pudo traer, conserva el enlace y reintenta al minuto, a los 10, a la hora y luego cada día. El motivo queda en la tabla `images`.
+
+Se guardan en R2 si está configurado; si no, en `MEDIA_DIR`, que la API entrega en `/media`. El nombre sale del contenido: el archivo nunca cambia y el navegador lo guarda para siempre.
+
+## Publicar
+
+En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). HTTPS va por delante: Cloudflare o el proxy del servidor.
+
+```bash
+cd deploy
+cp .env.example .env                      # dirección y claves
+docker compose build api
+docker compose up -d --wait api worker    # la web necesita la API encendida para compilarse
+docker compose build web1
+docker compose up -d
+```
+
+Para una versión nueva, los mismos pasos. Con solo cambios en la web, `docker compose build web1` y luego `docker compose up -d --no-deps web1`, y después `web2`: siempre queda una atendiendo.
+
+`backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
+
+## Qué pasa cuando algo falla
+
+| Falla | Qué ve quien visita | Cómo se recupera |
+|---|---|---|
+| Redis caído o trabado | Nada: la API responde de memoria y de la base | Solo |
+| Postgres caído o trabado | Todo lo ya visitado. Una página que nadie había abierto muestra la de espera | Solo |
+| API caída o trabada | Igual. Una búsqueda nueva ofrece WhatsApp | Hay dos copias. A la trabada la cierra su chequeo de salud en cerca de un minuto, y Docker la levanta |
+| Web caída o trabada | nginx sigue mostrando la última versión buena | Igual, con dos copias |
+| El sitio de donde venía una foto desaparece | Nada: la copia es nuestra | |
+| Una foto no llega al navegador | Se vuelve a pedir sola, 3 veces | También al volver el internet |
+| Avalancha a la misma página | Nada: nginx la pide una vez cada 2 s y la reparte | |
+| Avalancha de una sola persona o robot | A ella, 429. A los demás, nada | Límites por IP en nginx y en la API |
+| Más solicitudes de las que la API puede atender | 503 al instante, en vez de dejar a todos esperando | `MAX_IN_FLIGHT` |
+| Robots que inventan direcciones | Nada: no dejan archivos en disco, y la memoria tiene tope | |
+| Consulta lenta | Se corta a los 5 s y se entrega la última respuesta buena | `DATABASE_TIMEOUT_MS` |
 
 ## Pruebas
 
@@ -72,6 +117,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 - Un módulo usa a otro solo por su `index.ts`, sin ciclos (`test/unit/architecture.test.ts` lo exige).
 - Toda ruta exige sesión del panel salvo que declare `@Access('public')`.
 - Los precios son pesos enteros; `null` es "Consultar". El servidor nunca confía en precios del navegador.
+- Lo que un visitante puede inventar (búsquedas, páginas) se guarda en la caché solo con tope: `{ local: true }`.
 - Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché.
 - En una carga masiva, las filas de un SKU son la lista completa de sus variantes: las que no estén se eliminan.
 - Detrás de un proxy o CDN define `TRUSTED_PROXIES`; si no, todos los usuarios comparten un mismo límite.

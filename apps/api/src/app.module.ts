@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { BackofficeModule } from './modules/backoffice/index.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { ImagesModule, ImagesWatcher } from './modules/images/index.js';
 import { ImportsModule, ImportsProcessor } from './modules/imports/index.js';
 import { MediaModule } from './modules/media/index.js';
 import { OrdersModule } from './modules/orders/index.js';
 import { SiteModule } from './modules/site/index.js';
 import { TrainingModule } from './modules/training/index.js';
+import { CleanupService } from './platform/cleanup.service.js';
 import { ConfigModule, PlatformModule } from './platform/platform.module.js';
 
 const CORE = [ConfigModule, PlatformModule];
@@ -15,5 +17,5 @@ const CORE = [ConfigModule, PlatformModule];
 export class AppModule {}
 
 /** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */
-@Module({ imports: [...CORE, ImportsModule], providers: [ImportsProcessor] })
+@Module({ imports: [...CORE, ImportsModule, ImagesModule], providers: [ImportsProcessor, ImagesWatcher, CleanupService] })
 export class WorkerModule {}

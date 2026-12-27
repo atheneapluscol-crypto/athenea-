@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/site/footer';
 import { Header } from '@/components/site/header';
+import { ImageRetry } from '@/components/site/image-retry';
 import { whatsappLink } from '@/lib/copy';
 import { getCourses, getSite } from '@/lib/public-api';
 import './hero.css';
@@ -26,6 +27,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       {announcement.enabled ? <p className="px-5 py-2 text-center text-sm text-balance [overflow-wrap:anywhere]" style={{ background: announcement.background, color: announcement.color }}>{announcement.text}</p> : null}
       <Header links={links} logo={hero.logoUrl} whatsapp={whatsappLink(contact.whatsapp)} />
       <main id="contenido" className="flex-1">{children}</main>
+      <ImageRetry />
       <Footer contact={contact} links={links.filter((l) => !l.href.startsWith('#'))} />
     </div>
   );

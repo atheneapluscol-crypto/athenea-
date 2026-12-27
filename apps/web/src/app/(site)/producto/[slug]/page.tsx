@@ -12,9 +12,10 @@ import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
 import { SITE_URL } from '@/lib/env';
 import { priceRange } from '@/lib/format';
 import { optionsLine, productName } from '@/lib/product';
+import { shared } from '@/lib/picture';
 import { getProduct, getProducts, getSite } from '@/lib/public-api';
 
-export const revalidate = 30;
+export const revalidate = 300;
 /** Ninguno al compilar: cada ficha se genera en su primera visita y desde ahí se sirve ya hecha. */
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string }> };
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!product) return {};
   return {
     title: productName(product.name).full, description: summary(product), alternates: { canonical: `/producto/${product.slug}` },
-    ...(product.imageUrl ? { openGraph: { images: [product.imageUrl] } } : {}),
+    ...shared(product.imageUrl),
   };
 }
 

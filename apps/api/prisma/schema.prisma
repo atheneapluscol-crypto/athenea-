@@ -214,6 +214,18 @@ model OrderItem {
   @@map("order_items")
 }
 
+/// Copia propia de una imagen enlazada desde otro lado. Sin `url`, aún no se ha podido traer.
+model Image {
+  source    String    @id
+  url       String?
+  attempts  Int       @default(0)
+  error     String?
+  nextTryAt DateTime? @map("next_try_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("images")
+}
+
 model SiteSetting {
   key       String   @id
   value     Json

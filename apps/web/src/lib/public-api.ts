@@ -5,9 +5,12 @@ import type { Site } from './types';
 const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 const KEY = process.env.WEB_SERVER_KEY;
 
+/** Más que esto no se hace esperar a nadie: o hay una versión guardada, o se dice que falló. */
+const TIMEOUT_MS = 4_000;
+
 /** null es 404. Cualquier otro fallo lanza: Next sigue sirviendo la última versión buena de la página. */
-async function read<T>(path: string, init: RequestInit = { next: { revalidate: 30, tags: [path.split('/')[1]!] }, ...(KEY ? { headers: { 'x-web-key': KEY } } : {}) }): Promise<T | null> {
-  const res = await fetch(`${API}${path}`, { ...init, signal: AbortSignal.timeout(10_000) }).catch((cause) => { throw new Error(`La API no responde en ${API}. Debe estar encendida, también al compilar la web.`, { cause }); });
+async function read<T>(path: string, init: RequestInit = { next: { revalidate: 300, tags: [path.split('/')[1]!] }, ...(KEY ? { headers: { 'x-web-key': KEY } } : {}) }): Promise<T | null> {
+  const res = await fetch(`${API}${path}`, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch((cause) => { throw new Error(`La API no responde en ${API}. Debe estar encendida, también al compilar la web.`, { cause }); });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`La API respondió ${res.status} en ${path}`);
   return res.json() as Promise<T>;
@@ -29,7 +32,7 @@ export const getProduct = (slug: string) => read<ProductDetail>(`/catalog/produc
 export async function getProducts(params: URLSearchParams): Promise<Page<ProductCard> | null> {
   const path = `/catalog/products?${params}`;
   if (!params.has('q')) return read(path);
-  // La búsqueda libre no se guarda en caché, así que cuenta contra el límite de quien busca
+  // Una búsqueda no se guarda en la web, y cuenta contra el límite de quien busca
   const ip = (await headers()).get('x-forwarded-for');
   return read(path, { cache: 'no-store', ...(ip ? { headers: { 'x-forwarded-for': ip } } : {}) });
 }

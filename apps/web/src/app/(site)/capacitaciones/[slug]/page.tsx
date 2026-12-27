@@ -5,16 +5,17 @@ import { Arrow, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure, LessonTile } from '@/components/site/pieces';
 import { Stage } from '@/components/site/stage';
 import { plain, spans } from '@/lib/copy';
+import { shared } from '@/lib/picture';
 import { getCourse } from '@/lib/public-api';
 import { courseMeta, fills, lessonPath } from '@/lib/training';
 
-export const revalidate = 30;
+export const revalidate = 300;
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const course = await getCourse((await params).slug);
-  return course ? { title: course.title, description: course.description ? plain(course.description).slice(0, 160) : undefined, alternates: { canonical: `/capacitaciones/${course.slug}` }, ...(course.coverUrl ? { openGraph: { images: [course.coverUrl] } } : {}) } : {};
+  return course ? { title: course.title, description: course.description ? plain(course.description).slice(0, 160) : undefined, alternates: { canonical: `/capacitaciones/${course.slug}` }, ...shared(course.coverUrl) } : {};
 }
 
 export default async function CoursePage({ params }: Props) {

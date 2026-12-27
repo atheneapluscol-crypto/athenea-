@@ -16,7 +16,7 @@ export function Card({ product, eager }: { product: ProductCard; eager?: boolean
     <li className="row-span-3 grid grid-rows-subgrid gap-y-0">
       <Link href={`/producto/${product.slug}`} className="card group row-span-3 grid grid-rows-subgrid gap-y-0 rounded-[1.375rem] border border-line bg-white p-1.5 sm:p-2">
         <span className="relative block aspect-square overflow-hidden rounded-2xl bg-night">
-          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, 50vw" /> : <NoPhoto category={product.category.name} />}
+          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} upTo={640} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, 50vw" /> : <NoPhoto category={product.category.name} />}
         </span>
         <span className="block px-2 pt-3 sm:px-2.5 sm:pt-4">
           <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand">{title}</span>

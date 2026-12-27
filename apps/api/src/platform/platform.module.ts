@@ -1,9 +1,10 @@
 import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { Redis } from 'ioredis';
+import type { Redis } from 'ioredis';
 import { CacheService, NOTIFY_WEB, REDIS } from './cache.service.js';
 import { CONFIG, loadConfig, type ConfigValues } from './config.js';
 import { createNotifyWeb } from './notify-web.js';
+import { createRedis } from './redis.js';
 import { PrismaService } from './prisma.service.js';
 
 @Global()
@@ -36,15 +37,7 @@ export class ConfigModule {}
     { provide: NOTIFY_WEB, inject: [CONFIG], useFactory: (config: ConfigValues) => createNotifyWeb(config.WEB_URL, config.WEB_SERVER_KEY) },
     {
       provide: REDIS, inject: [CONFIG],
-      useFactory: (config: ConfigValues) => {
-        // Falla rápido: la caché nunca debe dejar esperando a un usuario
-        const redis = new Redis(config.REDIS_URL, {
-          commandTimeout: 500, maxRetriesPerRequest: 1, enableOfflineQueue: false,
-          retryStrategy: (n) => Math.min(n * 200, 3000),
-        });
-        redis.on('error', () => undefined);
-        return redis;
-      },
+      useFactory: (config: ConfigValues) => createRedis(config.REDIS_URL),
     },
   ],
   exports: [PrismaService, CacheService, REDIS],

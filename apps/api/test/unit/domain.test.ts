@@ -50,11 +50,13 @@ describe('caché', () => {
   it('avisa a la web después de invalidar, y si la web no responde el guardado sigue', async () => {
     const redis = fakeRedis();
     const send = vi.fn(async () => { throw new Error('web caída'); });
-    const notify = createNotifyWeb('http://web:3100', 'clave', send as unknown as typeof fetch)!;
+    const notify = createNotifyWeb(['http://web:3100', 'http://web2:3100'], 'clave', send as unknown as typeof fetch)!;
     const cache = new CacheService(redis as unknown as ConstructorParameters<typeof CacheService>[0], (space) => { expect(redis.data.get('v:site')).toBe('1'); notify(space); });
     await expect(cache.invalidate('site')).resolves.toBeUndefined();
-    expect(send).toHaveBeenCalledExactlyOnceWith(new URL('http://web:3100/actualizar?que=site'), expect.objectContaining({ method: 'POST', headers: { 'x-web-key': 'clave' } }));
-    expect(createNotifyWeb('http://web:3100', undefined)).toBeUndefined();
+    // A cada copia de la web
+    expect(send).toHaveBeenCalledTimes(2);
+    for (const web of ['web', 'web2']) expect(send).toHaveBeenCalledWith(new URL(`http://${web}:3100/actualizar?que=site`), expect.objectContaining({ method: 'POST', headers: { 'x-web-key': 'clave' } }));
+    expect(createNotifyWeb(['http://web:3100'], undefined)).toBeUndefined();
   });
   it('una API recién publicada no entrega lo que guardó la anterior, y ambas se enteran de un cambio', async () => {
     const redis = fakeRedis() as unknown as ConstructorParameters<typeof CacheService>[0];
@@ -62,6 +64,7 @@ describe('caché', () => {
     await before.json('catalog', 'k', async () => 'forma vieja');
     expect(await after.json('catalog', 'k', async () => 'forma nueva')).toBe('"forma nueva"');
     await after.invalidate('catalog');
+    await new Promise((r) => setTimeout(r, 550));
     expect(await before.json('catalog', 'k', async () => 'cambio')).toBe('"cambio"');
   });
   it('mil peticiones a la vez hacen una sola consulta', async () => {

@@ -177,7 +177,7 @@ describe('catálogo', () => {
     try { expect((await h.call('GET', '/catalog/products')).body.total).toBe(1); } finally { spies.forEach((s) => s.mockRestore()); }
   });
   it('los errores no exponen detalles internos', async () => {
-    const spy = vi.spyOn(h.db.product, 'count').mockRejectedValue(new Error('password=secreto'));
+    const spy = vi.spyOn(h.db.product, 'findMany').mockRejectedValue(new Error('password=secreto'));
     await catalog();
     try {
       const res = await h.call('GET', '/catalog/products');
@@ -241,6 +241,8 @@ describe('carga masiva', () => {
       expect(both.map((r) => r.status).sort()).toEqual([202, 409]);
       await vi.waitFor(async () => expect((await h.call('GET', `/admin/imports/${job.id}`, { cookie: admin.cookie })).body.status).toBe('DONE'), { timeout: 10_000, interval: 50 });
     } finally { await worker.close(); }
+    // El proceso de tareas es otro: esta API se entera en medio segundo
+    await new Promise((r) => setTimeout(r, 550));
     const { items } = (await h.call('GET', '/catalog/products?sort=name')).body;
     expect(items).toMatchObject([{ name: 'HOTEL', minPrice: null }, { name: 'NETFLIX', minPrice: 8000, maxPrice: 15000, category: { slug: 'streaming' } }]);
   });

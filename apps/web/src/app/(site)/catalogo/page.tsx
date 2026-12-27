@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
-import { Catalog, type Search } from '@/components/site/catalog';
+import { Catalog } from '@/components/site/catalog';
+import { listingMetadata } from '@/lib/listing';
 
-export const metadata: Metadata = { title: 'Catálogo', alternates: { canonical: '/catalogo' }, description: 'Todos los productos y servicios que puedes vender con ATHENEA+.' };
-
-export default function CatalogPage({ searchParams }: { searchParams: Search }) {
-  return <Catalog search={searchParams} />;
-}
+export const revalidate = 300;
+export const generateMetadata = () => listingMetadata();
+export default function CatalogPage() { return <Catalog />; }

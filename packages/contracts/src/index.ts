@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { imageWidths, ownImage, type OwnImage } from './images.js';
+
 /** Pesos colombianos, siempre enteros. null = "Consultar". */
 export const Price = z.number().int().min(0).max(100_000_000).nullable();
 const text = (max: number) => z.string().trim().min(1).max(max);

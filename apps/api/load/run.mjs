@@ -1,6 +1,6 @@
 /**
  * Prueba de carga contra la API compilada, con Postgres y Redis reales y 5.000 productos.
- *   npm run build && npm run load            (todo, ~50 s)
+ *   npm run build && npm run load            (todo, ~60 s)
  *   npm run load -- catalogo mezcla          (solo algunos escenarios)
  * Cada petición llega con una IP distinta, así los límites por IP también trabajan.
  *   PROFILE=1 npm run load -- busqueda       (además, las consultas SQL más costosas)
@@ -37,6 +37,10 @@ await db.query(`INSERT INTO products (id, sku, slug, name, description, image_ur
   (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,5000) i`);
 await db.query(`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), p.id, n||' DIAS', p.min_price*n, n FROM products p, generate_series(1,3) n`);
 const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('clave-de-carga', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
+// Un par de años de consultas: el panel debe abrir igual de rápido que el primer día
+await db.query(`INSERT INTO orders (id, code, idempotency_key, customer_name, status, total, created_at)
+  SELECT gen_random_uuid(), 'V'||lpad(i::text, 7, '0'), gen_random_uuid(), 'CLIENTE '||i, (ARRAY['NEW','IN_PROGRESS','COMPLETED','CANCELLED'])[1+i%4]::"OrderStatus", 1000, now() - i * interval '7 minutes' FROM generate_series(1,100000) i`);
+await db.query(`INSERT INTO order_items (id, order_id, product_name, variant_label, unit_price, quantity) SELECT gen_random_uuid(), id, 'PRODUCTO '||right(code, 4), '30 DIAS', 1000, 1 FROM orders`);
 await db.query('ANALYZE');
 if (process.env.PROFILE) await db.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
 const variantIds = (await db.query('SELECT id FROM variants LIMIT 2000')).rows.map((r) => r.id);
@@ -89,6 +93,9 @@ try {
     sesion: { connections: 50, p99: 250, requests: [{ setupRequest: (req) => ({ ...get(() => '/auth/me')(req), headers: { cookie, 'x-forwarded-for': ip() } }) }] },
     pedidos: { connections: 50, p99: 500, requests: [{ setupRequest: order }] },
     login: { connections: 20, p99: 1500, requests: [{ setupRequest: (req) => ({ ...req, method: 'POST', path: '/auth/login', headers: { ...json, 'x-forwarded-for': ip() }, body: JSON.stringify({ email: 'carga@test.co', password: 'clave-de-carga' }) }) }] },
+    // Robots con direcciones que no existen: ninguna puede quedar guardada ni frenar a los demás
+    inventado: { connections: 100, p99: 800, missing: true, requests: [{ setupRequest: get(() => `/catalog/products/no-existe-${n(1e9)}`) }, { setupRequest: get(() => `/catalog/products?page=${n(9000) + 900}`) }] },
+    panel: { connections: 5, p99: 1500, requests: ['/admin/dashboard', '/admin/orders?page=3', '/admin/orders?status=NEW', '/admin/orders?q=V0050123', '/admin/orders?q=producto%201234'].map((path) => ({ setupRequest: (req) => ({ ...req, method: 'GET', path, headers: { cookie, 'x-forwarded-for': ip() } }) })) },
     // El dueño edita sin parar mientras entra tráfico: la caché se vacía 10 veces por segundo
     edicion: { connections: 100, p99: 800, requests: [{ setupRequest: get(list) }], invalidate: true },
     // Avalancha: 1.000 conexiones a la vez con la mezcla de uso real
@@ -96,12 +103,12 @@ try {
   };
   const wanted = process.argv.slice(2);
   const results = [];
-  for (const [name, { p99, invalidate, ...options }] of Object.entries(scenarios)) {
+  for (const [name, { p99, invalidate, missing, ...options }] of Object.entries(scenarios)) {
     if (wanted.length && !wanted.includes(name)) continue;
     const timer = invalidate && setInterval(() => redis.incr('v:catalog'), 100);
     const r = await autocannon({ url: URL_, duration: SECONDS, ...options });
     clearInterval(timer);
-    const ok = r.errors === 0 && r.non2xx === 0 && r['2xx'] > 0 && r.latency.p99 <= p99;
+    const ok = r.errors === 0 && (missing ? r['5xx'] === 0 : r.non2xx === 0) && r['2xx'] > 0 && r.latency.p99 <= p99;
     failed ||= !ok;
     results.push({ escenario: name, conexiones: options.connections, 'pet/s': Math.round(r.requests.average), 'p50 ms': r.latency.p50, 'p99 ms': r.latency.p99, 'tope p99': p99, errores: r.errors, 'no 2xx': r.non2xx, 'RAM MB': rss(), ok: ok ? 'sí' : 'NO' });
   }

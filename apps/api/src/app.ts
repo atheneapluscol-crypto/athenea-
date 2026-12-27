@@ -1,9 +1,11 @@
+import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import etag from '@fastify/etag';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
@@ -11,6 +13,7 @@ import { REDIS } from './platform/cache.service.js';
 import { CONFIG, type ConfigValues } from './platform/config.js';
 import { ErrorFilter } from './platform/http.js';
 
+const MEDIA = '/media/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export async function createApp(trustedProxies: string[]): Promise<NestFastifyApplication> {
@@ -26,8 +29,16 @@ export async function createApp(trustedProxies: string[]): Promise<NestFastifyAp
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', redis: app.get(REDIS), skipOnError: true,
     allowList: (req) => req.url.startsWith('/health/')
-      || (!!config.WEB_SERVER_KEY && req.method === 'GET' && req.headers['x-web-key'] === config.WEB_SERVER_KEY),
+      || req.url.startsWith(MEDIA) || (!!config.WEB_SERVER_KEY && req.method === 'GET' && req.headers['x-web-key'] === config.WEB_SERVER_KEY),
     errorResponseBuilder: () => ({ statusCode: 429, message: 'Demasiadas solicitudes. Espera un minuto.' }),
+  });
+  if (config.MEDIA_DIR) await app.register(fastifyStatic, { root: resolve(config.MEDIA_DIR), prefix: MEDIA, decorateReply: false, index: false, maxAge: '365d', immutable: true });
+  let inFlight = 0;
+  app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
+    if (inFlight >= config.MAX_IN_FLIGHT && !req.url.startsWith('/health/')) return reply.status(503).header('retry-after', '2').send({ statusCode: 503, message: 'Hay mucha gente en este momento. Intenta de nuevo en unos segundos.' });
+    inFlight++;
+    // También termina si el visitante se va antes de la respuesta
+    reply.raw.once('close', () => { inFlight--; });
   });
   // Segunda barrera contra CSRF, además de SameSite: otra web no puede escribir con la sesión del usuario
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {

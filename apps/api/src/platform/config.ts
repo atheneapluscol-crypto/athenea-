@@ -10,12 +10,18 @@ const Env = z.object({
   WEB_ORIGINS: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   /** IP o rangos CIDR del proxy, separados por coma. Sin esto todos los usuarios compartirían la IP del proxy. */
   TRUSTED_PROXIES: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
-  /** Dirección interna de la web: con ella y la clave, la API le avisa cuándo rehacer sus páginas. */
-  WEB_URL: z.url().optional().or(z.literal('').transform(() => undefined)),
+  /** Dirección interna de la web, o de cada copia separada por coma: la API les avisa cuándo rehacer sus páginas. */
+  WEB_URL: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)).pipe(z.array(z.url())),
   /** La comparte el servidor web: sus lecturas de páginas no cuentan contra el límite por IP. */
   WEB_SERVER_KEY: z.string().min(24).optional().or(z.literal('').transform(() => undefined)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(600),
+  /** Solicitudes atendidas a la vez. A la siguiente se le responde 503 al instante, en vez de dejarlas a todas esperando. */
+  MAX_IN_FLIGHT: z.coerce.number().int().min(1).default(2_000),
   LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /** Carpeta donde guardar las imágenes ya preparadas, si no se usa R2, y la dirección pública desde la que se ven. */
+  MEDIA_DIR: optional, MEDIA_PUBLIC_URL: optional,
+  /** Una consulta que tarda más que esto se corta: no puede dejar a los demás esperando. */
+  DATABASE_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   R2_ENDPOINT: optional, R2_BUCKET: optional, R2_ACCESS_KEY_ID: optional,
   R2_SECRET_ACCESS_KEY: optional, R2_PUBLIC_URL: optional,
   BUNNY_LIBRARY_ID: optional, BUNNY_TOKEN_KEY: optional, BUNNY_CDN_HOST: optional,

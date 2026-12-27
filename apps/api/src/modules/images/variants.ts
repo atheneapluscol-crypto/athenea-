@@ -1,0 +1,34 @@
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { imageWidths } from '@athenea/contracts';
+
+// Cada imagen usa un solo hilo: el proceso de tareas comparte máquina con quien atiende visitas
+sharp.concurrency(1);
+sharp.cache(false);
+const MAX_PIXELS = 50_000_000;
+const EXTENSIONS: Record<string, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', heif: 'avif', gif: 'gif', svg: 'svg' };
+
+export interface PreparedFile { key: string; body: Buffer; contentType: string }
+export interface PreparedImage { key: string; files: PreparedFile[] }
+
+/**
+ * Todos los tamaños de una imagen. La dirección lo dice todo: huella, medidas y color de fondo
+ * (`img/<huella>-<ancho>x<alto>-<color>/<ancho>.webp`), así la web sabe qué pedir sin consultar nada más.
+ * La huella sale del contenido: el archivo nunca cambia y se puede guardar para siempre.
+ */
+export async function prepareImage(original: Buffer): Promise<PreparedImage> {
+  const open = () => sharp(original, { limitInputPixels: MAX_PIXELS, failOn: 'truncated' }).rotate();
+  const { format, width: w = 0, height: h = 0, orientation = 1 } = await sharp(original, { limitInputPixels: MAX_PIXELS }).metadata();
+  const extension = EXTENSIONS[format ?? ''];
+  if (!extension || !w || !h) throw new Error('No es una imagen que se pueda mostrar');
+  const [width, height] = orientation >= 5 ? [h, w] : [w, h];
+  const { dominant } = await open().resize(64, 64, { fit: 'inside' }).flatten({ background: '#fff' }).toColourspace('srgb').stats();
+  const color = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('');
+  const hash = createHash('sha256').update(original).digest('hex').slice(0, 16);
+  const key = `img/${hash}-${width}x${height}-${color}`;
+  const files: PreparedFile[] = [{ key: `${key}/original.${extension}`, body: original, contentType: `image/${extension === 'jpg' ? 'jpeg' : extension === 'svg' ? 'svg+xml' : extension}` }];
+  // Para la vista previa de un enlace: WhatsApp no siempre muestra las WebP
+  files.push({ key: `${key}/compartir.jpg`, contentType: 'image/jpeg', body: await open().resize({ width: 1200, withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer() });
+  for (const size of imageWidths(width)) files.push({ key: `${key}/${size}.webp`, contentType: 'image/webp', body: await open().resize({ width: size }).webp({ quality: 78, effort: 5, smartSubsample: true }).toBuffer() });
+  return { key, files };
+}

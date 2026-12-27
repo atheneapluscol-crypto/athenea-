@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "node -e \"fs.rmSync('.next/cache/fetch-cache', { recursive: true, force: true })\" && next build",
-    "start": "next start -p 3100",
+    "start": "next start -p 3100 --keepAliveTimeout 75000",
     "typecheck": "next typegen && tsc -p . --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "figures": "node figures/write.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

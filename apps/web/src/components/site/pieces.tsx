@@ -49,7 +49,7 @@ export function LessonTile({ course, lesson, width = 2, tall = false, fill = fal
       <Foot className={video ? 'text-white' : 'text-ink'}>{lessonMeta(lesson)}</Foot>
       {video ? (
         <Screen className={`tile-glyph pointer-events-none absolute! -z-1 ${tall ? '-right-8 -bottom-8 w-[74%]' : wide ? '-right-10 -bottom-8 w-[60%] sm:-right-8 sm:-bottom-10 sm:w-[52%]' : '-right-10 -bottom-8 w-[60%]'}`}>
-          {image ? <Photo src={image} alt="" sizes="(min-width: 1024px) 28rem, 70vw" /> : null}<Play className="absolute top-[36%] left-[40%] h-[34%]" />
+          {image ? <Photo src={image} alt="" sizes="(min-width: 1024px) 28rem, 70vw" upTo={960} /> : null}<Play className="absolute top-[36%] left-[40%] h-[34%]" />
         </Screen>
       ) : <Sheets className={`tile-glyph pointer-events-none absolute -z-1 drop-shadow-[0_12px_18px_rgb(12_48_104/0.2)] ${tall ? '-right-6 -bottom-16 w-[62%]' : wide ? '-right-9 -bottom-14 w-52 lg:right-2 lg:-bottom-20 lg:w-80' : '-right-9 -bottom-14 w-52'}`} />}
     </li>

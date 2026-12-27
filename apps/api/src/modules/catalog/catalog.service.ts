@@ -16,8 +16,14 @@ export const ORDER_BY: Record<ProductFilters['sort'], Prisma.ProductOrderByWithR
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
   name: [{ name: 'asc' }, { id: 'asc' }],
 };
+/** Cuántos productos tiene el árbol, o una de sus ramas. */
+const countIn = (tree: CategoryNode[], slug?: string) => { const nodes = slug ? [findNode(tree, slug)] : tree; return nodes.includes(undefined) ? undefined : nodes.reduce((sum, c) => sum + c!.productCount, 0); };
+
+/** Los tamaños que pide la web: portada de una sección, catálogo y mapa del sitio. */
+const PAGE_SIZES = new Set([5, 24, 48, 100]);
+export const searchWords = (q: string) => normalize(q).split(' ').filter(Boolean);
 export const searchWhere = (q?: string): Prisma.ProductWhereInput =>
-  q ? { AND: normalize(q).split(' ').filter(Boolean).map((word) => ({ searchText: { contains: word } })) } : {};
+  q ? { AND: searchWords(q).map((word) => ({ searchText: { contains: word } })) } : {};
 
 /** Lo que la tarjeta dice de las variantes: qué se puede elegir y si queda algo disponible. */
 const summary = (variants: { label: string; available: boolean }[]) => ({
@@ -39,11 +45,17 @@ export class CatalogService {
     });
   }
 
-  productsJson(filters: ProductFilters): Promise<string> {
+  async productsJson(filters: ProductFilters): Promise<string> {
     const { q, category, sort, page, pageSize } = filters;
-    // El texto libre es infinito: guardarlo permitiría llenar Redis desde fuera
-    if (q) return this.queryProducts(filters).then((r) => JSON.stringify(r));
-    return this.cache.json('catalog', `list:${category ?? ''}:${sort}:${page}:${pageSize}`, () => this.queryProducts(filters));
+    const words = q && searchWords(q).join(' ');
+    // El texto y el tamaño de página los inventa cualquiera: en Redis permitirían llenarlo desde fuera. En memoria hay tope
+    const local = !!words || !PAGE_SIZES.has(pageSize);
+    if (!words && page > 1) {
+      // El árbol ya dice cuántos hay: una página que no existe no llega a la base ni se guarda
+      const total = countIn(await this.tree(), category);
+      if (total !== undefined && (page - 1) * pageSize >= total) return JSON.stringify({ items: [], total, page, pageSize });
+    }
+    return this.cache.json('catalog', `list:${category ?? ''}:${sort}:${page}:${pageSize}:${words ?? ''}`, () => this.queryProducts(filters), { local, ttlSeconds: words ? 20 : 60 });
   }
 
   productJson(slug: string): Promise<string> {
@@ -77,8 +89,9 @@ export class CatalogService {
     const tree = await this.tree();
     const node = category ? findNode(tree, category) : undefined;
     if (category && !node) throw new NotFoundException('Categoría no encontrada');
+    const branch = node ? [node] : tree;
     const where: Prisma.ProductWhereInput = {
-      status: 'ACTIVE', categoryId: { in: collectIds(node ? [node] : tree) }, ...searchWhere(q),
+      status: 'ACTIVE', categoryId: { in: collectIds(branch) }, ...searchWhere(q),
     };
     const [rows, total] = await Promise.all([
       this.db.product.findMany({
@@ -89,7 +102,7 @@ export class CatalogService {
           variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { label: true, available: true } },
         },
       }),
-      this.db.product.count({ where }),
+      searchWords(q ?? '').length ? this.db.product.count({ where }) : countIn(branch)!,
     ]);
     const items = rows.map(({ imageUrls, variants, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null, ...summary(variants) }));
     return { items, total, page, pageSize };

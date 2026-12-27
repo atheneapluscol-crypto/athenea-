@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.env*
+**/*.log
+**/coverage
+**/*.tsbuildinfo
+**/.media
+apps/api/src/generated
+deploy/respaldos
+.git
+.claude
+.impeccable

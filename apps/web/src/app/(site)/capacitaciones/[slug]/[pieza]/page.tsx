@@ -6,10 +6,11 @@ import { Arrow, H2, siteButton, Wrap } from '@/components/site/parts';
 import { CourseTile, FILL, LessonTile, WIDTH } from '@/components/site/pieces';
 import { Prose, Steps } from '@/components/site/prose';
 import { plain, spans } from '@/lib/copy';
+import { shared } from '@/lib/picture';
 import { getCourse, getCourses, getLesson } from '@/lib/public-api';
 import { fills, lessonPath, upNext } from '@/lib/training';
 
-export const revalidate = 30;
+export const revalidate = 300;
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string; pieza: string }> };
 
@@ -24,7 +25,7 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { course, lesson } = await load(params);
-  return { title: lesson.title, description: plain(lesson.summary ?? course.description ?? course.title).slice(0, 160), alternates: { canonical: lessonPath(course, lesson) }, ...(lesson.thumbUrl ? { openGraph: { images: [lesson.thumbUrl] } } : {}) };
+  return { title: lesson.title, description: plain(lesson.summary ?? course.description ?? course.title).slice(0, 160), alternates: { canonical: lessonPath(course, lesson) }, ...shared(lesson.thumbUrl) };
 }
 
 export default async function LessonPage({ params }: Props) {

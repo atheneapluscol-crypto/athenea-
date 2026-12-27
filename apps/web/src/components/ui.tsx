@@ -3,6 +3,7 @@ import { IconAlertCircle, IconCheck, IconChevronDown, IconChevronLeft, IconChevr
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { count } from '@/lib/format';
+import { small } from '@/lib/picture';
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
@@ -167,8 +168,7 @@ export function Thumb({ src, className }: { src?: string | null; className?: str
   const [broken, setBroken] = useState<string>();
   return (
     <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-wash text-muted', className)}>
-      {/* Las imágenes pueden venir de cualquier dominio, por eso no pasan por next/image */}
-      {src && broken !== src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setBroken(src)} /> : <IconPhoto size={16} aria-hidden />}
+      {src && broken !== src ? <img src={small(src, 320)} alt="" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setBroken(src)} /> : <IconPhoto size={16} aria-hidden />}
     </span>
   );
 }

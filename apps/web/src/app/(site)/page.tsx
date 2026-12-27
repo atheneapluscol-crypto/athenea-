@@ -8,11 +8,12 @@ import { CourseFigure } from '@/components/site/pieces';
 import { Sale } from '@/components/site/sale';
 import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
 import { plural } from '@/lib/format';
+import { picture } from '@/lib/picture';
 import { getCategories, getCourses, getSite, sellable } from '@/lib/public-api';
 import { courseMeta } from '@/lib/training';
 
-// La portada se sirve ya hecha y se rehace, como mucho, cada 30 segundos
-export const revalidate = 30;
+// La portada se sirve ya hecha y se rehace, como mucho, cada 5 minutos: si el dueño guarda algo, la API avisa y es al instante
+export const revalidate = 300;
 export const metadata: Metadata = {
   title: { absolute: 'ATHENEA+ Distribuidores' }, alternates: { canonical: '/' },
   description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por WhatsApp y capacítate gratis.',
@@ -47,8 +48,8 @@ export default async function Home() {
       {hero.bannerUrl ? (
         <Wrap className="pt-10 md:pt-16">
           <picture>
-            {hero.bannerMobileUrl ? <source media="(max-width: 47.99rem)" srcSet={hero.bannerMobileUrl} /> : null}
-            <img src={hero.bannerUrl} alt="Anuncio de ATHENEA+" loading="lazy" decoding="async" className={`w-full rounded-2xl bg-ice object-cover md:aspect-[4/1] ${hero.bannerMobileUrl ? 'aspect-square' : 'aspect-[2/1]'}`} />
+            {hero.bannerMobileUrl ? <source media="(max-width: 47.99rem)" sizes="100vw" srcSet={picture(hero.bannerMobileUrl, '100vw').srcSet ?? hero.bannerMobileUrl} /> : null}
+            <img {...picture(hero.bannerUrl, '(min-width: 78rem) 73rem, 100vw')} alt="Anuncio de ATHENEA+" loading="lazy" decoding="async" className={`w-full rounded-2xl bg-ice object-cover md:aspect-[4/1] ${hero.bannerMobileUrl ? 'aspect-square' : 'aspect-[2/1]'}`} />
           </picture>
         </Wrap>
       ) : null}
@@ -58,7 +59,7 @@ export default async function Home() {
           <Wrap>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
-              <Search action="/catalogo" look="light" className="sm:w-80" required label="Buscar en el catálogo" placeholder="Buscar en el catálogo" />
+              <Search action="/buscar" look="light" className="sm:w-80" required label="Buscar en el catálogo" placeholder="Buscar en el catálogo" />
             </div>
             <div className={BODY}><Lines lines={lines} /></div>
           </Wrap>

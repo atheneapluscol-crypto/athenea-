@@ -3,6 +3,7 @@ import { IconBrandWhatsapp, IconMenu2, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { small } from '@/lib/picture';
 
 export interface NavLink { href: string; label: string }
 
@@ -22,10 +23,10 @@ export function Header({ links, logo, whatsapp }: { links: NavLink[]; logo: stri
   }, [home]);
   const solid = !home || past;
   const close = () => menu.current?.close();
-  const current = (href: string) => (pathname === href || (href === '/catalogo' && /^\/(categoria|producto)\//.test(pathname)) || (href !== '/' && pathname.startsWith(`${href}/`)) ? 'page' : undefined);
+  const current = (href: string) => (pathname === href || (href === '/catalogo' && /^\/(categoria|producto|buscar)(\/|$)/.test(pathname)) || (href !== '/' && pathname.startsWith(`${href}/`)) ? 'page' : undefined);
 
   const brand = logo
-    ? <img src={logo} alt="ATHENEA+" className="size-10 rounded-full object-cover" />
+    ? <img src={small(logo)} alt="ATHENEA+" className="size-10 rounded-full object-cover" />
     : <img src="/brand/wordmark.svg" alt="ATHENEA+" width={122} height={35} className="h-[35px] w-auto" />;
 
   return (

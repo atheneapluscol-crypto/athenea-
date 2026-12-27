@@ -28,5 +28,6 @@ class AdminTrainingController {
   @Delete('lessons/:id') @HttpCode(204) removeLesson(@Param('id', uuid) id: string) { return this.training.removeLesson(id); }
 }
 
-@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController], providers: [TrainingService] })
+@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController], providers: [TrainingService], exports: [TrainingService] })
 export class TrainingModule {}
+export { TrainingService };

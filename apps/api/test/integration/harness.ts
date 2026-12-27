@@ -2,7 +2,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Redis } from 'ioredis';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/modules/identity/index.js';
-import { REDIS } from '../../src/platform/cache.service.js';
+import { CacheService, REDIS } from '../../src/platform/cache.service.js';
 import { PrismaService } from '../../src/platform/prisma.service.js';
 
 export const PASSWORD = 'clave-de-prueba-1';
@@ -30,8 +30,11 @@ export async function startApp() {
   return {
     app, db, redis, call, cookieOf,
     async reset() {
-      await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs CASCADE`;
+      await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs, images CASCADE`;
       await redis.flushdb();
+      // La memoria del proceso también: cada prueba empieza como una API recién encendida
+      const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };
+      cache.memory.clear(); cache.versions.clear();
     },
     async admin(email = 'admin@test.co') {
       const user = await db.user.create({ data: { email, name: 'Admin', passwordHash } });

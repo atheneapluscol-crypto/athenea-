@@ -3,7 +3,7 @@ import { PageHead, Wrap } from '@/components/site/parts';
 import { Prose } from '@/components/site/prose';
 import { getSite } from '@/lib/public-api';
 
-export const revalidate = 30;
+export const revalidate = 300;
 export const metadata: Metadata = { title: 'Términos y condiciones', alternates: { canonical: '/terminos' } };
 
 export default async function LegalPage() {

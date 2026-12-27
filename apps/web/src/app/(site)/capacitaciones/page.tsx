@@ -6,7 +6,7 @@ import { PageHead, siteButton, Wrap } from '@/components/site/parts';
 import { whatsappLink } from '@/lib/copy';
 import { getCourses, getSite } from '@/lib/public-api';
 
-export const revalidate = 30;
+export const revalidate = 300;
 export const metadata: Metadata = { title: 'Capacitaciones', alternates: { canonical: '/capacitaciones' }, description: 'Videos y guías gratis para aprender a vender los productos de ATHENEA+.' };
 
 export default async function CoursesPage() {

@@ -1,7 +1,8 @@
 import { IconArrowRight, IconArrowUpRight, IconChevronRight, IconSearch } from '@tabler/icons-react';
-import Image from 'next/image';
+import Form from 'next/form';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
+import { picture } from '@/lib/picture';
 import { plain } from '@/lib/copy';
 import { Glyph } from './glyphs';
 
@@ -43,20 +44,21 @@ const SEARCH = { light: ['text-muted', 'border-line-strong bg-white text-ink hov
 export function Search({ action, look, label, className = '', children, ...input }: { action: string; look: keyof typeof SEARCH; label: string; children?: ReactNode } & ComponentProps<'input'>) {
   const [icon, field] = SEARCH[look];
   return (
-    <form action={action} role="search" className={`relative w-full ${className}`}>
+    <Form action={action} role="search" className={`relative w-full ${className}`}>
       <IconSearch size={20} aria-hidden className={`pointer-events-none absolute top-1/2 left-4.5 -translate-y-1/2 ${icon}`} />
       <input type="search" name="q" maxLength={80} enterKeyHint="search" aria-label={label} className={`h-12 w-full rounded-full border pr-5 pl-12 text-base transition-colors duration-200 ${field}`} {...input} />
       {children}
-    </form>
+    </Form>
   );
 }
 
-const HOSTS = new Set((process.env.IMAGE_HOSTS ?? '').split(','));
-/** Optimiza las imágenes de nuestro almacenamiento. El dueño puede pegar enlaces de otros sitios: esas van directas. */
-export function Photo({ src, alt, sizes, className = '', eager }: { src: string; alt: string; sizes: string; className?: string; eager?: boolean }) {
-  const look = `absolute inset-0 size-full object-cover ${className}`;
-  if (HOSTS.has(new URL(src).hostname)) return <Image src={src} alt={alt} fill sizes={sizes} preload={eager} className={look} />;
-  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" className={look} />;
+/**
+ * Una foto que llena su espacio. `eager`: a la vista al llegar. `upTo`: el ancho más grande que hace falta ahí.
+ * Las eager van en un <picture>: sin él, React descarga las fotos de cada página que apenas se adelanta, aunque nadie la abra.
+ */
+export function Photo({ src, alt, sizes, upTo, className = '', eager }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean }) {
+  const img = <img {...picture(src, sizes, upTo)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />;
+  return eager ? <picture className="contents">{img}</picture> : img;
 }
 
 /** Producto sin foto: la pieza de su categoría sobre la noche, en vez de un hueco. */

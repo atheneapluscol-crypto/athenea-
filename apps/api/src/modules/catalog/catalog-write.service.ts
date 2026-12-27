@@ -174,6 +174,26 @@ export class CatalogWriteService {
 
   published() { return this.cache.invalidate('catalog'); }
 
+  // ---- Imágenes ----
+  async imageUrls() {
+    const rows = await this.db.$queryRaw<{ url: string }[]>`
+      SELECT unnest(image_urls) AS url FROM products UNION SELECT image_url FROM categories WHERE image_url IS NOT NULL`;
+    return rows.map((r) => r.url);
+  }
+
+  /** Cambia cada enlace por el nuestro, sin tocar el orden ni lo que alguien haya editado mientras tanto. */
+  async replaceImages(urls: Map<string, string>) {
+    const map = JSON.stringify(Object.fromEntries(urls)), sources = [...urls.keys()];
+    const [products, categories] = await this.db.$transaction([
+      this.db.$executeRaw`
+        UPDATE products p SET image_urls = ARRAY(
+          SELECT COALESCE(${map}::jsonb ->> u.url, u.url) FROM unnest(p.image_urls) WITH ORDINALITY AS u(url, n) ORDER BY u.n)
+        WHERE p.image_urls && ${sources}::text[]`,
+      this.db.$executeRaw`UPDATE categories SET image_url = ${map}::jsonb ->> image_url WHERE image_url = ANY(${sources}::text[])`,
+    ]);
+    if (products + categories) await this.published();
+  }
+
   async knownSkus(skus: string[]) {
     const rows = await this.db.product.findMany({ where: { sku: { in: skus } }, select: { sku: true } });
     return new Set(rows.map((r) => r.sku));
