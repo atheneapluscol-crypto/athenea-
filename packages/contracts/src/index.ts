@@ -75,6 +75,11 @@ export const CategoryInput = z.object({
   position: z.number().int().min(0).max(10_000).default(0), isActive: z.boolean().default(true),
 });
 
+/** El orden de las categorías de un mismo sitio. Las que vienen de otro lado se mudan aquí. */
+export const CategoryOrder = z.object({
+  parentId: z.uuid().nullable(),
+  ids: z.array(z.uuid()).min(1).max(500).refine((ids) => new Set(ids).size === ids.length, 'Hay categorías repetidas'),
+});
 export interface CategoryNode {
   id: string; slug: string; name: string; description: string | null; imageUrl: string | null;
   productCount: number; children: CategoryNode[];

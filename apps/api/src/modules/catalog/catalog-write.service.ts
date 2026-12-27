@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminProductQuery, BulkProductPatch, CategoryInput, ProductInput } from '@athenea/contracts';
+import type { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
@@ -107,10 +107,37 @@ export class CatalogWriteService {
   }
 
   // ---- Categorías ----
-  listCategories() { return this.db.category.findMany({ orderBy: [{ position: 'asc' }, { name: 'asc' }], include: { _count: { select: { products: true } } } }); }
+  /** `published` es lo que cuenta la página: una categoría sin nada publicado no se muestra. */
+  async listCategories() {
+    const [categories, published] = await Promise.all([
+      this.db.category.findMany({ orderBy: [{ position: 'asc' }, { name: 'asc' }], include: { _count: { select: { products: true } } } }),
+      this.db.product.groupBy({ by: ['categoryId'], where: { status: 'ACTIVE' }, _count: true }),
+    ]);
+    const counts = new Map(published.map((p) => [p.categoryId, p._count]));
+    return categories.map((c) => ({ ...c, published: counts.get(c.id) ?? 0 }));
+  }
 
   createCategory({ slug, ...data }: z.output<typeof CategoryInput>) {
-    return this.write((tx) => tx.category.create({ data: { ...data, slug: slug ?? slugify(data.name) } }));
+    return this.write(async (tx) => {
+      // "Hogar" puede existir en dos líneas: la segunda dirección lleva también el nombre de la suya
+      const own = slug ?? slugify(data.name);
+      const taken = !slug && data.parentId ? await tx.category.findUnique({ where: { slug: own }, select: { id: true } }) : null;
+      const parent = taken ? await tx.category.findUnique({ where: { id: data.parentId! }, select: { name: true } }) : null;
+      return tx.category.create({ data: { ...data, slug: parent ? slugify(`${parent.name} ${data.name}`, 150) : own } });
+    });
+  }
+
+  /** Todo o nada: ordenar o mudar varias nunca deja el árbol a medias. */
+  async orderCategories({ parentId, ids }: z.output<typeof CategoryOrder>) {
+    await this.write(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
+      const parents = new Map((await tx.category.findMany({ select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
+      if (ids.some((id) => !parents.has(id)) || (parentId && !parents.has(parentId))) throw new NotFoundException('Una de las categorías ya no existe');
+      if (ids.some((id) => createsCycle(parents, id, parentId))) throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
+      await tx.$executeRaw`
+        UPDATE categories c SET parent_id = ${parentId}::uuid, position = o.at - 1
+        FROM unnest(${ids}::uuid[]) WITH ORDINALITY o(id, at) WHERE c.id = o.id`;
+    });
   }
 
   updateCategory(id: string, { slug, ...data }: z.output<typeof CategoryInput>) {

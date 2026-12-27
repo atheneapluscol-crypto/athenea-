@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { AdminProductQuery, BulkProductPatch, CategoryInput, ProductInput, ProductQuery } from '@athenea/contracts';
+import { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput, ProductQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { CatalogWriteService } from './catalog-write.service.js';
@@ -27,6 +27,7 @@ class AdminCatalogController {
   @Delete('products/:id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.catalog.remove(id); }
   @Get('categories') categories() { return this.catalog.listCategories(); }
   @Post('categories') createCategory(@Body(zod(CategoryInput)) body: z.output<typeof CategoryInput>) { return this.catalog.createCategory(body); }
+  @Put('categories/order') @HttpCode(204) orderCategories(@Body(zod(CategoryOrder)) body: z.output<typeof CategoryOrder>) { return this.catalog.orderCategories(body); }
   @Put('categories/:id') updateCategory(@Param('id', uuid) id: string, @Body(zod(CategoryInput)) body: z.output<typeof CategoryInput>) { return this.catalog.updateCategory(id, body); }
   @Delete('categories/:id') @HttpCode(204) removeCategory(@Param('id', uuid) id: string) { return this.catalog.removeCategory(id); }
 }

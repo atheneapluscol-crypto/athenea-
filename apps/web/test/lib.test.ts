@@ -3,7 +3,7 @@ import { ago, cop, describeAudit, pastDay, parseCop, plural, priceRange } from '
 import { descendants, flatten } from '../src/lib/tree';
 import type { Category } from '../src/lib/types';
 
-const cat = (id: string, parentId: string | null, products: number): Category => ({ id, slug: id, name: id, description: null, imageUrl: null, parentId, position: 0, isActive: true, _count: { products } });
+const cat = (id: string, parentId: string | null, products: number): Category => ({ id, slug: id, name: id, description: null, imageUrl: null, parentId, position: 0, isActive: true, published: products, _count: { products } });
 
 it('precios: ida y vuelta, y vacío es "Consultar"', () => {
   expect(parseCop(cop(1_234_567))).toBe(1_234_567);

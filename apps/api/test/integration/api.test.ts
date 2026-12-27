@@ -165,6 +165,28 @@ describe('catálogo', () => {
     await h.call('PATCH', '/admin/catalog/products', { cookie: admin.cookie, body: { ids: [product.id], priceChangePercent: 7.3 } });
     expect((await h.call('GET', `/catalog/products/${product.slug}`)).body).toMatchObject({ minPrice: 8600, maxPrice: 16100 });
   });
+  it('ordena y muda categorías de una vez, y cuenta lo publicado', async () => {
+    const { create, category, admin } = await catalog();
+    const add = async (name: string, parentId?: string) => (await h.call('POST', '/admin/catalog/categories', { ...admin, body: { name, parentId } })).body;
+    const [a, b, games] = [await add('A', category.id), await add('B', category.id), await add('JUEGOS')];
+    await create({ name: 'BORRADOR', status: 'DRAFT', categoryId: a.id });
+    const order = (body: object) => h.call('PUT', '/admin/catalog/categories/order', { ...admin, body });
+    expect((await order({ parentId: category.id, ids: [b.id, a.id] })).status).toBe(204);
+    const list = async () => (await h.call('GET', '/admin/catalog/categories', admin)).body as { id: string; name: string; parentId: string | null; published: number; _count: { products: number } }[];
+    expect((await list()).filter((c) => c.parentId === category.id).map((c) => c.name)).toEqual(['B', 'A']);
+    expect((await list()).find((c) => c.id === a.id)).toMatchObject({ published: 0, _count: { products: 1 } });
+    expect((await list()).find((c) => c.id === category.id)).toMatchObject({ published: 1 });
+    expect((await order({ parentId: games.id, ids: [a.id] })).status).toBe(204);
+    expect((await list()).find((c) => c.id === a.id)!.parentId).toBe(games.id);
+    expect((await order({ parentId: a.id, ids: [b.id, games.id] })).status).toBe(400);
+    expect((await list()).find((c) => c.id === b.id)!.parentId).toBe(category.id);
+    expect((await order({ parentId: null, ids: [a.id, a.id] })).status).toBe(400);
+    expect((await order({ parentId: null, ids: [crypto.randomUUID()] })).status).toBe(404);
+    expect((await h.call('PUT', '/admin/catalog/categories/order', { body: { parentId: null, ids: [a.id] } })).status).toBe(401);
+    // El mismo nombre en otra línea no choca con el primero
+    expect((await add('B', games.id)).slug).toBe('juegos-b');
+  });
+
   it('protege las categorías en uso y evita ciclos', async () => {
     const { category, admin } = await catalog();
     const child = (await h.call('POST', '/admin/catalog/categories', { cookie: admin.cookie, body: { name: 'HIJA', parentId: category.id } })).body;

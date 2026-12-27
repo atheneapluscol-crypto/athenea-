@@ -43,7 +43,7 @@ export function describeAudit(method: string, path: string): string {
   const verb = method === 'POST' ? 'Creó' : method === 'DELETE' ? 'Eliminó' : 'Editó';
   if (area === 'catalog') {
     if (section === 'products') return id ? `${verb} un producto` : method === 'PATCH' ? 'Editó varios productos a la vez' : 'Creó un producto';
-    return `${verb} una categoría`;
+    return id === 'order' ? 'Cambió el orden de las categorías' : `${verb} una categoría`;
   }
   if (area === 'imports') return id === 'confirm' ? 'Aplicó una carga masiva' : 'Subió un archivo de productos';
   // Ya no se puede, pero quedan registros de cuando sí

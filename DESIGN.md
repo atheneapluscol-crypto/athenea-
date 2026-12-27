@@ -19,6 +19,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - Los estados se dicen con palabra y color, nunca solo con color.
 - Filtros, pestañas y página viven en la URL.
 - Productos es una mesa de trabajo, no una tabla: el catálogo se recorre con fotos y por línea de negocio, y al abrir uno la lista queda al lado (desde 1280 px). Por revisar, sin foto y sin precio son colas: se guarda y aparece el siguiente. Solo se marca lo que se sale de lo normal; "Publicado" no se anuncia.
+- Categorías es el catálogo en estantes: cada línea con lo que tiene dentro como portadas, en el orden de la página. Se arrastra para ordenar o mudar, se guarda al soltar y se puede deshacer; en la ficha se hace lo mismo con botones, para celular y teclado. Lo que no sale en la página va en gris y dice por qué.
 - La ficha se edita con la forma que verá el cliente: foto primero, una casilla por plazo con su precio y la descripción ya ordenada. Las opciones de nombre largo van en renglones.
 - Los menús son propios (`picker.tsx`): con muchas opciones se busca escribiendo. Nada de `select` del sistema en lo que se rediseñe.
 - Los avisos salen arriba al centro: abajo están los botones de guardar.

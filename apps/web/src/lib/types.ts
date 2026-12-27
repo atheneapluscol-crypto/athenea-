@@ -17,7 +17,7 @@ export interface ProductFull extends Omit<ProductRow, 'category'> {
 }
 export interface Category {
   id: string; slug: string; name: string; description: string | null; imageUrl: string | null; parentId: string | null;
-  position: number; isActive: boolean; _count: { products: number };
+  position: number; isActive: boolean; /** Los que se ven en la página. */ published: number; _count: { products: number };
 }
 export interface Order {
   id: string; code: string; total: number; createdAt: string;

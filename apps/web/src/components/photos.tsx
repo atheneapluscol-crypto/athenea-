@@ -10,7 +10,7 @@ const MAX = 12;
 type Change = (update: (current: string[]) => string[]) => void;
 
 /** La foto como se ve en la página. Se suelta, se pega con Ctrl V o se elige; las demás esperan debajo. */
-export function ProductPhotos({ value, onChange }: { value: string[]; onChange: Change }) {
+export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto' }: { value: string[]; onChange: Change; max?: number; alt?: string }) {
   const file = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<string>();
   const [broken, setBroken] = useState<string>();
@@ -19,13 +19,13 @@ export function ProductPhotos({ value, onChange }: { value: string[]; onChange: 
   const [uploading, setUploading] = useState(false);
   const [over, setOver] = useState(false);
   const shown = chosen && value.includes(chosen) ? chosen : value[0];
-  const full = value.length >= MAX;
+  const single = max === 1, full = !single && value.length >= max;
 
-  const add = (url: string) => { onChange((c) => (c.includes(url) || c.length >= MAX ? c : [...c, url])); setChosen(url); };
+  const add = (url: string) => { onChange((c) => (single ? [url] : c.includes(url) || c.length >= max ? c : [...c, url])); setChosen(url); };
   const upload = async (files: File[]) => {
     if (!files.length) return;
     setUploading(true); setError(undefined);
-    try { for (const f of files.slice(0, MAX)) add(await uploadFile(f)); } catch (cause) { setError((cause as Error).message); }
+    try { for (const f of files.slice(0, max)) add(await uploadFile(f)); } catch (cause) { setError((cause as Error).message); }
     setUploading(false);
     if (file.current) file.current.value = '';
   };
@@ -51,7 +51,7 @@ export function ProductPhotos({ value, onChange }: { value: string[]; onChange: 
   return (
     <div role="group" aria-label="Fotos" {...drag} className="@max-xl:grid @max-xl:grid-cols-[9rem_minmax(0,1fr)] @max-xl:gap-x-4">
       <div className={cx('relative row-span-4 aspect-square overflow-hidden rounded-xl bg-canvas transition-shadow duration-150', over && 'shadow-[0_0_0_3px_var(--color-brand)]')}>
-        {shown && broken !== shown ? <img src={small(shown, 640)} alt="Foto del producto" referrerPolicy="no-referrer" onError={() => setBroken(shown)} className="size-full object-cover" /> : (
+        {shown && broken !== shown ? <img src={small(shown, 640)} alt={alt} referrerPolicy="no-referrer" onError={() => setBroken(shown)} className="size-full object-cover" /> : (
           <button type="button" onClick={() => file.current?.click()} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 px-3 text-center text-muted transition-colors duration-150 hover:border-brand hover:text-brand">
             <IconPhotoPlus size={28} stroke={1.5} aria-hidden /><span className="font-medium text-ink">{shown ? 'Esta foto no abre' : 'Falta la foto'}</span><span className="text-xs @max-xl:hidden">Suéltala aquí, pégala con Ctrl V o haz clic para buscarla</span>
           </button>
@@ -66,7 +66,7 @@ export function ProductPhotos({ value, onChange }: { value: string[]; onChange: 
       ) : null}
 
       <div className="mt-2 flex items-center gap-1 @max-xl:mt-0 @max-xl:flex-col @max-xl:items-start">
-        {full ? null : <Button size="sm" variant="ghost" className="-ml-2 px-2!" disabled={uploading} onClick={() => file.current?.click()}>{value.length ? <IconPlus size={16} aria-hidden /> : <IconUpload size={16} aria-hidden />}{value.length ? 'Otra foto' : 'Subir foto'}</Button>}
+        {full ? null : <Button size="sm" variant="ghost" className="-ml-2 px-2!" disabled={uploading} onClick={() => file.current?.click()}>{value.length && !single ? <IconPlus size={16} aria-hidden /> : <IconUpload size={16} aria-hidden />}{value.length ? single ? 'Cambiar' : 'Otra foto' : 'Subir foto'}</Button>}
         {full ? null : <Button size="sm" variant="ghost" className="px-2!" aria-expanded={link !== undefined} onClick={() => { setError(undefined); setLink(link === undefined ? '' : undefined); }}><IconLink size={16} aria-hidden />Enlace</Button>}
         {shown ? <span className="ml-auto flex @max-xl:-ml-2">
           {shown !== value[0] ? <Button size="icon" variant="ghost" aria-label="Poner de principal" title="Poner de principal" onClick={() => onChange((c) => [shown, ...c.filter((x) => x !== shown)])}><IconStar size={16} /></Button> : null}
@@ -80,7 +80,7 @@ export function ProductPhotos({ value, onChange }: { value: string[]; onChange: 
         </div>
       ) : null}
       {error ? <p role="alert" className="mt-1.5 text-xs text-bad">{error}</p> : null}
-      <input ref={file} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Archivo de imagen" onChange={(e) => void upload([...(e.target.files ?? [])])} />
+      <input ref={file} type="file" hidden multiple={!single} accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Archivo de imagen" onChange={(e) => void upload([...(e.target.files ?? [])])} />
     </div>
   );
 }

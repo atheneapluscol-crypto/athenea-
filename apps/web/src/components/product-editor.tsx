@@ -17,10 +17,11 @@ import type { PStatus, ProductFull } from '@/lib/types';
 import { fromSaved, newVariant, toSaved, type Variant } from '@/lib/variants';
 import { PRODUCT_STATUS } from './labels';
 import { Picker } from './picker';
-import { ProductPhotos } from './product-photos';
+import { LeaveDialog, useSubmitKey } from './leave';
+import { Photos } from './photos';
 import { ProductPrices } from './product-prices';
 import { Prose } from './site/prose';
-import { Badge, Button, Confirm, Dialog, Failed, Field, Input, Skeleton, Textarea, buttonClass, cx } from './ui';
+import { Badge, Button, Confirm, Failed, Field, Input, Skeleton, Textarea, buttonClass, cx } from './ui';
 
 interface Form { sku: string; name: string; description: string; categoryId: string; optionName: string; imageUrls: string[]; status: PStatus; position: number; variants: Variant[] }
 const EMPTY: Form = { sku: '', name: '', description: '', categoryId: '', optionName: '', imageUrls: [], status: 'DRAFT', position: 0, variants: [newVariant('Único')] };
@@ -47,7 +48,8 @@ function Editor({ product }: { product?: ProductFull }) {
   const categories = useCategories();
   const href = useProductHref();
   const { items, total, filters } = useProductList();
-  const [initial] = useState(() => (product ? toForm(product) : EMPTY));
+  // Desde una categoría se crea ya dentro de ella
+  const [initial] = useState(() => (product ? toForm(product) : { ...EMPTY, categoryId: categories.data?.find((c) => c.slug === filters.category)?.id ?? '' }));
   const [saved, setSaved] = useState(initial);
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -101,13 +103,7 @@ function Editor({ product }: { product?: ProductFull }) {
   }, [form, save]);
 
   const main = draft ? 'ACTIVE' as const : form.status;
-  const shortcut = useRef(() => submit(main));
-  useEffect(() => { shortcut.current = () => { if (!leaving && !deleting) submit(main); }; });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); shortcut.current(); } };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useSubmitKey(() => { if (!leaving && !deleting) submit(main); });
 
   const read = productName(form.name);
   const priced = form.variants.filter((v) => v.price !== null).length;
@@ -136,7 +132,7 @@ function Editor({ product }: { product?: ProductFull }) {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 @xl:grid-cols-[13.5rem_minmax(0,1fr)] @3xl:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="@xl:sticky @xl:top-6 @xl:self-start"><ProductPhotos value={form.imageUrls} onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))} /></div>
+        <div className="@xl:sticky @xl:top-6 @xl:self-start"><Photos value={form.imageUrls} onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))} /></div>
         <div className="space-y-8">
           <div>
             <Field label="Nombre" error={errors.name} hint={read.full && read.full !== form.name.trim() ? <>En la página se lee <span className="font-medium text-ink">{read.title}</span>{read.detail ? `, ${read.detail}` : ''}</> : undefined}>
@@ -169,11 +165,7 @@ function Editor({ product }: { product?: ProductFull }) {
         <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending} disabled={!draft && !dirty} title="Ctrl + Enter" onClick={() => submit(main)}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
       </div>
 
-      <Dialog open={Boolean(leaving)} title="Tienes cambios sin guardar" onClose={() => setLeaving(undefined)} actions={<>
-        <Button variant="ghost" className="mr-auto -ml-3" onClick={() => setLeaving(undefined)}>Quedarme</Button>
-        <Button onClick={() => { const to = leaving!; setLeaving(undefined); setForm(saved); router.push(to); }}>Descartar</Button>
-        <Button variant="primary" autoFocus onClick={() => { const to = leaving!; setLeaving(undefined); submit(form.status, to); }}>Guardar y salir</Button>
-      </>}>{saved.name || 'Este producto'} todavía no tiene lo último que escribiste.</Dialog>
+      <LeaveDialog to={leaving} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
   );
