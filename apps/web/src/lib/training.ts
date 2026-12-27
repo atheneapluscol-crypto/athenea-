@@ -9,6 +9,20 @@ export function courseMeta(lessons: Pick<LessonCard, 'kind' | 'durationSeconds'>
   return [videos > 0 && plural(videos, 'video', 'videos'), guides > 0 && plural(guides, 'guía', 'guías'), seconds > 0 && duration(seconds)].filter(Boolean).join(', ');
 }
 
+/** "Video, 3 min" */
+export const lessonMeta = (l: Pick<LessonCard, 'kind' | 'hasDocument' | 'durationSeconds'>) =>
+  [l.kind === 'video' ? 'Video' : l.hasDocument ? 'Guía en PDF' : 'Guía', l.durationSeconds > 0 && duration(l.durationSeconds)].filter(Boolean).join(', ');
+
+/** La portada grande de un video de YouTube. Las demás ya vienen a buen tamaño. */
+export const posterUrl = (thumb: string | null) => thumb?.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]+\/)hqdefault(?=\.jpg$)/, '$1maxresdefault') ?? null;
+
+/** El mismo video, para que arranque apenas se abre. */
+export function autoplay(url: string): string {
+  const out = new URL(url);
+  out.searchParams.set('autoplay', out.hostname.includes('youtube') ? '1' : 'true');
+  return out.toString();
+}
+
 /** Saca el identificador de lo que se pegue: enlace o ID de Bunny, o cualquier enlace de YouTube. */
 export function parseVideo(text: string): string | null {
   const bunny = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.exec(text)?.[0].toLowerCase();

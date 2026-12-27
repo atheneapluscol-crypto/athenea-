@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseMeta, parseVideo, videoLink } from '@/lib/training';
+import { autoplay, courseMeta, lessonMeta, parseVideo, posterUrl, videoLink } from '@/lib/training';
 
 describe('videos y guías', () => {
   it('reconoce lo que se pegue de YouTube o de Bunny', () => {
@@ -15,5 +15,17 @@ describe('videos y guías', () => {
   it('resume una capacitación', () => {
     expect(courseMeta([{ kind: 'video', durationSeconds: 600 }, { kind: 'video', durationSeconds: 780 }, { kind: 'guide', durationSeconds: 0 }])).toBe('2 videos, 1 guía, 23 min');
     expect(courseMeta([])).toBe('');
+  });
+  it('dice qué es cada pieza y cuánto dura', () => {
+    expect([lessonMeta({ kind: 'video', hasDocument: true, durationSeconds: 180 }), lessonMeta({ kind: 'guide', hasDocument: true, durationSeconds: 480 }), lessonMeta({ kind: 'guide', hasDocument: false, durationSeconds: 0 })]).toEqual(['Video, 3 min', 'Guía en PDF, 8 min', 'Guía']);
+  });
+  it('pide la portada grande solo a YouTube', () => {
+    expect(posterUrl('https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')).toBe('https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg');
+    expect(posterUrl('https://vz-1.b-cdn.net/x/thumbnail.jpg')).toBe('https://vz-1.b-cdn.net/x/thumbnail.jpg');
+    expect(posterUrl(null)).toBeNull();
+  });
+  it('al reproducir arranca sin perder la firma del enlace', () => {
+    expect(autoplay('https://www.youtube-nocookie.com/embed/x?rel=0')).toBe('https://www.youtube-nocookie.com/embed/x?rel=0&autoplay=1');
+    expect(autoplay('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9')).toBe('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9&autoplay=true');
   });
 });

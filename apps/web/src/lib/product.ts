@@ -44,6 +44,12 @@ export function optionLabel(label: string): string {
   return shouting(label) && !/\d\s*(MB|GB|TB)\b/.test(label) ? sentenceCase(label.trim()) : label.trim();
 }
 
+/** Los plazos de un producto, de menor a mayor: [30, 60, 90]. null si sus opciones no son plazos. */
+export function terms(options: string[]): number[] | null {
+  const days = options.map(daysOf);
+  return days.length && days.every((d) => d !== null) ? [...new Set(days)].toSorted((a, b) => a - b) : null;
+}
+
 /** Los plazos en una línea: "30, 60 y 90 días". Con otras opciones, las que quepan y cuántas faltan. */
 export function optionsLine(options: string[], fit = 3): string {
   const days = options.map(daysOf);

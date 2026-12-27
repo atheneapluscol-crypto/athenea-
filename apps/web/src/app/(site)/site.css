@@ -6,13 +6,41 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .site-menu[open] { animation: menu 260ms var(--ease-out); }
 @keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
 
-/* Líneas de negocio: la pieza se asoma un poco más al acercarse */
-.tile-glyph { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
-@media (hover: hover) { .tile:hover .tile-glyph { transform: translate(-7%, -7%) rotate(-3deg) scale(1.04); } }
 .tile-night { background-image: radial-gradient(34rem 22rem at 88% 100%, rgb(0 110 230 / 0.34), transparent 70%), linear-gradient(rgb(90 175 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(90 175 255 / 0.05) 1px, transparent 1px); background-size: auto, 64px 64px, 64px 64px; }
 
 .card { transition: border-color 200ms, box-shadow 300ms var(--ease-out); }
 @media (hover: hover) { .card:hover { border-color: var(--color-line-strong); box-shadow: var(--shadow-sheet); } }
+
+.sort-menu { transform-origin: 85% 0; box-shadow: 0 2px 4px oklch(0.24 0.045 262 / 0.05), 0 18px 40px -16px oklch(0.24 0.045 262 / 0.3); animation: sort 160ms var(--ease-out); }
+@keyframes sort { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+
+/*
+ * Capacitación por dentro. La noche es una pieza de la rejilla: en un video cubre hasta el video;
+ * en una guía, la hoja blanca empieza sobre ella y sigue hacia abajo.
+ */
+.aula { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem; padding-bottom: 4rem; }
+.aula > * { grid-column: 2; min-width: 0; }
+.aula-night { grid-area: 1 / 1 / 3 / -1; }
+.aula-trail { grid-row: 1; }
+.aula-side { grid-row: 2; padding-block: 1rem 1.5rem; }
+.aula-media { grid-row: 3; padding-bottom: 1.5rem; }
+.aula-text { grid-row: 4; padding-top: 1.75rem; }
+.aula-next { grid-row: 5; padding-top: 3rem; }
+.aula-list { grid-row: 6; padding-top: 3rem; }
+.aula-video > .aula-night { grid-row-end: 4; }
+.aula-guide > .aula-side { padding-bottom: 3rem; }
+.aula-guide > .aula-text { grid-column: 1 / -1; margin-top: -1.5rem; padding: 2rem 1.25rem 0; border-radius: 1.5rem 1.5rem 0 0; background: #fff; }
+@media (width >= 64rem) {
+  .aula { grid-template: auto auto 1fr / minmax(2.5rem, 1fr) minmax(0, 48rem) 3rem 22rem minmax(2.5rem, 1fr); padding-bottom: 6rem; }
+  .aula-trail { padding-bottom: 1.25rem; }
+  .aula-side { grid-area: 2 / 4; padding-block: 0.25rem 3rem; }
+  .aula-media { grid-area: 2 / 2; padding-bottom: 3.5rem; }
+  .aula-text { grid-area: 3 / 2; padding-top: 3rem; }
+  .aula-next { grid-area: 3 / 4; align-self: start; position: sticky; top: 4rem; padding-top: 3.25rem; }
+  .aula-video > .aula-night { grid-row-end: 3; }
+  .aula-guide > .aula-side { padding-bottom: 3rem; }
+  .aula-guide > .aula-text { grid-area: 2 / 2 / 4 / 3; margin-top: 0; padding: 3rem 3rem 0; }
+}
 
 /* El precio cambia con el plazo: un gesto corto para que se note */
 .price { animation: price 260ms var(--ease-out); }
@@ -36,4 +64,4 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] summary svg { rotate: 45deg; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .ask-bar { transition: none; } .price { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .ask-bar { transition: none; } .price, .sort-menu { animation: none; } }

@@ -7,15 +7,7 @@ import { duration, plain } from '@/lib/copy';
 import { courseMeta } from '@/lib/training';
 import { Glyph } from './glyphs';
 import { Photo } from './parts';
-
-/** Una hoja con la punta doblada, tallada como las demás piezas. */
-export const Sheet = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 120 150" aria-hidden className={className}>
-    <path d="M6 6H82L114 38V150H6z" fill="#fff" /><path d="M82 6L114 38H82z" fill="#0bd4f9" /><path d="M82 38H114L98 54z" fill="#dbeafc" />
-    <path d="M22 34H64V46H22z" fill="#0a8fea" /><path d="M22 34H64L22 46z" fill="#14a5ef" />
-    <path d="M22 64H98M22 80H98M22 96H78M22 118H98M22 134H90" stroke="#c9d9ec" strokeWidth="6" />
-  </svg>
-);
+import { Sheet } from './sheet';
 
 function Tile({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
   const video = lesson.kind === 'video', image = lesson.thumbUrl ?? course.coverUrl;
@@ -23,8 +15,8 @@ function Tile({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
     <li>
       <Link href={`/capacitaciones/${course.slug}#${lesson.id}`} className="tile group block">
         <span className={`relative isolate block aspect-video overflow-hidden rounded-2xl ${video ? 'tile-night bg-night' : 'bg-ice'}`}>
-          {!video ? <Sheet className="tile-glyph absolute top-[22%] right-[9%] w-[34%] drop-shadow-[0_10px_18px_rgb(12_48_104/0.18)]" /> : image ? <Photo src={image} alt="" sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw" className="transition-transform duration-500 ease-out group-hover:scale-[1.03]" /> : <Glyph name={course.title} className="tile-glyph absolute -right-3 -bottom-8 -z-1 w-1/2" />}
-          {video ? <span className="absolute bottom-4 left-4 grid size-13 place-items-center rounded-full bg-cyan text-night transition-transform duration-300 ease-out group-hover:scale-108"><IconPlayerPlayFilled size={22} aria-hidden /></span> : <span className="absolute bottom-4 left-4 grid size-13 place-items-center rounded-full bg-white text-brand"><IconFileText size={25} aria-hidden /></span>}
+          {!video ? <Sheet className="absolute top-[22%] right-[9%] w-[34%] drop-shadow-[0_10px_18px_rgb(12_48_104/0.18)]" /> : image ? <Photo src={image} alt="" sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw" /> : <Glyph name={course.title} className="absolute -right-3 -bottom-8 -z-1 w-1/2" />}
+          {video ? <span className="absolute bottom-4 left-4 grid size-13 place-items-center rounded-full bg-cyan text-night"><IconPlayerPlayFilled size={22} aria-hidden /></span> : <span className="absolute bottom-4 left-4 grid size-13 place-items-center rounded-full bg-white text-brand"><IconFileText size={25} aria-hidden /></span>}
         </span>
         <span className="mt-3.5 block text-lg leading-snug font-medium text-balance text-ink group-hover:text-brand">{lesson.title}</span>
         {lesson.summary ? <span className="mt-1 line-clamp-2 text-pretty text-muted">{plain(lesson.summary)}</span> : null}

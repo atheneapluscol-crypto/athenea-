@@ -1,44 +1,20 @@
-import type { CategoryNode, ProductCard } from '@athenea/contracts';
+import type { CategoryNode } from '@athenea/contracts';
 import { ProductSort } from '@athenea/contracts';
 import { IconArrowLeft, IconArrowRight, IconSearch, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sentenceCase, whatsappLink } from '@/lib/copy';
-import { plural, priceRange } from '@/lib/format';
-import { optionsLine, productName } from '@/lib/product';
+import { plural } from '@/lib/format';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
+import { Card, SHELF } from './card';
 import { Glyph } from './glyphs';
-import { NoPhoto, PageHead, Photo, siteButton, Wrap } from './parts';
-import { SortSelect } from './sort-select';
+import { PageHead, siteButton, Wrap } from './parts';
+import { SortMenu } from './sort-menu';
 
 export type Search = Promise<Record<string, string | string[] | undefined>>;
 const PAGE_SIZE = 24;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 const filled = (nodes: CategoryNode[]) => nodes.filter((c) => c.productCount > 0);
-
-export function Card({ product, eager }: { product: ProductCard; eager?: boolean }) {
-  const { title, detail } = productName(product.name);
-  const options = optionsLine(product.options);
-  return (
-    <li className="flex">
-      <Link href={`/producto/${product.slug}`} className="card group flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
-        <span className="relative block aspect-square overflow-hidden bg-night">
-          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, 50vw" className="transition-transform duration-500 ease-out group-hover:scale-[1.03]" /> : <NoPhoto category={product.category.name} />}
-        </span>
-        <span className="flex flex-1 flex-col p-3.5 sm:p-4">
-          <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand">{title}</span>
-          {detail ? <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted sm:line-clamp-1">{detail}</span> : null}
-          <span className="mt-auto block pt-3">
-            {!product.available ? <span className="block font-medium text-muted">Agotado por ahora</span>
-              : product.minPrice === null ? <span className="block font-medium text-muted">Consultar precio</span>
-              : <span className="tnum block text-[1.0625rem] leading-snug font-semibold tracking-[-0.01em] text-ink">{priceRange(product.minPrice, product.maxPrice)}</span>}
-            {options ? <span className="tnum mt-1 line-clamp-2 text-sm leading-snug text-muted">{options}</span> : null}
-          </span>
-        </span>
-      </Link>
-    </li>
-  );
-}
 
 const ROW = 'flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 py-1.5 leading-snug transition-colors duration-150 hover:bg-ice aria-[current=page]:bg-brand-wash aria-[current=page]:font-medium aria-[current=page]:text-ink';
 
@@ -118,11 +94,11 @@ export async function Catalog({ search, path = [] }: { search: Search; path?: Ca
         <div>
           <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mb-6">
             <p className="tnum text-muted" role="status">{plural(result.total, 'producto', 'productos')}{q ? <> para <Link href={sort === 'default' ? base : `${base}?sort=${sort}`} aria-label={`Quitar la búsqueda ${q}`} className="ml-1 inline-flex h-9 max-w-[60vw] items-center gap-1.5 rounded-full bg-brand-wash pr-2.5 pl-3.5 align-middle font-medium text-ink hover:bg-line"><span className="truncate">{q}</span><IconX size={16} aria-hidden className="shrink-0" /></Link></> : null}</p>
-            {result.total > 1 ? <SortSelect value={sort} base={base} q={q} /> : null}
+            {result.total > 1 ? <SortMenu value={sort} base={base} q={q} /> : null}
           </div>
 
           {result.items.length ? (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">{q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>

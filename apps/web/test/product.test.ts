@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, monthly, optionLabel, optionsLine, productName, readText, splitLinks, splitOptions } from '@/lib/product';
+import { daysOf, monthly, optionLabel, optionsLine, productName, readText, splitLinks, splitOptions, terms } from '@/lib/product';
 
 describe('nombres del catálogo', () => {
   it('se leen bien sin perder marcas, siglas ni medidas', () => {
@@ -32,6 +32,7 @@ describe('plazos y opciones', () => {
     expect(optionsLine(['100', '200', '300', '400', '500'])).toBe('100, 200 y 3 más');
     expect(optionsLine(['1 Pant Netflix / WIN+, Salud', 'MAX'])).toBe('2 opciones');
     expect(optionsLine([])).toBe('');
+    expect([terms(['90 DIAS', '30 días', '30 DIAS']), terms(['30 DIAS', 'PERMANENTE']), terms([])]).toEqual([[30, 90], null, null]);
   });
   it('dice cuánto sale cada 30 días, solo en plazos más largos', () => {
     expect([monthly(65000, '60 DIAS'), monthly(37000, '30 DIAS'), monthly(null, '60 DIAS'), monthly(5000, 'PRINCIPAL')]).toEqual([32500, null, null, null]);

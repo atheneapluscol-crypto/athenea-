@@ -27,7 +27,7 @@ export function Photo({ src, alt, sizes, className = '', eager }: { src: string;
 }
 
 /** Producto sin foto: la pieza de su categoría sobre la noche, en vez de un hueco. */
-export const NoPhoto = ({ category }: { category: string }) => <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Glyph name={category} className="w-1/2 transition-transform duration-500 ease-out group-hover:scale-[1.05]" /></span>;
+export const NoPhoto = ({ category }: { category: string }) => <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Glyph name={category} className="w-1/2" /></span>;
 
 /** Encabezado de las páginas internas: la misma noche de la portada, en una franja. */
 export function PageHead({ title, description, trail = [], aside, children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; aside?: ReactNode; children?: ReactNode }) {

@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Ask } from '@/components/site/ask';
-import { Card } from '@/components/site/catalog';
+import { Card, SHELF } from '@/components/site/card';
 import { Gallery } from '@/components/site/gallery';
 import { H2, Wrap } from '@/components/site/parts';
 import { Prose } from '@/components/site/prose';
@@ -55,11 +55,11 @@ export default async function ProductPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured(product, full) }} />
       <div className="tile-night overflow-clip bg-night text-white">
         <Wrap className="pt-5 pb-8 md:pt-8 md:pb-16">
-          <div className="mb-5 flex items-center justify-between gap-4 md:mb-7"><nav aria-label="Ruta"><ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-mist">
+          <div className="relative z-1 mb-5 flex items-center justify-between gap-4 md:mb-7"><nav aria-label="Ruta"><ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-mist">
             <li className="flex items-center gap-1.5"><Link href="/catalogo" className="hover:text-white hover:underline">Catálogo</Link><IconChevronRight size={14} aria-hidden /></li>
             <li><Link href={`/categoria/${product.category.slug}`} className="hover:text-white hover:underline">{category}</Link></li>
           </ol></nav><Share title={full} /></div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-7 lg:grid-cols-2 xl:gap-x-20">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-7 lg:grid-cols-[1.08fr_1fr] xl:gap-x-18">
             <Gallery images={product.imageUrls} name={full} category={product.category.name} />
             <div className="relative">
               <h1 className={`font-display leading-[1.06] font-medium tracking-[-0.03em] text-balance text-white [overflow-wrap:anywhere] ${title.length > 48 ? 'text-[clamp(1.5rem,1.2rem+1.1vw,2.125rem)]' : 'text-[clamp(2rem,1.5rem+2vw,3.25rem)]'}`}>
@@ -87,7 +87,7 @@ export default async function ProductPage({ params }: Props) {
               <H2 id="parecidos">Más en {category}</H2>
               <Link href={`/categoria/${product.category.slug}`} className="font-medium text-brand underline-offset-4 hover:underline">Ver todo</Link>
             </div>
-            <ul className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">{related.map((p) => <Card key={p.id} product={p} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 lg:grid-cols-4`}>{related.map((p) => <Card key={p.id} product={p} />)}</ul>
           </Wrap>
         </section>
       ) : null}
