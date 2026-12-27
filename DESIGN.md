@@ -50,6 +50,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 3. *Aprende a vender, gratis.* Un índice y una sola figura enorme, la de la capacitación que se señala.
 4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras; las columnas coinciden aunque la última fila no se llene. Es la herramienta de quien ya vende: por eso está también en el menú.
 5. *Preguntas frecuentes.* Solo texto. Seis a la vista y el resto al pedirlas.
+6. *Nuestro fundador.* (`founder.tsx`) La única foto de una persona. Recortada, con luz azul detrás para que el pelo no se pierda en la noche, y apagada hacia abajo, donde va su nombre. Sin marco: sigue de largo hasta el pie. Se llega también desde "Nosotros", en el pie.
 
 - **Líneas de negocio:** mosaico, con las piezas anchas de noche y las pequeñas en `ice`. Cada una lleva su figura facetada (se dibuja en `apps/web/figures`, `npm run figures`), hecha con los colores del logo. No usa los pósters de las categorías: traen fechas y textos que ya no se leen a ese tamaño. Esas imágenes salen al compartir el enlace de la categoría.
 - **Catálogo:** árbol de categorías a la izquierda en computador, dos filas de pastillas en celular. La tarjeta enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña.

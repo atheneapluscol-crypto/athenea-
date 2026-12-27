@@ -45,7 +45,7 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
       <Wrap><div className="flex flex-col gap-6 border-t border-white/10 py-8 text-sm md:flex-row md:items-center md:justify-between">
         <img src="/brand/wordmark.svg" alt="" width={122} height={35} loading="lazy" className="h-[35px] w-auto self-start" />
         <ul className="flex flex-wrap gap-x-6 gap-y-3">
-          {[...links, { href: '/politica-privacidad', label: 'Privacidad' }, { href: '/terminos', label: 'Términos' }].map((l) => <li key={l.href}><Link href={l.href} className="hover:text-white hover:underline">{l.label}</Link></li>)}
+          {[...links, { href: '/#nosotros', label: 'Nosotros' }, { href: '/politica-privacidad', label: 'Privacidad' }, { href: '/terminos', label: 'Términos' }].map((l) => <li key={l.href}><Link href={l.href} className="hover:text-white hover:underline">{l.label}</Link></li>)}
         </ul>
         <p>© {new Date().getFullYear()} ATHENEA+ Distribuidores</p>
       </div></Wrap>

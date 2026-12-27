@@ -2,6 +2,7 @@ import { IconPlus } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Contact } from '@/components/site/channels';
+import { Founder } from '@/components/site/founder';
 import { Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
@@ -138,6 +139,8 @@ export default async function Home() {
           </Wrap>
         </section>
       ) : null}
+
+      <Founder />
     </>
   );
 }
