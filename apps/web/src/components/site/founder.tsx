@@ -1,7 +1,4 @@
-import { Glyph, type Piece } from './glyphs';
 import { H2, Wrap } from './parts';
-
-const VALUES: [Piece, string][] = [['rocket', 'Innovación y tecnología'], ['network', 'Alianzas estratégicas'], ['bars', 'Crecimiento sostenible']];
 
 /** El marco, inclinado como el trazo de la "A" del logo. En unidades de 1 para recortar la foto, y en puntos para dibujar su borde. */
 const W = 968, H = 1138, SLANT = 273, ROUND = 76;
@@ -13,7 +10,7 @@ function frame(sx = 1, sy = 1): string {
 }
 const EDGE = frame(), CLIP = frame(1 / W, 1 / H);
 
-/** Quién está detrás, según la idea del fundador: su foto en un marco de luz, lo que busca la empresa y su frase. Los textos son suyos. */
+/** Quién está detrás: su foto en un marco de luz y él hablando. Las palabras son las que escribió para la página, sin cambiarlas. */
 export function Founder() {
   return (
     <section id="nosotros" className="tile-night founder-room scroll-mt-0 overflow-clip bg-night text-mist" aria-labelledby="titulo-nosotros">
@@ -31,16 +28,17 @@ export function Founder() {
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible"><path d={EDGE} pathLength={1} fill="none" stroke="url(#marco-luz)" strokeWidth="7" className="founder-edge" /></svg>
         </div>
         <div>
-          <H2 id="titulo-nosotros" className="max-w-[16ch] text-balance text-white">Una visión que se convierte en <span className="text-cyan">oportunidades</span></H2>
-          <div className="mt-7 border-l-2 border-cyan pl-5">
-            <p className="font-display text-item text-white">Harold Andrés Ruiz Silva</p>
-            <p className="mt-0.5">Fundador y director de ATHENEA PLUS by HARS GROUP</p>
+          <H2 id="titulo-nosotros" className="max-w-[17ch] text-balance text-white">Quién está detrás de ATHENEA+</H2>
+          <blockquote className="mt-8 max-w-[38ch] font-display text-piece text-balance text-white md:mt-10">
+            <p className="-indent-[0.45em]">“Mi compromiso es liderar el crecimiento de la compañía, construir alianzas estratégicas y trabajar continuamente en nuevas oportunidades que generen valor para nuestros clientes y aliados.”</p>
+          </blockquote>
+          <div className="mt-10 grid gap-x-10 gap-y-5 border-t border-white/20 pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:mt-12">
+            <div>
+              <p className="font-display text-item text-white">Harold Andrés Ruiz Silva</p>
+              <p className="mt-1">Fundador y director</p>
+            </div>
+            <p className="text-pretty">ATHENEA PLUS by HARS Group nace con la intención de construir soluciones empresariales, impulsar nuevas oportunidades y desarrollar proyectos que conecten tecnología, innovación y personas.</p>
           </div>
-          <p className="mt-7 max-w-[58ch] text-pretty">ATHENEA+ representa una visión empresarial orientada a conectar personas, tecnología y oportunidades. Un proyecto que nace con la convicción de desarrollar soluciones innovadoras, construir alianzas estratégicas y abrir nuevos caminos de crecimiento.</p>
-          <ul className="mt-9 grid grid-cols-3 gap-x-3 sm:gap-x-6">
-            {VALUES.map(([piece, name]) => <li key={piece} className="flex gap-3 leading-snug font-medium text-white max-sm:flex-col max-sm:text-sm sm:items-center sm:gap-3.5"><Glyph piece={piece} className="size-10 shrink-0" /><span className="max-w-[12ch]">{name}</span></li>)}
-          </ul>
-          <blockquote className="founder-quote relative mt-10 w-fit py-5 pr-12 pl-7 font-display text-item text-balance text-white"><p>“Construimos hoy las oportunidades del mañana”</p></blockquote>
         </div>
       </Wrap>
     </section>

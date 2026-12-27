@@ -80,21 +80,6 @@ const diamond = (): Face[] => {
     face([l, a, tip], '#14b4f4'), face([a, b, tip], '#0a8fea'), face([b, r, tip], '#0766bd'),
   ];
 };
-const rocket = (): Face[] => {
-  const turn = (42 * Math.PI) / 180, at = ([x, y]: Point): Point => [100 + (x - 100) * Math.cos(turn) - (y - 100) * Math.sin(turn), 100 + (x - 100) * Math.sin(turn) + (y - 100) * Math.cos(turn)];
-  const part = (points: Point[], fill: string) => face(points.map(at), fill);
-  return [
-    part([[70, 84], [36, 124], [36, 156], [74, 134]], '#0a8fea'), part([[130, 84], [164, 124], [164, 156], [126, 134]], '#0a4f9e'),
-    part([[84, 144], [100, 144], [100, 196]], '#aef8ff'), part([[100, 144], [116, 144], [100, 196]], '#14b4f4'),
-    part([[100, 2], [100, 56], [70, 56]], '#6df1ff'), part([[100, 2], [130, 56], [100, 56]], '#14a5ef'),
-    part([[70, 56], [100, 56], [100, 144], [80, 144], [70, 120]], '#1fe0f8'), part([[100, 56], [130, 56], [130, 120], [120, 144], [100, 144]], '#0766bd'),
-    ...gem(...at([100, 80]), 17, 8, 0.6, '#e6fdff'),
-  ];
-};
-const bars = (): Face[] => [[16, 122], [74, 76], [132, 22]].flatMap(([x, y]) => [
-  face([[x!, y!], [x! + 14, y! - 12], [x! + 52, y! - 12], [x! + 38, y!]], '#6df1ff'), face([[x! + 38, y!], [x! + 52, y! - 12], [x! + 52, 170], [x! + 38, 184]], '#0a4f9e'),
-  face([[x!, y!], [x! + 38, y!], [x!, 184]], '#14b4f4'), face([[x! + 38, y!], [x! + 38, 184], [x!, 184]], '#0a8fea'),
-]);
 const cap = (): Face[] => {
   const back: Point = [100, 26], right: Point = [192, 70], front: Point = [100, 114], left: Point = [8, 70], top: Point = [100, 66];
   return [
@@ -106,7 +91,6 @@ const cap = (): Face[] => {
 const PIECES = {
   signal: { faces: signal() }, coin: { faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
   pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, diamond: { faces: diamond() }, star: { faces: star(100, 100, 92) },
-  rocket: { faces: rocket() }, bars: { faces: bars() },
   bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() }, gem: { faces: gem(100, 100, 94, 8) },
 } satisfies Record<string, { faces: Face[]; mark?: string }>;
 export type Piece = keyof typeof PIECES;

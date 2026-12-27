@@ -22,8 +22,6 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 /* El fundador: al llegar, la luz recorre el marco hasta cerrarlo y el de atrás se separa. Sin eso, se ve ya armado */
 .tile-night.founder-room { background-image: linear-gradient(transparent 60%, var(--color-night) 97%), radial-gradient(46rem 36rem at var(--light, 26% 46%), rgb(0 110 230 / 0.46), transparent 70%), linear-gradient(rgb(90 175 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(90 175 255 / 0.05) 1px, transparent 1px); background-size: auto, auto, 64px 64px, 64px 64px; }
 @media (width < 64rem) { .founder-room { --light: 50% 18rem; } }
-.founder-quote::before { content: ''; position: absolute; inset: 0; border: 1px solid rgb(31 224 248 / 0.35); border-radius: 0.875rem; background: linear-gradient(90deg, rgb(0 115 229 / 0.22), transparent); transform: skewX(-8deg); }
-.founder-quote > p { position: relative; }
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
   .founder { view-timeline: --founder; }
   .founder-edge { stroke-dasharray: 1; animation: founder-edge linear both; animation-timeline: --founder; animation-range: entry 35% cover 48%; }
