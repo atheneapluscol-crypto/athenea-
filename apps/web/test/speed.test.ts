@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FIGURES } from '../figures/figures';
 import { imageRetry, WAITS, type Shot } from '../src/lib/image-retry';
 import { listingUrl, pageFrom, SORTS, sortFrom, type Sort } from '../src/lib/listing-url';
@@ -22,13 +22,13 @@ describe('fotos', () => {
     expect(shared(null)).toEqual({});
   });
   it('la que no llega se vuelve a pedir, y si no hay caso no deja el icono roto', () => {
-    const asked = vi.fn(), style = { visibility: '' };
-    const img = { get src() { return 'a.webp'; }, set src(v) { asked(v); }, isConnected: true, style } as unknown as Shot;
+    const asked: string[] = [], style = { visibility: '' };
+    const img = { get src() { return 'a.webp'; }, set src(v) { asked.push(v); }, isConnected: true, style } as unknown as Shot;
     const waits: number[] = [], retry = imageRetry((run, ms) => { waits.push(ms); run(); });
     for (let i = 0; i < WAITS.length; i++) retry.failed(img);
-    expect([asked.mock.calls.length, waits, style.visibility]).toEqual([3, WAITS, '']);
+    expect([asked.length, waits, style.visibility]).toEqual([3, WAITS, '']);
     retry.failed(img);
-    expect([asked.mock.calls.length, style.visibility]).toEqual([3, 'hidden']);
+    expect([asked.length, style.visibility]).toEqual([3, 'hidden']);
     retry.arrived(img);
     expect(style.visibility).toBe('');
   });

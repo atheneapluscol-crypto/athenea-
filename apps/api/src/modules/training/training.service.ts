@@ -62,7 +62,7 @@ export class TrainingService {
   async reorderCourses(ids: string[]) {
     const current = await this.db.course.findMany({ select: { id: true } });
     if (!sameItems(current, ids)) throw new BadRequestException('La lista cambió mientras la ordenabas. Vuelve a intentarlo.');
-    await this.write(this.db.$transaction(ids.map((id, position) => this.db.course.update({ where: { id }, data: { position } }))));
+    await this.write(this.db.$executeRaw`UPDATE courses c SET position = o.at - 1 FROM unnest(${ids}::uuid[]) WITH ORDINALITY o(id, at) WHERE c.id = o.id`);
   }
 
   async addLesson(courseId: string, data: z.output<typeof LessonInput>) {
@@ -75,7 +75,7 @@ export class TrainingService {
   async reorderLessons(courseId: string, ids: string[]) {
     const current = await this.db.lesson.findMany({ where: { courseId }, select: { id: true } });
     if (!sameItems(current, ids)) throw new BadRequestException('Envía todas las lecciones de la capacitación, una vez cada una');
-    await this.write(this.db.$transaction(ids.map((id, position) => this.db.lesson.update({ where: { id }, data: { position } }))));
+    await this.write(this.db.$executeRaw`UPDATE lessons l SET position = o.at - 1 FROM unnest(${ids}::uuid[]) WITH ORDINALITY o(id, at) WHERE l.id = o.id AND l.course_id = ${courseId}::uuid`);
   }
 
   async imageUrls() {

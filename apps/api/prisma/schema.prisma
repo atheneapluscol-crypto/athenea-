@@ -49,7 +49,6 @@ model User {
   sessions     Session[]
   resets       PasswordReset[]
 
-  @@index([createdAt])
   @@map("users")
 }
 
@@ -61,7 +60,6 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -148,7 +146,6 @@ model ImportJob {
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   finishedAt DateTime?    @map("finished_at") @db.Timestamptz(3)
 
-  @@index([createdAt])
   @@map("import_jobs")
 }
 
@@ -267,9 +264,6 @@ model Order {
   id             String      @id @default(uuid(7)) @db.Uuid
   code           String      @unique
   idempotencyKey String      @unique @map("idempotency_key") @db.Uuid
-  customerName   String?     @map("customer_name")
-  customerPhone  String?     @map("customer_phone")
-  note           String?
   // Suma de lo que tiene precio; puede haber ítems "por consultar"
   total          BigInt
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -324,6 +318,5 @@ model AuditLog {
   fields    String[]
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@index([createdAt])
   @@map("audit_logs")
 }

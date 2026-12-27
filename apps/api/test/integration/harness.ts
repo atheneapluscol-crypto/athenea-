@@ -16,9 +16,9 @@ export async function startApp() {
   const redis = app.get<Redis>(REDIS);
   const passwordHash = await hashPassword(PASSWORD);
 
-  const call = async (method: Method, url: string, options: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) => {
+  const call = async (method: Method, url: string, options: { body?: unknown; cookie?: string; headers?: Record<string, string>; ip?: string } = {}) => {
     const res = await app.inject({
-      method, url, payload: options.body as object | undefined,
+      method, url, payload: options.body as object | undefined, ...(options.ip ? { remoteAddress: options.ip } : {}),
       headers: { ...(options.cookie ? { cookie: options.cookie } : {}), ...options.headers },
     });
     const isJson = String(res.headers['content-type']).includes('json');
@@ -30,11 +30,32 @@ export async function startApp() {
   return {
     app, db, redis, call, cookieOf,
     async reset() {
-      await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs, images, live_sessions, tasks, referrals CASCADE`;
+      // Con tablas casi vacías, borrar cuesta 1 ms y TRUNCATE 37
+      await db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'products', 'categories', 'users', 'import_jobs', 'courses', 'site_settings', 'audit_logs', 'images', 'live_sessions', 'tasks', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql)));
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };
       cache.memory.clear(); cache.versions.clear();
+    },
+    /** Las rutas de verdad registradas, con sus parámetros: una nueva entra sola en las pruebas que las recorren. */
+    routes() {
+      const found: { method: Method; path: string }[] = [], stack: string[] = [];
+      for (const line of app.getHttpAdapter().getInstance().printRoutes({ commonPrefix: false }).split('\n')) {
+        const m = /^([│\s]*)[├└]── (\S*)(?: \(([A-Z, ]+)\))?/.exec(line);
+        if (!m) continue;
+        stack.length = m[1]!.length / 4; stack.push(m[2]!);
+        for (const method of m[3]?.split(', ') ?? []) if (method !== 'HEAD' && method !== 'OPTIONS') found.push({ method: method as Method, path: stack.join('').replace(/:\w+\|/g, '') });
+      }
+      return found;
+    },
+    /** Una categoría con un producto de dos plazos, y el dueño con su sesión abierta. */
+    async catalog() {
+      const category = await db.category.create({ data: { slug: 'streaming', name: 'STREAMING' } });
+      const admin = await this.admin();
+      const create = (over: object = {}) => call('POST', '/admin/catalog/products', {
+        cookie: admin.cookie, body: { name: 'NETFLIX PANTALLA', categoryId: category.id, variants: [{ label: '30 DIAS', price: 8000 }, { label: '60 DIAS', price: 15000 }], ...over },
+      });
+      return { category, admin, create, product: (await create()).body };
     },
     async admin(email = 'admin@test.co') {
       const user = await db.user.create({ data: { email, name: 'Admin', passwordHash } });

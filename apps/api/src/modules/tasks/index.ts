@@ -9,7 +9,7 @@ const select = { id: true, title: true, day: true, time: true, done: true };
 
 /** Los pendientes en el calendario del panel. */
 @Injectable()
-class TasksService {
+export class TasksService {
   constructor(private readonly db: PrismaService) {}
   /** Todo lo que falta, por viejo que sea; de lo hecho, solo los últimos meses. */
   async list() {

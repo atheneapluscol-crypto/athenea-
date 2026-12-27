@@ -17,7 +17,8 @@ export default function Orders() {
   const [params, set] = useUrlState();
   const period = params.get('periodo') ?? '', q = params.get('q') ?? '', page = Number(params.get('page')) || 1;
   const url = `/admin/orders${query({ period, q, page, pageSize: PAGE_SIZE })}`;
-  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', url], queryFn: () => api<Counted<Order, Period | 'ALL'> & { topProducts: Top[] }>(url), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', url], queryFn: () => api<Counted<Order, Period | 'ALL'>>(url), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const { data: top } = useQuery({ queryKey: ['orders', 'top', period], queryFn: () => api<Top[]>(`/admin/orders/top${query({ period })}`), placeholderData: keepPreviousData, refetchInterval: 60_000 });
   const days = [...Map.groupBy(data?.items ?? [], (o) => pastDay(o.createdAt))];
   return (
     <>
@@ -39,10 +40,10 @@ export default function Orders() {
             : <Empty title="Aún no hay consultas">Aparecerán aquí en cuanto alguien pregunte por un producto desde la página.</Empty>}
           {data ? <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onPage={(p) => set({ page: p })} /> : null}
         </Frame>
-        {data?.topProducts.length ? (
+        {top?.length ? (
           <aside aria-labelledby="mas-consultado">
             <h2 id="mas-consultado" className="text-base">Lo más consultado</h2><p className="mb-2 text-muted">{WHEN[period]}</p>
-            <Ranking items={data.topProducts} href={(name) => `/panel/consultas${query({ periodo: period, q: name })}`} />
+            <Ranking items={top} href={(name) => `/panel/consultas${query({ periodo: period, q: name })}`} />
           </aside>
         ) : null}
       </div>

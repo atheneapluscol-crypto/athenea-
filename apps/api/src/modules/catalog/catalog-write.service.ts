@@ -16,6 +16,8 @@ export interface BulkProduct {
 export type BulkColumns = Record<'description' | 'optionName' | 'imageUrls' | 'status', boolean>;
 
 const CHUNK = 1000;
+/** Los cambios del catálogo van de a uno. A la vez podrían formar un ciclo de categorías que ninguno ve, o esperarse el uno al otro sin fin. */
+const takeTurn = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
 /** El sufijo sale del SKU: es estable y distingue productos con el mismo nombre. */
 export const productSlug = (name: string, sku: string) => `${slugify(name)}-${sha256(sku).slice(0, 6)}`;
 const searchText = (name: string, sku: string) => normalize(`${name} ${sku}`);
@@ -60,12 +62,9 @@ export class CatalogWriteService {
     const sku = input.sku ?? slugify(input.name).toUpperCase();
     const id = await this.write(async (tx) => {
       const product = await tx.product.create({
-        data: {
-          ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku),
-          variants: { create: variants.map((v, position) => ({ ...v, position })) },
-        },
+        data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku) }, select: { id: true },
       });
-      await this.refreshDerived(tx, [product.id]);
+      await this.setVariants(tx, [product.id], variants.map((v, position) => ({ ...v, position, product_id: product.id })));
       return product.id;
     });
     return this.get(id);
@@ -78,14 +77,7 @@ export class CatalogWriteService {
       const sku = newSku ?? current.sku;
       // El slug no cambia: los enlaces compartidos por WhatsApp y Google siguen sirviendo
       await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name, sku) } });
-      await tx.variant.deleteMany({ where: { productId: id, label: { notIn: variants.map((v) => v.label) } } });
-      for (const [position, v] of variants.entries()) {
-        await tx.variant.upsert({
-          where: { productId_label: { productId: id, label: v.label } },
-          create: { ...v, productId: id, position }, update: { ...v, position },
-        });
-      }
-      await this.refreshDerived(tx, [id]);
+      await this.setVariants(tx, [id], variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
     return this.get(id);
   }
@@ -130,7 +122,6 @@ export class CatalogWriteService {
   /** Todo o nada: ordenar o mudar varias nunca deja el árbol a medias. */
   async orderCategories({ parentId, ids }: z.output<typeof CategoryOrder>) {
     await this.write(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
       const parents = new Map((await tx.category.findMany({ select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
       if (ids.some((id) => !parents.has(id)) || (parentId && !parents.has(parentId))) throw new NotFoundException('Una de las categorías ya no existe');
       if (ids.some((id) => createsCycle(parents, id, parentId))) throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
@@ -142,8 +133,6 @@ export class CatalogWriteService {
 
   updateCategory(id: string, { slug, ...data }: z.output<typeof CategoryInput>) {
     return this.write(async (tx) => {
-      // Serializa los movimientos: dos a la vez podrían formar un ciclo que ninguno ve
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
       const all = await tx.category.findMany({ select: { id: true, parentId: true } });
       if (createsCycle(new Map(all.map((c) => [c.id, c.parentId])), id, data.parentId)) {
         throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
@@ -162,6 +151,7 @@ export class CatalogWriteService {
   // ---- Carga masiva ----
   /** Quien llama abre la transacción y, tras confirmarla, llama a published(). */
   async applyBulk(tx: Tx, products: BulkProduct[], columns: BulkColumns) {
+    await takeTurn(tx);
     const categoryIds = await this.ensureCategories(tx, products.map((p) => p.categoryPath));
     for (let i = 0; i < products.length; i += CHUNK) {
       const chunk = products.slice(i, i + CHUNK);
@@ -184,18 +174,7 @@ export class CatalogWriteService {
           status = CASE WHEN ${columns.status} THEN EXCLUDED.status ELSE p.status END
         RETURNING id, sku`;
       const idBySku = new Map(saved.map((r) => [r.sku, r.id]));
-      const variants = JSON.stringify(chunk.flatMap((p) => p.variants.map((v, position) => ({ product_id: idBySku.get(p.sku), ...v, position }))));
-      const ids = [...idBySku.values()];
-      await tx.$executeRaw`
-        DELETE FROM variants v WHERE v.product_id = ANY(${ids}::uuid[]) AND NOT EXISTS (
-          SELECT 1 FROM jsonb_to_recordset(${variants}::jsonb) AS x(product_id uuid, label text)
-          WHERE x.product_id = v.product_id AND x.label = v.label)`;
-      await tx.$executeRaw`
-        INSERT INTO variants (id, product_id, label, price, position)
-        SELECT gen_random_uuid(), x.product_id, x.label, x.price, x.position
-        FROM jsonb_to_recordset(${variants}::jsonb) AS x(product_id uuid, label text, price int, position int)
-        ON CONFLICT (product_id, label) DO UPDATE SET price = EXCLUDED.price, position = EXCLUDED.position`;
-      await this.refreshDerived(tx, ids);
+      await this.setVariants(tx, [...idBySku.values()], chunk.flatMap((p) => p.variants.map((v, position) => ({ ...v, position, product_id: idBySku.get(p.sku)! }))));
     }
   }
 
@@ -211,14 +190,13 @@ export class CatalogWriteService {
   /** Cambia cada enlace por el nuestro, sin tocar el orden ni lo que alguien haya editado mientras tanto. */
   async replaceImages(urls: Map<string, string>) {
     const map = JSON.stringify(Object.fromEntries(urls)), sources = [...urls.keys()];
-    const [products, categories] = await this.db.$transaction([
-      this.db.$executeRaw`
+    await this.write(async (tx) => {
+      await tx.$executeRaw`
         UPDATE products p SET image_urls = ARRAY(
           SELECT COALESCE(${map}::jsonb ->> u.url, u.url) FROM unnest(p.image_urls) WITH ORDINALITY AS u(url, n) ORDER BY u.n)
-        WHERE p.image_urls && ${sources}::text[]`,
-      this.db.$executeRaw`UPDATE categories SET image_url = ${map}::jsonb ->> image_url WHERE image_url = ANY(${sources}::text[])`,
-    ]);
-    if (products + categories) await this.published();
+        WHERE p.image_urls && ${sources}::text[]`;
+      await tx.$executeRaw`UPDATE categories SET image_url = ${map}::jsonb ->> image_url WHERE image_url = ANY(${sources}::text[])`;
+    });
   }
 
   async knownSkus(skus: string[]) {
@@ -239,22 +217,37 @@ export class CatalogWriteService {
   }
 
   private async ensureCategories(tx: Tx, paths: string[][]) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
-    const { ids } = pathIndex(await tx.category.findMany({ select: { id: true, name: true, parentId: true } }));
+    const categories = await tx.category.findMany({ select: { id: true, name: true, parentId: true, slug: true } });
+    const { ids } = pathIndex(categories), slugs = new Set(categories.map((c) => c.slug));
     for (const path of new Map(paths.map((p) => [pathKey(p), p])).values()) {
       for (let depth = 1; depth <= path.length; depth++) {
         const key = pathKey(path.slice(0, depth));
         if (ids.has(key)) continue;
         const name = path[depth - 1]!;
-        const slug = slugify(name);
-        const taken = await tx.category.findUnique({ where: { slug }, select: { id: true } });
-        const created = await tx.category.create({
-          data: { name, slug: taken ? slugify(path.slice(0, depth).join(' '), 150) : slug, parentId: depth > 1 ? ids.get(pathKey(path.slice(0, depth - 1))) : null },
-        });
-        ids.set(key, created.id);
+        // La dirección corta puede ser de otra: una de otra línea, o esta misma, que el dueño mudó de sitio
+        const long = slugify(path.slice(0, depth).join(' '), 150);
+        let slug = slugify(name);
+        for (let n = 1; slugs.has(slug); n++) slug = n === 1 ? long : `${long}-${n}`;
+        const created = await tx.category.create({ data: { name, slug, parentId: depth > 1 ? ids.get(pathKey(path.slice(0, depth - 1))) : null } });
+        ids.set(key, created.id); slugs.add(slug);
       }
     }
     return ids;
+  }
+
+  /** Deja esos productos con estas variantes, ni una más. Sin `available`, como en un archivo, conserva la que tenían. */
+  private async setVariants(tx: Tx, ids: string[], variants: { product_id: string; label: string; price: number | null; position: number; available?: boolean }[]) {
+    const rows = JSON.stringify(variants);
+    await tx.$executeRaw`
+      DELETE FROM variants v WHERE v.product_id = ANY(${ids}::uuid[]) AND NOT EXISTS (
+        SELECT 1 FROM jsonb_to_recordset(${rows}::jsonb) AS x(product_id uuid, label text) WHERE x.product_id = v.product_id AND x.label = v.label)`;
+    await tx.$executeRaw`
+      INSERT INTO variants AS v (id, product_id, label, price, available, position)
+      SELECT gen_random_uuid(), x.product_id, x.label, x.price, COALESCE(x.available, true), x.position
+      FROM jsonb_to_recordset(${rows}::jsonb) AS x(product_id uuid, label text, price int, available boolean, position int)
+      ON CONFLICT (product_id, label) DO UPDATE SET price = EXCLUDED.price, position = EXCLUDED.position,
+        available = CASE WHEN ${variants[0]?.available === undefined} THEN v.available ELSE EXCLUDED.available END`;
+    await this.refreshDerived(tx, ids);
   }
 
   private async refreshDerived(tx: Tx, ids: string[]) {
@@ -266,7 +259,7 @@ export class CatalogWriteService {
   }
 
   private async write<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
-    const result = await this.db.$transaction(run);
+    const result = await this.db.$transaction(async (tx) => { await takeTurn(tx); return run(tx); });
     await this.published();
     return result;
   }

@@ -1,4 +1,6 @@
-import { expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { expect, it } from 'vitest';
 import { GET } from '@/app/version/route';
 import { pageChange, type Click } from '@/lib/version';
 
@@ -13,9 +15,12 @@ it('solo toma los clics que cambian de página en esta pestaña', () => {
 it('la versión nunca se guarda en caché', () => expect(GET().headers.get('cache-control')).toBe('no-store'));
 
 it('las respuestas de la API se guardan aparte en cada versión de la web', async () => {
-  vi.stubEnv('VERSION', 'abc123'); vi.resetModules();
-  const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
-  await (await import('@/lib/public-api')).getSite();
-  expect(fetched.mock.calls[0]![1]!.headers).toMatchObject({ 'x-web-version': 'abc123' });
-  vi.unstubAllEnvs(); fetched.mockRestore();
+  const heard: unknown[] = [], api = createServer((req, res) => { heard.push([req.url, req.headers['x-web-version'], req.headers['x-web-key']]); res.setHeader('content-type', 'application/json').end('{"hero":1}'); });
+  await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { VERSION: 'abc123', WEB_SERVER_KEY: 'clave', API_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}` });
+  const { getSite } = await import('@/lib/public-api');
+  expect(await getSite()).toEqual({ hero: 1 });
+  expect(heard).toEqual([['/site', 'abc123', 'clave']]);
+  api.closeAllConnections(); await new Promise((r) => api.close(r));
+  await expect(getSite()).rejects.toThrow('La API no responde');
 });

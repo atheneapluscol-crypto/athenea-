@@ -57,6 +57,6 @@ export class ErrorFilter implements ExceptionFilter {
       return reply.status(e.statusCode).send({ statusCode: e.statusCode, message: e.message });
     }
     this.log.error(error instanceof Error ? error.stack : error);
-    return reply.status(HttpStatus.INTERNAL_SERVER_ERROR).send({ statusCode: 500, message: 'Error interno' });
+    return reply.status(HttpStatus.INTERNAL_SERVER_ERROR).send({ statusCode: 500, message: 'Algo falló de nuestro lado. Intenta de nuevo en unos segundos.' });
   }
 }

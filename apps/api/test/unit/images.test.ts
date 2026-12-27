@@ -85,14 +85,18 @@ describe('dónde se guardan', () => {
     expect(String(await readFile(join(dir, 'img/a/320.webp')))).toBe('hola');
   });
   it('en R2, firmado y para siempre; si R2 lo rechaza, se sabe', async () => {
-    const r2 = { ...env, R2_ENDPOINT: 'https://r2.co', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secreto', R2_PUBLIC_URL: 'https://cdn.co' };
-    let sent!: Request;
-    const reply = (status: number) => (async (r: Request) => { sent = r; return new Response(null, { status }); }) as unknown as typeof fetch;
+    const r2 = { ...env, R2_ENDPOINT: '', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secreto', R2_PUBLIC_URL: 'https://cdn.co' };
+    const bucket = createServer((req, res) => { void req.toArray().then((parts) => { sent = { method: req.method, url: req.url, cache: req.headers['cache-control'], signature: req.headers.authorization, body: String(Buffer.concat(parts)) }; res.writeHead(full ? 507 : 200).end(); }); });
+    let sent: object = {}, full = false;
+    await new Promise<void>((r) => bucket.listen(0, '127.0.0.1', r));
     const file = { key: 'img/a/320.webp', body: Buffer.from('hola'), contentType: 'image/webp' };
-    await createStorage(loadConfig(r2), reply(200))!.put(file);
-    expect([sent.method, sent.url, sent.headers.get('cache-control')]).toEqual(['PUT', 'https://r2.co/b/img/a/320.webp', 'public, max-age=31536000, immutable']);
-    expect(sent.headers.get('authorization')).toContain('AWS4-HMAC-SHA256');
-    await expect(createStorage(loadConfig(r2), reply(403))!.put(file)).rejects.toThrow('403');
+    const storage = createStorage(loadConfig({ ...r2, R2_ENDPOINT: `http://127.0.0.1:${(bucket.address() as AddressInfo).port}/` }))!;
+    try {
+      await storage.put(file);
+      expect(sent).toEqual({ method: 'PUT', url: '/b/img/a/320.webp', cache: 'public, max-age=31536000, immutable', signature: expect.stringContaining('AWS4-HMAC-SHA256'), body: 'hola' });
+      full = true;
+      await expect(storage.put(file)).rejects.toThrow('507');
+    } finally { bucket.closeAllConnections(); bucket.close(); }
   });
   it('sin configurar, no hace nada', () => expect(createStorage(loadConfig(env))).toBeNull());
 });

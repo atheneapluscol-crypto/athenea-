@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Module, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { OrderInput, OrderQuery, TrendQuery } from '@athenea/contracts';
+import { OrderInput, OrderQuery, TopQuery, TrendQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, zod } from '../../platform/http.js';
 import { CatalogModule } from '../catalog/index.js';
@@ -19,6 +19,7 @@ class OrdersController {
 class AdminOrdersController {
   constructor(private readonly orders: OrdersService) {}
   @Get() list(@Query(zod(OrderQuery)) query: z.output<typeof OrderQuery>) { return this.orders.list(query); }
+  @Get('top') top(@Query(zod(TopQuery)) { period }: z.output<typeof TopQuery>) { return this.orders.top(period); }
   @Get('trend') trend(@Query(zod(TrendQuery)) { by }: z.output<typeof TrendQuery>) { return this.orders.trend(by); }
 }
 

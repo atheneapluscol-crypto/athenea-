@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/fallo/route';
 import { failure, mayReload, reloadWhenUp } from '@/lib/recovery';
@@ -15,11 +17,14 @@ describe('cuando la página se cae en el navegador', () => {
     expect(mayReload(() => ({ getItem: () => null, setItem: () => undefined }))).toBe(false);
   });
   it('espera a que el sitio responda antes de recargar', async () => {
-    const reload = vi.fn(), send = vi.fn().mockRejectedValueOnce(new Error('sin red')).mockResolvedValueOnce(new Response(null, { status: 502 })).mockResolvedValueOnce(new Response(null));
-    expect(await reloadWhenUp(3, 0, send, reload)).toBe(true);
-    expect([send.mock.calls.length, reload.mock.calls.length]).toEqual([3, 1]);
-    expect(await reloadWhenUp(2, 0, vi.fn().mockRejectedValue(new Error('sin red')), reload)).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
+    let asked = 0, reloads = 0;
+    // Primero corta la conexión, después está a medio encender, y a la tercera responde
+    const server = createServer((req, res) => { asked++; if (asked === 1) req.socket.destroy(); else res.writeHead(asked === 2 ? 502 : 200).end(); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}/icon.png`, reload = () => { reloads++; };
+    expect([await reloadWhenUp(3, 0, site, reload), asked, reloads]).toEqual([true, 3, 1]);
+    server.closeAllConnections(); await new Promise((r) => server.close(r));
+    expect([await reloadWhenUp(2, 0, site, reload), reloads]).toEqual([false, 1]);
   });
   it('anota el fallo, solo desde el propio sitio y con tope', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

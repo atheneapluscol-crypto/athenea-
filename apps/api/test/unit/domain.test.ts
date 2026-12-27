@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contracts';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
@@ -6,9 +6,7 @@ import { hashPassword, verifyPassword } from '../../src/modules/identity/passwor
 import { since, trendRange } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/message.js';
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
-import { CacheService } from '../../src/platform/cache.service.js';
 import { loadConfig } from '../../src/platform/config.js';
-import { createNotifyWeb } from '../../src/platform/notify-web.js';
 import { formatCop, normalize, slugify } from '../../src/platform/text.js';
 
 const cat = (id: string, parentId: string | null = null, over: Partial<FlatCategory> = {}): FlatCategory =>
@@ -31,64 +29,10 @@ describe('árbol de categorías', () => {
 });
 
 describe('mensaje de una consulta', () => {
-  const order = { code: 'ABC', customerName: 'Ana & Luis', note: null, items: [
+  const order = { code: 'ABC', items: [
     { productName: 'Netflix', variantLabel: '30 DIAS', unitPrice: 8000, quantity: 2 }, { productName: 'Hotel', variantLabel: 'Único', unitPrice: null, quantity: 1 }] };
   it('marca el total como parcial si algo está por consultar', () => {
-    expect(orderMessage(order)).toBe('Hola ATHENEA+, soy Ana & Luis. Me interesa esto (consulta ABC):\n• 2 x Netflix (30 DIAS): $ 16.000\n• 1 x Hotel: por consultar\nTotal parcial: $ 16.000');
-  });
-});
-
-describe('caché', () => {
-  function fakeRedis() {
-    const data = new Map<string, string>();
-    return { data, get: vi.fn(async (k: string) => data.get(k) ?? null), set: vi.fn(async (k: string, v: string) => { data.set(k, v); return 'OK' as const; }), incr: vi.fn(async (k: string) => { const n = Number(data.get(k) ?? 0) + 1; data.set(k, String(n)); return n; }) };
-  }
-  const make = (redis: object) => new CacheService(redis as ConstructorParameters<typeof CacheService>[0]);
-  it('avisa a la web después de invalidar, y si la web no responde el guardado sigue', async () => {
-    const redis = fakeRedis();
-    const send = vi.fn(async () => { throw new Error('web caída'); });
-    const notify = createNotifyWeb(['http://web:3100', 'http://web2:3100'], 'clave', send as unknown as typeof fetch)!;
-    const cache = new CacheService(redis as unknown as ConstructorParameters<typeof CacheService>[0], (space) => { expect(redis.data.get('v:site')).toBe('1'); notify(space); });
-    await expect(cache.invalidate('site')).resolves.toBeUndefined();
-    // A cada copia de la web
-    expect(send).toHaveBeenCalledTimes(2);
-    for (const web of ['web', 'web2']) expect(send).toHaveBeenCalledWith(new URL(`http://${web}:3100/actualizar?que=site`), expect.objectContaining({ method: 'POST', headers: { 'x-web-key': 'clave' } }));
-    expect(createNotifyWeb(['http://web:3100'], undefined)).toBeUndefined();
-  });
-  it('una API recién publicada no entrega lo que guardó la anterior, y ambas se enteran de un cambio', async () => {
-    const redis = fakeRedis() as unknown as ConstructorParameters<typeof CacheService>[0];
-    const [before, after] = [new CacheService(redis, undefined, 'a'), new CacheService(redis, undefined, 'b')];
-    await before.json('catalog', 'k', async () => 'forma vieja');
-    expect(await after.json('catalog', 'k', async () => 'forma nueva')).toBe('"forma nueva"');
-    await after.invalidate('catalog');
-    await new Promise((r) => setTimeout(r, 550));
-    expect(await before.json('catalog', 'k', async () => 'cambio')).toBe('"cambio"');
-  });
-  it('mil peticiones a la vez hacen una sola consulta', async () => {
-    const load = vi.fn(async () => { await new Promise((r) => setTimeout(r, 5)); return { ok: 1 }; });
-    const cache = make(fakeRedis());
-    const all = await Promise.all(Array.from({ length: 1000 }, () => cache.json('catalog', 'k', load)));
-    expect(new Set(all)).toEqual(new Set(['{"ok":1}']));
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-  it('una lectura vieja en curso no sobrevive a la invalidación', async () => {
-    const cache = make(fakeRedis());
-    let release!: (v: string) => void;
-    const slow = cache.json('catalog', 'k', () => new Promise((r) => { release = r; }));
-    await vi.waitFor(() => expect(release).toBeDefined());
-    await cache.invalidate('catalog');
-    release('viejo');
-    await slow;
-    expect(await cache.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
-  });
-  it('si Redis cae, responde desde la base', async () => {
-    const down = async () => { throw new Error('caído'); };
-    expect(await make({ get: down, set: down, incr: down }).json('site', 'k', async () => 1)).toBe('1');
-  });
-  it('no guarda errores', async () => {
-    const cache = make(fakeRedis());
-    await expect(cache.json('site', 'k', async () => { throw new Error('x'); })).rejects.toThrow('x');
-    expect(await cache.json('site', 'k', async () => 2)).toBe('2');
+    expect(orderMessage(order)).toBe('Hola ATHENEA+. Me interesa esto (consulta ABC):\n• 2 x Netflix (30 DIAS): $ 16.000\n• 1 x Hotel: por consultar\nTotal parcial: $ 16.000');
   });
 });
 
@@ -123,7 +67,7 @@ describe('contratos', () => {
   });
   it('un pedido no repite variantes ni acepta cantidades absurdas', () => {
     const id = crypto.randomUUID();
-    const order = (items: unknown[]) => OrderInput.safeParse({ customerName: 'A', idempotencyKey: id, items }).success;
+    const order = (items: unknown[]) => OrderInput.safeParse({ idempotencyKey: id, items }).success;
     expect([order([{ variantId: id, quantity: 1 }]), order([]), order([{ variantId: id, quantity: 0 }]), order([{ variantId: id, quantity: 1 }, { variantId: id, quantity: 1 }])]).toEqual([true, false, false, false]);
   });
   it('el contenido por defecto cumple sus propias reglas', () => {

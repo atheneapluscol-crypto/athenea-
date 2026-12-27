@@ -12,6 +12,8 @@ const GIVE_UP_AFTER = 5;
 export function createRedis(url: string): Redis {
   const redis = new Redis(url, {
     commandTimeout: TIMEOUT_MS, connectTimeout: 2_000, maxRetriesPerRequest: 1, enableOfflineQueue: false,
+    // Lo que quedó sin respuesta ya se dio por fallido. Reenviarlo al volver contaría otra vez como silencio, y se cortaría sin fin
+    autoResendUnfulfilledCommands: false,
     retryStrategy: (n) => Math.min(n * 200, 3_000),
   });
   let silent = 0;

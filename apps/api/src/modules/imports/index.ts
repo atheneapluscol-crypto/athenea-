@@ -1,6 +1,6 @@
 import { InjectQueue, OnWorkerEvent, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
 import { BadRequestException, Controller, Get, Header, HttpCode, Module, Param, Post, Req as Request, StreamableFile, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
-import type { SessionUser } from '@athenea/contracts';
+import { storable, type SessionUser } from '@athenea/contracts';
 import type { Job, Queue } from 'bullmq';
 import { Access, CurrentUser, uuid, type Req } from '../../platform/http.js';
 import { CatalogModule } from '../catalog/index.js';
@@ -19,9 +19,9 @@ class ImportsController {
   @Get(':id') get(@Param('id', uuid) id: string) { return this.imports.get(id); }
   @Post()
   async upload(@Request() req: Req, @CurrentUser() user: SessionUser) {
-    const file = req.isMultipart() ? await req.file() : undefined;
+    const file = req.isMultipart() ? await req.file().catch(() => undefined) : undefined;
     if (!file) throw new BadRequestException('Adjunta un archivo .xlsx o .csv');
-    return this.imports.preview(await file.toBuffer(), file.filename, user.id);
+    return this.imports.preview(await file.toBuffer(), storable(file.filename), user.id);
   }
   @Post(':id/confirm') @HttpCode(202) confirm(@Param('id', uuid) id: string) { return this.imports.confirm(id); }
 }

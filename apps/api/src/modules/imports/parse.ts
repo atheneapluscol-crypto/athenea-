@@ -1,5 +1,6 @@
 import { parse as parseCsv } from 'csv-parse/sync';
 import { readSheet } from 'read-excel-file/node';
+import { storable } from '@athenea/contracts';
 import { normalize, slugify } from '../../platform/text.js';
 import { pathKey, type BulkColumns, type BulkProduct } from '../catalog/index.js';
 
@@ -53,7 +54,7 @@ export function parseTable(table: unknown[][]): ParsedImport {
   let rows = 0;
   for (const [i, cells] of table.slice(1).entries()) {
     const cell = (h: Header) => (has(h) ? cells[index.get(h)!] : undefined);
-    const str = (h: Header) => String(cell(h) ?? '').trim();
+    const str = (h: Header) => storable(String(cell(h) ?? '')).trim();
     if (cells.every((c) => String(c ?? '').trim() === '')) continue;
     rows++;
     const row = i + 2;

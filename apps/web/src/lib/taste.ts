@@ -1,4 +1,4 @@
-import { BLOCKS, SECTIONS, USUAL, type Block, type Preferences, type Section, type SessionUser } from '@athenea/contracts';
+import { SECTIONS, USUAL, type Block, type Preferences, type Section, type SessionUser } from '@athenea/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from './api';
@@ -25,7 +25,6 @@ export const flip = <T extends string>(list: readonly T[], id: T) => (list.inclu
 export const isUsual = (p: Preferences) => (Object.keys(USUAL) as (keyof Preferences)[]).every((k) => String(k.endsWith('Hidden') ? [...(p[k] as string[])].sort() : p[k]) === String(USUAL[k]));
 /** Las dos últimas del Resumen van lado a lado si quedan seguidas; si no, cada una ocupa todo el ancho. */
 export const paired = (blocks: readonly Block[], block: Block) => (block === 'consultas' || block === 'pendientes') && Math.abs(blocks.indexOf('consultas') - blocks.indexOf('pendientes')) === 1 && blocks.includes('consultas') && blocks.includes('pendientes');
-export const ALL_BLOCKS = BLOCKS;
 
 // ---------- Lo que se lleva puesto ----------
 const KEY = 'athenea-gusto';

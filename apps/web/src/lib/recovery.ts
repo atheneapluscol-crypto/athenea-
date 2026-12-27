@@ -14,10 +14,10 @@ export function mayReload(memory: () => Memory, now = Date.now()): boolean {
 }
 
 /** Recarga en cuanto el sitio responda. Si no responde, deja a la persona en la página y no en la del navegador. */
-export async function reloadWhenUp(tries = 3, wait = 1200, send: typeof fetch = fetch, reload = () => window.location.reload()): Promise<boolean> {
+export async function reloadWhenUp(tries = 3, wait = 1200, url = '/icon.png', reload = () => window.location.reload()): Promise<boolean> {
   for (let i = 0; i < tries; i++) {
     if (i) await new Promise((r) => setTimeout(r, wait));
-    const up = await send('/icon.png', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+    const up = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
     if (up) { reload(); return true; }
   }
   return false;

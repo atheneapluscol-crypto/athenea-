@@ -1,5 +1,5 @@
 'use client';
-import { IconAlertCircle, IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight, IconPhoto, IconSearch } from '@tabler/icons-react';
+import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconPhoto, IconSearch } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { count } from '@/lib/format';
@@ -75,12 +75,6 @@ export function Field({ label, hint, error, children, className }: { label: stri
 }
 export const Input = ({ className, ...props }: ComponentProps<'input'>) => <input className={cx('field h-9', className)} {...props} />;
 export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) => <textarea className={cx('field block min-h-20 resize-y', className)} {...props} />;
-export const Select = ({ className, wrapperClass, ...props }: ComponentProps<'select'> & { wrapperClass?: string }) => (
-  <span className={cx('relative block', wrapperClass)}>
-    <select className={cx('field h-9 appearance-none truncate pr-8', className)} {...props} />
-    <IconChevronDown size={15} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" aria-hidden />
-  </span>
-);
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
@@ -187,14 +181,4 @@ export const Confirm = ({ action, onConfirm, loading, ...dialog }: { open: boole
   <Dialog {...dialog} actions={<><Button autoFocus onClick={dialog.onClose}>Cancelar</Button><Button variant="danger" loading={loading} onClick={onConfirm}>{action}</Button></>} />
 );
 
-/** Barra fija al pie de un formulario: siempre se sabe si hay algo sin guardar. */
-export function SaveBar({ dirty, saving, onSave, onDiscard, label = 'Guardar cambios' }: { dirty: boolean; saving: boolean; onSave: () => void; onDiscard: () => void; label?: string }) {
-  return (
-    <div className="sticky bottom-0 z-10 -mx-5 mt-8 flex items-center justify-end gap-2 border-t border-line bg-sheet px-5 py-3 sm:-mx-8 sm:px-8">
-      <span className="mr-auto flex items-center gap-1.5 text-muted" role="status">{dirty ? 'Cambios sin guardar' : <><IconCheck size={15} className="text-ok" />Todo guardado</>}</span>
-      <Button variant="ghost" disabled={!dirty || saving} onClick={onDiscard}>Descartar</Button>
-      <Button variant="primary" disabled={!dirty} loading={saving} onClick={onSave}>{label}</Button>
-    </div>
-  );
-}
 export { cx };

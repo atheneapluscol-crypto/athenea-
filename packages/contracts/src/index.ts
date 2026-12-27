@@ -4,9 +4,13 @@ export { imageWidths, ownImage, type OwnImage } from './images.js';
 
 /** Pesos colombianos, siempre enteros. null = "Consultar". */
 export const Price = z.number().int().min(0).max(100_000_000).nullable();
-const text = (max: number) => z.string().trim().min(1).max(max);
-const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
-export const HttpUrl = z.url({ protocol: /^https?$/ }).max(2000);
+/** Sin lo que la base no puede guardar: el carácter nulo y las mitades sueltas de un emoji cortado. */
+export const storable = (v: string) => v.replaceAll('\0', '').toWellFormed();
+const clean = () => z.string().overwrite(storable).trim();
+const text = (max: number) => clean().min(1).max(max);
+const optionalText = (max: number) => clean().max(max).nullish().transform((v) => v || null);
+const Search = clean().max(80).optional().transform((v) => v || undefined);
+export const HttpUrl = z.url({ protocol: /^https?$/ }).max(2000).overwrite(storable);
 const optionalUrl = HttpUrl.nullish().transform((v) => v ?? null);
 const intParam = (def: number, max: number) => z.coerce.number().int().min(1).max(max).default(def);
 const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(160);
@@ -66,7 +70,7 @@ export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);
 export const ProductSort = z.enum(['default', 'price_asc', 'price_desc', 'newest', 'name']);
 export const ProductQuery = Paging.extend({
   category: Slug.optional(),
-  q: z.string().trim().max(80).optional().transform((v) => v || undefined),
+  q: Search,
   sort: ProductSort.default('default'),
 });
 export const AdminProductQuery = ProductQuery.extend({
@@ -143,7 +147,7 @@ export const CourseInput = z.object({
 });
 /** Quién mira es un número al azar que guarda su navegador: sirve para contar personas, no para saber quiénes son. */
 export const VisitInput = z.object({ visitor: z.uuid(), done: z.boolean().default(false) });
-export const SurveyAnswer = z.object({ visitor: z.uuid(), answers: z.record(z.string().max(40), z.union([z.number().int().min(1).max(5), z.string().trim().max(500)])) });
+export const SurveyAnswer = z.object({ visitor: z.uuid(), answers: z.record(z.string().max(40), z.union([z.number().int().min(1).max(5), clean().max(500)])) });
 /** `people` abrió algo; `finished` terminó todo lo que tiene hoy; `recent`, las que llegaron en los últimos 30 días. */
 export interface CourseStats { people: number; finished: number; recent: number; answers: number; score: number | null; lessons: Record<string, { people: number; finished: number }> }
 export interface TrainingStats { people: number; courses: Record<string, CourseStats> }
@@ -169,7 +173,7 @@ export const ReorderInput = z.object({ ids: z.array(z.uuid()).min(1).max(500) })
 /** Una sesión en línea: fecha, cuánto dura y el enlace para entrar, si ya se tiene. */
 export const LiveSessionInput = z.object({
   title: text(160), description: optionalText(2000), host: optionalText(120),
-  startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+  startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).refine((d) => d.getUTCFullYear() >= 2000 && d.getUTCFullYear() < 2100, 'Revisa el año'),
   minutes: z.number().int().min(5).max(600), joinUrl: optionalUrl,
 });
 /** `weeks`: la misma sesión, a la misma hora, tantas semanas seguidas. */
@@ -197,23 +201,22 @@ export const ReferralInput = z.object({
   consent: z.literal(true, 'Confirma que esa persona está de acuerdo'),
 }).refine((v) => v.phone !== v.referrerPhone, { path: ['phone'], message: 'Es el mismo número que el tuyo' });
 export const ReferralStatus = z.enum(['NEW', 'CONTACTED', 'JOINED', 'DISCARDED']);
-export const ReferralQuery = Paging.extend({ status: ReferralStatus.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
+export const ReferralQuery = Paging.extend({ status: ReferralStatus.optional(), q: Search });
 export const ReferralPatch = z.object({ status: ReferralStatus });
-/** `already`: ese distribuidor ya había registrado a esa persona; el código es el mismo de antes. */
-/** `message`: lo que se escribe al avisar por chat, por la línea que la persona elija. */
+/** `already`: ese distribuidor ya había registrado a esa persona; el código es el mismo de antes. `message`: lo que se escribe al avisar por chat. */
 export interface ReferralReceipt { code: string; already: boolean; message: string }
 export interface OrderReceipt { code: string; total: number; message: string }
 
 // ---------- Pedidos ----------
 export const OrderInput = z.object({
-  customerName: optionalText(120), customerPhone: Phone.optional(), note: optionalText(500),
   idempotencyKey: z.uuid(),
   items: z.array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(99) })).min(1).max(50)
     .refine((v) => new Set(v.map((i) => i.variantId)).size === v.length, 'Productos repetidos'),
 });
 /** Hoy, los últimos 7 días y los últimos 30, en días de Colombia. */
 export const OrderPeriod = z.enum(['TODAY', 'WEEK', 'MONTH']);
-export const OrderQuery = Paging.extend({ period: OrderPeriod.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
+export const OrderQuery = Paging.extend({ period: OrderPeriod.optional(), q: Search });
+export const TopQuery = z.object({ period: OrderPeriod.optional() });
 /** Cómo van las consultas: 30 días, 12 semanas o 12 meses. */
 export const TrendBy = z.enum(['DAY', 'WEEK', 'MONTH']);
 export const TrendQuery = z.object({ by: TrendBy.default('DAY') });

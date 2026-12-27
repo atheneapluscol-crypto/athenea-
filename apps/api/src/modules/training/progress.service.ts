@@ -42,12 +42,14 @@ export class ProgressService {
   async stats(): Promise<TrainingStats> {
     const [courses, all, byCourse, byLesson, answers, scores] = await Promise.all([
       this.db.course.findMany({ select: { id: true, survey: true, lessons: { select: { id: true } } } }),
-      this.db.$queryRaw<{ people: number }[]>`SELECT count(DISTINCT visitor_id)::int AS people FROM lesson_views`,
+      this.db.$queryRaw<{ people: number }[]>`SELECT count(*)::int AS people FROM (SELECT FROM lesson_views GROUP BY visitor_id) once`,
       this.db.$queryRaw<(Tally & { recent: number })[]>`
         SELECT course_id AS id, count(*)::int AS people, (count(*) FILTER (WHERE since > now() - interval '30 days'))::int AS recent,
-          (count(*) FILTER (WHERE done = (SELECT count(*) FROM lessons WHERE course_id = seen.course_id)))::int AS finished
-        FROM (SELECT l.course_id, v.visitor_id, min(v.opened_at) AS since, count(v.finished_at) AS done FROM lesson_views v JOIN lessons l ON l.id = v.lesson_id GROUP BY 1, 2) seen
-        GROUP BY course_id`,
+          (count(*) FILTER (WHERE done = total))::int AS finished
+        FROM (
+          SELECT l.course_id, l.total, min(v.opened_at) AS since, count(v.finished_at) AS done
+          FROM lesson_views v JOIN (SELECT id, course_id, count(*) OVER (PARTITION BY course_id) AS total FROM lessons) l ON l.id = v.lesson_id GROUP BY 1, 2, v.visitor_id) seen
+        GROUP BY 1`,
       this.db.$queryRaw<Tally[]>`SELECT lesson_id AS id, count(*)::int AS people, count(finished_at)::int AS finished FROM lesson_views GROUP BY 1`,
       this.db.surveyAnswer.groupBy({ by: ['courseId'], _count: true }),
       this.db.$queryRaw<{ id: string; question: string; score: number }[]>`
