@@ -56,6 +56,14 @@ describe('caché', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(new URL('http://web:3100/actualizar?que=site'), expect.objectContaining({ method: 'POST', headers: { 'x-web-key': 'clave' } }));
     expect(createNotifyWeb('http://web:3100', undefined)).toBeUndefined();
   });
+  it('una API recién publicada no entrega lo que guardó la anterior, y ambas se enteran de un cambio', async () => {
+    const redis = fakeRedis() as unknown as ConstructorParameters<typeof CacheService>[0];
+    const [before, after] = [new CacheService(redis, undefined, 'a'), new CacheService(redis, undefined, 'b')];
+    await before.json('catalog', 'k', async () => 'forma vieja');
+    expect(await after.json('catalog', 'k', async () => 'forma nueva')).toBe('"forma nueva"');
+    await after.invalidate('catalog');
+    expect(await before.json('catalog', 'k', async () => 'cambio')).toBe('"cambio"');
+  });
   it('mil peticiones a la vez hacen una sola consulta', async () => {
     const load = vi.fn(async () => { await new Promise((r) => setTimeout(r, 5)); return { ok: 1 }; });
     const cache = make(fakeRedis());

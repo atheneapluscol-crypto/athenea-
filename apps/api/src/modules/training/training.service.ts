@@ -1,55 +1,46 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { CourseInput, LessonInput } from '@athenea/contracts';
+import type { CourseCard, CourseInput, LessonContent, LessonInput } from '@athenea/contracts';
 import type { z } from 'zod';
-import type { Lesson } from '../../generated/prisma/client.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { slugify } from '../../platform/text.js';
 import { MediaService } from '../media/index.js';
 
 const LESSON_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
+const COURSE = {
+  id: true, slug: true, title: true, description: true, coverUrl: true,
+  lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true, videoId: true, documentUrl: true } },
+} satisfies Prisma.CourseSelect;
 
 @Injectable()
 export class TrainingService {
   constructor(private readonly db: PrismaService, private readonly cache: CacheService, private readonly media: MediaService) {}
 
+  /** Todo lo publicado: cada capacitación con sus videos y guías, sin el contenido. */
   coursesJson() {
     return this.cache.json('training', 'list', async () => {
-      const [courses, durations] = await Promise.all([
-        this.db.course.findMany({
-          where: { published: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }],
-          select: { id: true, slug: true, title: true, description: true, coverUrl: true, _count: { select: { lessons: true } } },
-        }),
-        this.db.lesson.groupBy({ by: ['courseId'], where: { course: { published: true } }, _sum: { durationSeconds: true } }),
-      ]);
-      const seconds = new Map(durations.map((d) => [d.courseId, d._sum.durationSeconds ?? 0]));
-      return courses.map(({ _count, ...c }) => ({ ...c, lessonCount: _count.lessons, durationSeconds: seconds.get(c.id) ?? 0 }));
+      const courses = await this.db.course.findMany({ where: { published: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: COURSE });
+      return courses.map((c) => this.card(c));
     });
   }
 
-  /** Temario: títulos y resúmenes. El contenido se pide lección por lección. */
   courseJson(slug: string) {
     return this.cache.json('training', `course:${slug}`, async () => {
-      const course = await this.db.course.findFirst({
-        where: { slug, published: true },
-        select: {
-          id: true, slug: true, title: true, description: true, coverUrl: true,
-          lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true } },
-        },
-      });
+      const course = await this.db.course.findFirst({ where: { slug, published: true }, select: COURSE });
       if (!course) throw new NotFoundException('Capacitación no encontrada');
-      return course;
+      return this.card(course);
     });
   }
 
   /** Abierta a todos, como el resto del sitio. El enlace del video vence, por eso se firma en cada visita. */
-  async lesson(id: string) {
+  async lesson(id: string): Promise<LessonContent> {
     const json = await this.cache.json('training', `lesson:${id}`, async () => {
-      const lesson = await this.db.lesson.findFirst({ where: { id, course: { published: true } }, omit: { position: true } });
+      const lesson = await this.db.lesson.findFirst({ where: { id, course: { published: true } }, select: { id: true, body: true, videoId: true, documentUrl: true, resources: true } });
       if (!lesson) throw new NotFoundException('Lección no encontrada');
       return lesson;
     });
-    const { videoId, ...rest } = JSON.parse(json) as Lesson;
+    const { videoId, ...rest } = JSON.parse(json) as Omit<LessonContent, 'videoUrl'> & { videoId: string | null };
     return { ...rest, videoUrl: videoId ? this.media.playbackUrl(videoId) : null };
   }
 
@@ -77,6 +68,13 @@ export class TrainingService {
     const current = await this.db.lesson.findMany({ where: { courseId }, select: { id: true } });
     if (current.length !== ids.length || !current.every((l) => ids.includes(l.id))) throw new BadRequestException('Envía todas las lecciones de la capacitación, una vez cada una');
     await this.write(this.db.$transaction(ids.map((id, position) => this.db.lesson.update({ where: { id }, data: { position } }))));
+  }
+
+  private card({ lessons, ...course }: Prisma.CourseGetPayload<{ select: typeof COURSE }>): CourseCard {
+    return {
+      ...course,
+      lessons: lessons.map(({ videoId, documentUrl, ...lesson }) => ({ ...lesson, kind: videoId ? 'video' : 'guide', thumbUrl: videoId ? this.media.thumbUrl(videoId) : null, hasDocument: documentUrl !== null })),
+    };
   }
 
   private async write<T>(operation: Promise<T>): Promise<T> {

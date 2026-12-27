@@ -10,7 +10,11 @@ import { Wordmark } from './wordmark';
 // Posiciones fijas: el servidor y el navegador deben dibujar lo mismo
 let seed = 420881;
 const random = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-const DUST = Array.from({ length: 38 }, () => ({ x: Math.round(random() * 1600), y: Math.round(random() * 900), r: (0.7 + random() * 1.3).toFixed(1), o: (0.12 + random() * 0.4).toFixed(2), fill: random() > 0.38 ? '#4ce4ff' : '#d8ebff' }));
+const dust = (length: number) => Array.from({ length }, () => ({ x: Math.round(random() * 1600), y: Math.round(random() * 900), r: (0.8 + random() * 1.7).toFixed(1), o: (0.2 + random() * 0.55).toFixed(2), fill: random() > 0.38 ? '#4ce4ff' : '#d8ebff' }));
+// Dos capas que derivan y titilan a destiempo
+const DUST = [dust(21), dust(21)];
+// Señales que corren por las líneas de la cuadrícula: [eje, línea desde el centro, segundos por vuelta, arranque]
+const PULSES = [['x', -3, 9, 0], ['x', 2, 12, 5.5], ['y', -6, 10, 3], ['y', 5, 11, 7.5], ['x', 4, 13, 9]] as const;
 
 function Motto({ words }: { words: string[] }) {
   return (
@@ -34,12 +38,18 @@ export function Hero({ hero, whatsapp }: { hero: Site['hero']; whatsapp: string 
   const isBrand = /^athenea\s*\+?$/i.test(hero.title.trim());
   return (
     <HeroStage>
-      <div className="hero-glow" /><div className="hero-grid" />
-      <svg className="hero-dust" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden>{DUST.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.fill} opacity={d.o} />)}</svg>
+      <div className="hero-glow"><div className="live hv-breathe" /></div>
+      <div className="hero-grid" />
+      <div className="hero-pulses">{PULSES.map(([axis, line, seconds, start]) => <i key={`${axis}${line}`} className={`live hv-pulse hv-pulse-${axis}`} style={{ '--line': line, '--for': `${seconds}s`, '--at': `${start}s` } as CSSProperties} />)}</div>
+      <div className="hero-dust">{DUST.map((layer, n) => <svg key={n} className={`live hv-dust hv-dust-${n + 1}`} viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden>{layer.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.fill} opacity={d.o} />)}</svg>)}</div>
       <div className="mx-auto flex min-h-[min(calc(100svh-2.5rem),58rem)] w-full max-w-[78rem] flex-col items-center justify-center px-6 pt-24 pb-16 text-center md:px-10">
         <div className="hero-stage w-full max-w-[min(64rem,128svh)]">
           <div className="hero-flash" /><i className="hero-corner" /><i className="hero-corner" /><i className="hero-corner" /><i className="hero-corner" />
-          <Wordmark className="block h-auto w-full" />
+          <div className="relative">
+            <i className="live hv-spark" /><i className="live hv-land" />
+            <Wordmark className="block h-auto w-full" />
+            <div className="hv-light"><i className="live hv-sheen" /></div><i className="live hv-glint" />
+          </div>
           <div className="mt-[max(1rem,4cqw)]">{words ? <Motto words={words} /> : hero.subtitle ? <p className="mx-auto max-w-[46ch] text-lg text-pretty text-mist">{plain(hero.subtitle)}</p> : null}</div>
         </div>
         <div className="hero-copy mt-12 flex flex-col items-center md:mt-14">

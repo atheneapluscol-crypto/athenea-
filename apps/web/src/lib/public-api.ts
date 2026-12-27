@@ -1,12 +1,9 @@
-import type { CategoryNode, Page, ProductCard, ProductDetail } from '@athenea/contracts';
+import type { CategoryNode, CourseCard, Page, ProductCard, ProductDetail } from '@athenea/contracts';
 import { headers } from 'next/headers';
 import type { Site } from './types';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 const KEY = process.env.WEB_SERVER_KEY;
-
-export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; lessonCount: number; durationSeconds: number }
-export interface CourseDetail extends Omit<CourseCard, 'lessonCount' | 'durationSeconds'> { lessons: { id: string; title: string; summary: string | null; durationSeconds: number }[] }
 
 /** null es 404. Cualquier otro fallo lanza: Next sigue sirviendo la última versión buena de la página. */
 async function read<T>(path: string, init: RequestInit = { next: { revalidate: 30, tags: [path.split('/')[1]!] }, ...(KEY ? { headers: { 'x-web-key': KEY } } : {}) }): Promise<T | null> {
@@ -24,7 +21,7 @@ async function must<T>(path: string): Promise<T> {
 export const getSite = () => must<Site>('/site');
 export const getCategories = () => must<CategoryNode[]>('/catalog/categories');
 export const getCourses = () => must<CourseCard[]>('/training/courses');
-export const getCourse = (slug: string) => read<CourseDetail>(`/training/courses/${encodeURIComponent(slug)}`);
+export const getCourse = (slug: string) => read<CourseCard>(`/training/courses/${encodeURIComponent(slug)}`);
 export const getProduct = (slug: string) => read<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`);
 
 export async function getProducts(params: URLSearchParams): Promise<Page<ProductCard> | null> {
@@ -34,6 +31,9 @@ export async function getProducts(params: URLSearchParams): Promise<Page<Product
   const ip = (await headers()).get('x-forwarded-for');
   return read(path, { cache: 'no-store', ...(ip ? { headers: { 'x-forwarded-for': ip } } : {}) });
 }
+
+/** Líneas con algo que vender. El centro de gestiones no es algo que se venda: si tiene su sección, no va aquí. */
+export const sellable = (tree: CategoryNode[], hasTools: boolean) => tree.filter((c) => c.productCount > 0 && !(hasTools && c.slug === 'centro-de-gestiones'));
 
 export function findCategory(tree: CategoryNode[], slug: string, trail: CategoryNode[] = []): CategoryNode[] | null {
   for (const node of tree) {

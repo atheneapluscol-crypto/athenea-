@@ -6,7 +6,7 @@ let played = false;
 /**
  * La animación es CSS y arranca con el primer pintado. Aquí solo va lo que CSS no puede:
  * no repetirla al volver a la portada desde otra página, esperar si la pestaña abrió en
- * segundo plano y dar profundidad con el puntero.
+ * segundo plano, detener la portada cuando no se ve y dar profundidad con el puntero.
  */
 export function HeroStage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
@@ -19,6 +19,14 @@ export function HeroStage({ children }: { children: ReactNode }) {
     const start = () => { if (!document.hidden) { setRun(1); document.removeEventListener('visibilitychange', start); } };
     document.addEventListener('visibilitychange', start);
     return () => document.removeEventListener('visibilitychange', start);
+  }, []);
+
+  // Fuera de la pantalla no hay nada que animar: se congela y sigue donde iba al volver
+  useEffect(() => {
+    const node = ref.current!;
+    const watch = new IntersectionObserver(([entry]) => node.toggleAttribute('data-away', !entry!.isIntersecting));
+    watch.observe(node);
+    return () => watch.disconnect();
   }, []);
 
   useEffect(() => {

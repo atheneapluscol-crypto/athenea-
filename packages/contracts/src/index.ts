@@ -80,6 +80,8 @@ export interface CategoryNode {
 export interface ProductCard {
   id: string; slug: string; name: string; imageUrl: string | null; category: { slug: string; name: string };
   optionName: string | null; minPrice: number | null; maxPrice: number | null; variantCount: number;
+  /** Plazos, tamaños o planes, en el orden del dueño. Vacío si el producto tiene una sola forma de venderse. */
+  options: string[]; available: boolean;
 }
 export interface ProductDetail extends ProductCard {
   description: string | null; imageUrls: string[];
@@ -91,9 +93,16 @@ export const CourseInput = z.object({
   title: text(160), slug: Slug.optional(), description: optionalText(5000), coverUrl: optionalUrl,
   published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).default(0),
 });
+/** Bunny Stream identifica sus videos con un UUID; YouTube, con 11 caracteres. */
+export const VideoId = z.union([z.uuid(), z.string().regex(/^[\w-]{11}$/)]);
+/** Una lección con video es un video; sin él, es una guía: un PDF, un texto o ambos. */
+export type LessonKind = 'video' | 'guide';
+export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean }
+export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; lessons: LessonCard[] }
+export interface LessonContent { id: string; body: string | null; videoUrl: string | null; documentUrl: string | null; resources: { title: string; url: string }[] }
 export const LessonInput = z.object({
   title: text(160), summary: optionalText(1000), body: optionalText(50_000),
-  videoId: z.uuid().nullish().transform((v) => v ?? null),
+  videoId: VideoId.nullish().transform((v) => v ?? null), documentUrl: optionalUrl,
   durationSeconds: z.number().int().min(0).max(86_400).default(0),
   resources: z.array(z.object({ title: text(120), url: HttpUrl })).max(20).default([]),
 });

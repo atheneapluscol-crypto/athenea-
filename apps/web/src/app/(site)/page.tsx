@@ -8,7 +8,7 @@ import { Lines, type Line } from '@/components/site/lines';
 import { H2, siteButton, Wrap } from '@/components/site/parts';
 import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
 import { plural } from '@/lib/format';
-import { getCategories, getCourses, getSite } from '@/lib/public-api';
+import { getCategories, getCourses, getSite, sellable } from '@/lib/public-api';
 
 // La portada se sirve ya hecha y se rehace, como mucho, cada 30 segundos
 export const revalidate = 30;
@@ -26,11 +26,10 @@ const STEPS = [
 export default async function Home() {
   const [site, categories, courses] = await Promise.all([getSite(), getCategories(), getCourses()]);
   const { hero, contact, faqs, tools } = site;
-  // Una línea sin productos llevaría a una página vacía. El centro de gestiones no es algo que se venda: tiene su sección
-  const lines: Line[] = categories.filter((c) => c.productCount > 0 && !(tools.length && c.slug === 'centro-de-gestiones')).map((c) => {
-    const inside = c.children.filter((child) => child.productCount > 0);
-    return { slug: c.slug, name: sentenceCase(c.name), imageUrl: c.imageUrl, detail: inside.length > 1 ? inside.map((child) => sentenceCase(child.name)).join(', ') : plural(c.productCount, 'opción', 'opciones') };
-  });
+  const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
+    slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
+    inside: c.children.filter((child) => child.productCount > 0).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
+  }));
 
   return (
     <>
@@ -77,10 +76,10 @@ export default async function Home() {
           <Wrap className="grid gap-x-20 gap-y-12 lg:grid-cols-[1fr_1.35fr]">
             <div>
               <H2 id="capacitaciones" className="max-w-[12ch] text-white">Aprende a vender, gratis</H2>
-              <p className="mt-5 max-w-[42ch] text-pretty text-white/85">Capacitaciones abiertas para todos los distribuidores, sin registro.</p>
-              {courses.length > 3 ? <Link href="/capacitaciones" className={siteButton('white', 'mt-8')}>Ver las {courses.length}</Link> : null}
+              <p className="mt-5 max-w-[42ch] text-pretty text-white/85">Videos y guías abiertos para todos los distribuidores, sin registro.</p>
+              <Link href="/capacitaciones" className={siteButton('white', 'mt-8')}>Ver videos y guías</Link>
             </div>
-            <ul className="border-b border-white/20">{courses.slice(0, 3).map((course) => <CourseRow key={course.id} course={course} dark />)}</ul>
+            <ul className="border-b border-white/20">{courses.slice(0, 3).map((course) => <CourseRow key={course.id} course={course} />)}</ul>
           </Wrap>
         </section>
       ) : null}

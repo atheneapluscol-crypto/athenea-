@@ -1,7 +1,8 @@
 /*
- * Portada animada. Tiempos y curvas del banner original, que dura ~4 s y termina quieto.
- * Cada pieza se escribe en su estado final y la animación solo dice de dónde viene:
- * sin animación (movimiento reducido, visita interna) la portada aparece ya armada.
+ * Portada animada. Tiempos y curvas del banner original.
+ * hw-*: la entrada, una sola vez, ~5 s. Cada pieza se escribe en su estado final y la animación
+ * solo dice de dónde viene: sin ella (movimiento reducido, visita interna) aparece ya armada.
+ * hv-*: la vida que queda después. Van en elementos con la clase "live", que no tienen entrada.
  */
 .hero {
   --expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -9,11 +10,11 @@
   position: relative; isolation: isolate; overflow: clip; color: #fff;
   background: linear-gradient(#020713, #040c1f 50%, #030917);
 }
-.hero-glow, .hero-grid, .hero-dust { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hero-glow, .hero-grid, .hero-pulses, .hero-dust { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .hero-glow {
   background:
-    radial-gradient(38rem 24rem at calc(50% - 12rem) 42%, rgb(0 218 255 / 0.1), transparent 70%),
-    radial-gradient(58rem 30rem at 50% 44%, rgb(0 128 255 / 0.17), rgb(0 62 160 / 0.095) 42%, transparent);
+    radial-gradient(38rem 24rem at calc(50% - 12rem) 42%, rgb(0 218 255 / 0.09), transparent 70%),
+    radial-gradient(58rem 30rem at 50% 44%, rgb(0 128 255 / 0.13), rgb(0 62 160 / 0.08) 42%, transparent);
   animation: hw-in 1.8s cubic-bezier(0.25, 1, 0.5, 1) backwards;
 }
 .hero-flash {
@@ -78,5 +79,38 @@
 @keyframes hw-line { from { opacity: 0; transform: scaleX(0); } }
 @keyframes hw-copy { from { opacity: 0; transform: translateY(14px); } }
 
-.hero.still *, .hero.still *::before, .hero.still *::after { animation: none; }
+/*
+ * Un solo gesto cada 7 s: la estrella destella, la luz cruza el logo y al llegar enciende el +.
+ * Debajo, muy suave: el resplandor respira, el polvo deriva y corren señales por la cuadrícula.
+ * Todo son capas aparte que mueve la tarjeta gráfica: animar dentro del SVG obligaría a repintarlo.
+ * Lo lento va por pasos de unas 12 imágenes por segundo: se ve igual y gasta mucho menos.
+ */
+.hero { --cycle: 7s; --rest: 5.2s; }
+.hero.still { --rest: 1.2s; }
+.hv-breathe { position: absolute; left: 50%; top: 45%; width: min(100%, 76rem); height: 40rem; margin: -20rem 0 0 calc(min(100%, 76rem) / -2); background: radial-gradient(closest-side, rgb(0 128 255 / 0.22), rgb(0 80 200 / 0.08) 55%, transparent); animation: hv-breathe 13s infinite; }
+/* Posiciones de la estrella y del + dentro del logo, que mide 857 x 246 */
+.hv-spark, .hv-land, .hv-glint { position: absolute; opacity: 0; translate: calc(-50% + var(--px, 0) * 1.05cqw) calc(-50% + var(--py, 0) * 0.58cqw); aspect-ratio: 1; }
+.hv-spark, .hv-land { background: radial-gradient(closest-side, rgb(0 224 255 / 0.62), rgb(0 220 255 / 0.27) 25%, rgb(0 212 255 / 0.06) 60%, transparent); }
+.hv-spark { left: 13.8%; top: 15.1%; width: 15%; animation: hv-spark var(--cycle) var(--rest) infinite; }
+.hv-land { left: 95.1%; top: 69.9%; width: 24%; animation: hv-spark var(--cycle) calc(var(--rest) + 1.15s) infinite; }
+.hv-glint { left: 13.8%; top: 15.1%; width: 17%; animation: hv-glint var(--cycle) var(--rest) infinite; background: linear-gradient(90deg, transparent, #ebfcff, transparent) 50% 50% / 100% 2px no-repeat, linear-gradient(transparent, #ebfcff, transparent) 50% 50% / 2px 100% no-repeat; }
+.hv-light { position: absolute; inset: 0; overflow: hidden; pointer-events: none; translate: calc(var(--px, 0) * 0.47cqw) calc(var(--py, 0) * 0.29cqw); mask: url(/brand/wordmark.svg) 0 0 / 100% 100% no-repeat; }
+.hv-sheen { position: absolute; inset: 0 auto 0 0; width: 27%; opacity: 0; background: linear-gradient(105deg, transparent, rgb(0 184 255 / 0.8) 32%, #d9fbff 50%, rgb(0 184 255 / 0.8) 68%, transparent); animation: hv-sheen var(--cycle) calc(var(--rest) + 0.25s) infinite; }
+.hv-dust { position: absolute; inset: -4%; width: 108%; height: 108%; animation: hv-twinkle 6s steps(72) infinite alternate, hv-drift 28s steps(330) infinite alternate; }
+.hv-dust-2 { animation-duration: 8s, 37s; animation-delay: -3s, -12s; animation-direction: alternate, alternate-reverse; }
+.hv-pulse { position: absolute; opacity: 0; animation: var(--run) var(--for) calc(var(--rest) - 2s + var(--at)) linear infinite; }
+.hv-pulse-x { --run: hv-pulse-x; left: 50%; top: calc(50% - 40px + var(--line) * 80px); width: 14rem; height: 2px; margin-top: -0.5px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgb(0 216 255 / 0.6) 85%, #d9fbff); }
+.hv-pulse-y { --run: hv-pulse-y; top: 50%; left: calc(50% - 40px + var(--line) * 80px); width: 2px; height: 11rem; margin-left: -0.5px; border-radius: 1px; background: linear-gradient(transparent, rgb(0 216 255 / 0.6) 85%, #d9fbff); }
+.hero[data-away] .live { animation-play-state: paused; }
+
+@keyframes hv-breathe { 0%, 100% { opacity: 0.4; transform: scale(0.96); animation-timing-function: steps(39); } 25%, 75% { opacity: 0.72; transform: scale(1.005); animation-timing-function: steps(39); } 50% { opacity: 1; transform: scale(1.05); animation-timing-function: steps(39); } }
+@keyframes hv-glint { 0%, 14%, 100% { opacity: 0; transform: scale(0.4); } 5% { opacity: 1; transform: scale(1); } }
+@keyframes hv-spark { 0%, 20%, 100% { opacity: 0; } 6% { opacity: 1; } }
+@keyframes hv-sheen { 0% { opacity: 0; transform: translateX(-60%); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); } 4%, 15% { opacity: 0.9; } 19%, 100% { opacity: 0; transform: translateX(400%); } }
+@keyframes hv-twinkle { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes hv-drift { from { transform: translate(-2%, 2.6%); } to { transform: translate(2%, -2.6%); } }
+@keyframes hv-pulse-x { 0% { opacity: 0; transform: translateX(-46rem); } 12%, 48% { opacity: 1; } 62%, 100% { opacity: 0; transform: translateX(34rem); } }
+@keyframes hv-pulse-y { 0% { opacity: 0; transform: translateY(-32rem); } 12%, 44% { opacity: 1; } 58%, 100% { opacity: 0; transform: translateY(22rem); } }
+
+.hero.still :not(.live), .hero.still :not(.live)::before, .hero.still :not(.live)::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hero *, .hero *::before, .hero *::after { animation: none !important; } }

@@ -114,6 +114,18 @@ describe('catálogo', () => {
     expect(res.body.variants[0].id).toBe(product.variants.find((v: { label: string }) => v.label === '30 DIAS').id);
     expect((await list()).body.items[0]).toMatchObject({ name: 'NETFLIX 4K', minPrice: 9000, maxPrice: 9000 });
   });
+  it('la tarjeta trae los plazos en orden y avisa si todo está agotado', async () => {
+    const { create } = await catalog();
+    const card = async (name: string, variants: object[]) => {
+      const { slug } = (await create({ name, variants })).body;
+      const { options, available } = (await h.call('GET', '/catalog/products')).body.items.find((p: { slug: string }) => p.slug === slug);
+      expect((await h.call('GET', `/catalog/products/${slug}`)).body).toMatchObject({ options, available });
+      return { options, available };
+    };
+    expect(await card('HBO MAX', [{ label: '90 DIAS', price: 35500 }, { label: '30 DIAS', price: 12500, available: false }])).toEqual({ options: ['90 DIAS', '30 DIAS'], available: true });
+    expect(await card('HOTEL', [{ label: 'Único', price: null }])).toEqual({ options: [], available: true });
+    expect(await card('AGOTADO', [{ label: 'A', price: 1000, available: false }, { label: 'B', price: 2000, available: false }])).toMatchObject({ available: false });
+  });
   it('los borradores y las categorías ocultas no se filtran por ninguna ruta', async () => {
     const { create, category, product, admin } = await catalog();
     const draft = (await create({ name: 'SECRETO', status: 'DRAFT' })).body;
@@ -316,8 +328,8 @@ describe('capacitaciones', () => {
     const [one, two] = [await add('Uno'), await add('Dos')];
     const outline = await h.call('GET', '/training/courses/como-vender-mas');
     expect(outline.body.lessons.map((l: { title: string }) => l.title)).toEqual(['Uno', 'Dos']);
-    expect(JSON.stringify(outline.body)).not.toMatch(/CONTENIDO|video/i);
-    expect((await h.call('GET', '/training/courses')).body[0]).toMatchObject({ lessonCount: 2, durationSeconds: 120 });
+    expect(JSON.stringify(outline.body)).not.toMatch(/CONTENIDO|videoId|videoUrl|token/);
+    expect((await h.call('GET', '/training/courses')).body[0].lessons).toMatchObject([{ title: 'Uno', kind: 'video', durationSeconds: 60 }, { title: 'Dos', kind: 'video', durationSeconds: 60 }]);
 
     const lesson = await h.call('GET', `/training/lessons/${one.id}`);
     expect(lesson.body).toMatchObject({ body: 'CONTENIDO', videoUrl: expect.stringContaining('token=') });
@@ -326,6 +338,20 @@ describe('capacitaciones', () => {
     expect((await h.call('GET', '/training/courses/como-vender-mas')).body.lessons[0].title).toBe('Dos');
     await h.call('PUT', `/admin/training/courses/${course.id}`, { ...as, body: { title: 'x', published: false } });
     expect((await h.call('GET', `/training/lessons/${one.id}`)).status).toBe(404);
+  });
+  it('una lección es un video, de Bunny o YouTube, o una guía en PDF', async () => {
+    const as = await h.admin();
+    const course = (await h.call('POST', '/admin/training/courses', { ...as, body: { title: 'Biblioteca', published: true } })).body;
+    const add = (body: object) => h.call('POST', `/admin/training/courses/${course.id}/lessons`, { ...as, body });
+    const guide = (await add({ title: 'Guía de garantías', documentUrl: 'https://cdn.test/media/guia.pdf' })).body;
+    const video = (await add({ title: 'Video', videoId: 'aqz-KE-bpKQ' })).body;
+    expect((await add({ title: 'Malo', videoId: 'no es un video' })).status).toBe(400);
+    expect((await add({ title: 'Malo', documentUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await h.call('GET', '/training/courses/biblioteca')).body.lessons).toMatchObject([
+      { title: 'Guía de garantías', kind: 'guide', thumbUrl: null, hasDocument: true }, { title: 'Video', kind: 'video', thumbUrl: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg' },
+    ]);
+    expect((await h.call('GET', `/training/lessons/${guide.id}`)).body).toMatchObject({ videoUrl: null, documentUrl: 'https://cdn.test/media/guia.pdf' });
+    expect((await h.call('GET', `/training/lessons/${video.id}`)).body.videoUrl).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
   });
 });
 

@@ -73,7 +73,7 @@ function Editor({ category, categories, close }: { category?: Category; categori
         <Field label="Dentro de">{(p) => <Select {...p} value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })}><option value="">Ninguna, es principal</option>{flatten(categories).filter((i) => !blocked.has(i.category.id)).map(({ category: c, path }) => <option key={c.id} value={c.id}>{path}</option>)}</Select>}</Field>
         <Field label="Descripción" className="sm:col-span-2">{(p) => <Textarea {...p} maxLength={2000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}</Field>
       </div>
-      <div><p className="mb-1.5 font-medium text-ink">Imagen</p><ImageInput max={1} value={form.imageUrl ? [form.imageUrl] : []} onChange={(update) => setForm((f) => ({ ...f, imageUrl: update(f.imageUrl ? [f.imageUrl] : [])[0] ?? null }))} /></div>
+      <div><p className="mb-1.5 font-medium text-ink">Imagen</p><p className="-mt-1 mb-2 text-xs text-muted">Se ve cuando alguien comparte el enlace de la categoría.</p><ImageInput max={1} value={form.imageUrl ? [form.imageUrl] : []} onChange={(update) => setForm((f) => ({ ...f, imageUrl: update(f.imageUrl ? [f.imageUrl] : [])[0] ?? null }))} /></div>
       <div className="flex items-center gap-2.5"><Switch checked={form.isActive} onChange={(isActive) => setForm({ ...form, isActive })} label="Visible en la página" />Visible en la página</div>
       <div className="flex flex-wrap items-center gap-2">
         {category ? <Button variant="danger" disabled={used} onClick={() => setDeleting(true)}>Eliminar</Button> : null}

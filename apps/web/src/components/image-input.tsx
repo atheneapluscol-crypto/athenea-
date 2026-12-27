@@ -5,13 +5,37 @@ import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { Button, Input, Thumb } from './ui';
 
-export async function uploadFile(file: File): Promise<string> {
+export async function uploadFile(file: File, wrong = 'Usa una imagen JPG, PNG, WebP o AVIF de máximo 10 MB'): Promise<string> {
   const input = UploadInput.safeParse({ contentType: file.type, size: file.size });
-  if (!input.success) throw new Error('Usa una imagen JPG, PNG, WebP o AVIF de máximo 10 MB');
+  if (!input.success) throw new Error(wrong);
   const target = await api<{ uploadUrl: string; publicUrl: string; headers: Record<string, string> }>('/admin/media/uploads', { method: 'POST', body: input.data });
   const res = await fetch(target.uploadUrl, { method: 'PUT', body: file, headers: target.headers }).catch(() => undefined);
-  if (!res?.ok) throw new Error('No se pudo subir la imagen. Intenta de nuevo.');
+  if (!res?.ok) throw new Error('No se pudo subir el archivo. Intenta de nuevo.');
   return target.publicUrl;
+}
+
+/** PDF de una guía: se sube, o se pega el enlace si ya está en internet. */
+export function DocumentInput({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string>();
+  const [uploading, setUploading] = useState(false);
+  const upload = async (chosen?: File) => {
+    if (!chosen) return;
+    setUploading(true); setError(undefined);
+    try { onChange(await uploadFile(chosen, 'Usa un PDF de máximo 10 MB')); } catch (cause) { setError((cause as Error).message); }
+    setUploading(false);
+    if (file.current) file.current.value = '';
+  };
+  return (
+    <div>
+      <div className="flex gap-2 max-sm:flex-wrap">
+        <Input aria-label="Enlace del PDF" type="url" placeholder="Pega el enlace del PDF" value={value} onChange={(e) => onChange(e.target.value)} />
+        <Button loading={uploading} onClick={() => file.current?.click()}>{uploading ? null : <IconUpload size={16} />}Subir PDF</Button>
+        <input ref={file} type="file" hidden accept="application/pdf" aria-label="Archivo PDF" onChange={(e) => void upload(e.target.files?.[0])} />
+      </div>
+      {error ? <p role="alert" className="mt-1.5 text-xs text-bad">{error}</p> : null}
+    </div>
+  );
 }
 
 /** Recibe una función para no perder cambios hechos mientras el archivo sube. */

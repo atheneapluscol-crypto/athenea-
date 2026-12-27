@@ -2,19 +2,41 @@ import type { SiteValue } from '@athenea/contracts';
 
 type Hours = SiteValue<'contact'>['hours'];
 
-const ACRONYMS = new Set(['TV', 'PC', 'VPN', 'APK', 'ETB', 'IA', 'X2', 'X3', 'X4', 'X5']);
+/** Siglas que no se escriben en minúscula. */
+export const ACRONYMS = new Set('TV PC GTA HBO VPN IPTV ESPN APK ETB IA NBA NFS EA FC UFC WWE WRC WWII DC XL DLC EDU HMA GPT AOT TCG CTR DGO BBVA GNB AV HD FHD UHD LED OLED QLED USB SSD HDD RAM LCD HP LG JBL MB GB TB VR AC XNXX DAZN EEUU PES GP RUT PDF X2 X3 X4 X5'.split(' '));
+/** Marcas y lugares, como se escriben. */
+export const BRANDS: Record<string, string> = Object.fromEntries(
+  'PlayStation YouTube TikTok WhatsApp CapCut McAfee iPhone iPad iOS macOS NordVPN ChatGPT DirecTV WiFi AirPods Facebook Instagram Netflix Disney Spotify Xbox Nintendo Microsoft Office Windows Google Android Adobe Canva Claro Tigo Movistar Bogotá Colombia Pichincha Finandina Occidente Nequi Binance ATHENEA'.split(' ').map((w) => [w.toLowerCase(), w]),
+);
+BRANDS.bogota = 'Bogotá';
 // En mayúsculas se escribieron sin tilde; en minúsculas la tilde sí hace falta
-const SPELLING: Record<string, string> = { musica: 'música', fotografia: 'fotografía', electrodomesticos: 'electrodomésticos', gamming: 'gaming', mas: 'más', playstation: 'PlayStation' };
+export const ACCENTS: Record<string, string> = Object.fromEntries(
+  'música fotografía electrodomésticos más días día móvil básico gestión crédito genérico turísticos académicos asesorías clásico portátil audífonos cámara diseño telefonía teléfono televisión electrónico pokémon púrpura capitán estándar unión'.split(' ').map((w) => [w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), w]),
+);
+ACCENTS.gamming = 'gaming';
+/** Una palabra en mayúsculas, en minúscula y con su tilde. */
+export const softWord = (word: string) => { const lower = word.toLocaleLowerCase('es'); return ACCENTS[lower] ?? lower.replace(/([^s])([cs])ion$/, '$1$2ión'); };
 
 /** "SERVICIOS DIGITALES" -> "Servicios digitales". Si el dueño ya usó minúsculas, se respeta tal cual. */
-export function sentenceCase(name: string): string {
-  if (name !== name.toUpperCase()) return name;
-  const text = name.trim().split(/\s+/).map((word) => {
-    if (ACRONYMS.has(word)) return word;
-    const lower = word.toLocaleLowerCase('es');
-    return SPELLING[lower] ?? lower.replace(/([cs])ion$/, '$1ión');
-  }).join(' ');
-  return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+export function sentenceCase(text: string): string {
+  if (text !== text.toLocaleUpperCase('es')) return text;
+  return text.trim().replace(/\s+/g, ' ')
+    .replace(/[\p{L}\d]+/gu, (word) => (ACRONYMS.has(word) ? word : BRANDS[word.toLocaleLowerCase('es')] ?? softWord(word)))
+    .replace(/\bbanco (?=de \p{Lu}|\p{Lu})/gu, 'Banco ')
+    // Mayúscula al empezar y después de punto, salvo en marcas como "iPhone"
+    .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{Lu})/gu, (_, before: string, word: string) => before + word.charAt(0).toLocaleUpperCase('es') + word.slice(1));
+}
+
+/** Anchos, de 6 columnas, para que un mosaico de cualquier cantidad cierre parejo y no quede en cuadrícula. */
+export function spans(count: number): (2 | 3 | 4 | 6)[] {
+  if (count === 2) return [3, 3];
+  const out: (2 | 3 | 4 | 6)[] = [];
+  for (let left = count; left > 0;) {
+    if (left === 3) { out.push(2, 2, 2); break; }
+    if (left === 1) { out.push(6); break; }
+    out.push(...((out.length / 2) % 2 ? [2, 4] as const : [4, 2] as const)); left -= 2;
+  }
+  return out;
 }
 
 /** Quita emojis: en el sitio los reemplazan los íconos y la jerarquía. El texto guardado no cambia. */

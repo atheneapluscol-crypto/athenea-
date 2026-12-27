@@ -6,8 +6,19 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .site-menu[open] { animation: menu 260ms var(--ease-out); }
 @keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
 
-.line-photo[data-reveal='true'] { animation: line-photo 520ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes line-photo { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+/* Líneas de negocio: la pieza se asoma un poco más al acercarse */
+.tile-glyph { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (hover: hover) { .tile:hover .tile-glyph { transform: translate(-7%, -7%) rotate(-3deg) scale(1.04); } }
+.tile-night { background-image: radial-gradient(34rem 22rem at 88% 100%, rgb(0 110 230 / 0.34), transparent 70%), linear-gradient(rgb(90 175 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(90 175 255 / 0.05) 1px, transparent 1px); background-size: auto, 64px 64px, 64px 64px; }
+
+.card { transition: border-color 200ms, box-shadow 300ms var(--ease-out); }
+@media (hover: hover) { .card:hover { border-color: var(--color-line-strong); box-shadow: var(--shadow-sheet); } }
+
+/* El precio cambia con el plazo: un gesto corto para que se note */
+.price { animation: price 260ms var(--ease-out); }
+@keyframes price { from { opacity: 0; transform: translateY(0.18em); } }
+.ask-bar { transition: transform 280ms var(--ease-out), visibility 280ms; box-shadow: 0 -8px 24px -16px oklch(0.24 0.045 262 / 0.35); }
+.ask-bar[data-on='false'] { transform: translateY(100%); visibility: hidden; }
 
 /* La conversación se arma mientras se baja por la página. Sin soporte, se ve completa. */
 @supports (animation-timeline: view()) {
@@ -25,4 +36,4 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] summary svg { rotate: 45deg; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .ask-bar { transition: none; } .price { animation: none; } }

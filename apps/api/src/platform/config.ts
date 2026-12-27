@@ -18,7 +18,7 @@ const Env = z.object({
   LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
   R2_ENDPOINT: optional, R2_BUCKET: optional, R2_ACCESS_KEY_ID: optional,
   R2_SECRET_ACCESS_KEY: optional, R2_PUBLIC_URL: optional,
-  BUNNY_LIBRARY_ID: optional, BUNNY_TOKEN_KEY: optional,
+  BUNNY_LIBRARY_ID: optional, BUNNY_TOKEN_KEY: optional, BUNNY_CDN_HOST: optional,
 });
 export type ConfigValues = z.output<typeof Env>;
 

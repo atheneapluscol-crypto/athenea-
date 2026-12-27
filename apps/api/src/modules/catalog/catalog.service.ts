@@ -19,6 +19,11 @@ export const ORDER_BY: Record<ProductFilters['sort'], Prisma.ProductOrderByWithR
 export const searchWhere = (q?: string): Prisma.ProductWhereInput =>
   q ? { AND: normalize(q).split(' ').filter(Boolean).map((word) => ({ searchText: { contains: word } })) } : {};
 
+/** Lo que la tarjeta dice de las variantes: qué se puede elegir y si queda algo disponible. */
+const summary = (variants: { label: string; available: boolean }[]) => ({
+  options: variants.length > 1 ? variants.map((v) => v.label) : [], available: variants.some((v) => v.available),
+});
+
 /** Lectura pública. Toda ruta de aquí ve solo productos activos en categorías activas. */
 @Injectable()
 export class CatalogService {
@@ -53,7 +58,7 @@ export class CatalogService {
       });
       if (!row) throw new NotFoundException('Producto no encontrado');
       const { id, name, description, imageUrls, category, optionName, minPrice, maxPrice, variants } = row;
-      return { id, slug, name, description, imageUrl: imageUrls[0] ?? null, imageUrls, category, optionName, minPrice, maxPrice, variantCount: variants.length, variants };
+      return { id, slug, name, description, imageUrl: imageUrls[0] ?? null, imageUrls, category, optionName, minPrice, maxPrice, variantCount: variants.length, ...summary(variants), variants };
     });
   }
 
@@ -81,11 +86,12 @@ export class CatalogService {
         select: {
           id: true, slug: true, name: true, imageUrls: true, optionName: true, minPrice: true, maxPrice: true, variantCount: true,
           category: { select: { slug: true, name: true } },
+          variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { label: true, available: true } },
         },
       }),
       this.db.product.count({ where }),
     ]);
-    const items = rows.map(({ imageUrls, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null }));
+    const items = rows.map(({ imageUrls, variants, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null, ...summary(variants) }));
     return { items, total, page, pageSize };
   }
 }

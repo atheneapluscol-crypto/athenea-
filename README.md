@@ -34,6 +34,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 
 - Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
 - Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Sin eso puede tardar alrededor de un minuto.
+- Al publicar una versión, primero la API (con `prisma migrate deploy`) y luego la web, siempre con `npm run build`: así ninguna arranca con respuestas guardadas por la versión anterior.
 - Con varias copias de la web, el aviso llega solo a una: las demás se ponen al día solas.
 - Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
 - Las demás variables están en `apps/web/.env.example`.
@@ -56,7 +57,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 | `identity` | Sesiones y cuentas del panel |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
-| `training` | Capacitaciones, lecciones |
+| `training` | Capacitaciones: videos (YouTube o Bunny) y guías (PDF o texto) |
 | `orders` | Pedido y mensaje de WhatsApp |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |

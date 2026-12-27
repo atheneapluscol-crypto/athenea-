@@ -4,7 +4,7 @@ import { UploadInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { Access, zod } from '../../platform/http.js';
-import { bunnyEmbedUrl, presignUpload } from './signing.js';
+import { bunnyEmbedUrl, isYouTube, presignUpload, youTubeEmbedUrl } from './signing.js';
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'application/pdf': 'pdf' };
 const PLAYBACK_SECONDS = 4 * 3600;
@@ -23,7 +23,15 @@ export class MediaService {
     };
   }
 
+  /** Miniatura del video, si el servicio la da. En Bunny hace falta el dominio de su CDN. */
+  thumbUrl(videoId: string): string | null {
+    if (isYouTube(videoId)) return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    const host = this.config.BUNNY_CDN_HOST;
+    return host ? `https://${host}/${videoId}/thumbnail.jpg` : null;
+  }
+
   playbackUrl(videoId: string): string {
+    if (isYouTube(videoId)) return youTubeEmbedUrl(videoId);
     const { BUNNY_LIBRARY_ID: library, BUNNY_TOKEN_KEY: key } = this.config;
     if (!library || !key) throw new ServiceUnavailableException('Falta configurar el servicio de video');
     return bunnyEmbedUrl(library, key, videoId, Math.floor(Date.now() / 1000) + PLAYBACK_SECONDS);

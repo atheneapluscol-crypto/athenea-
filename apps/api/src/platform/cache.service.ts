@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 
@@ -6,21 +7,29 @@ type Store = Pick<Redis, 'get' | 'set' | 'incr'>;
 export type CacheSpace = 'catalog' | 'site' | 'training';
 export const NOTIFY_WEB = Symbol('NOTIFY_WEB');
 export type NotifyWeb = (space: CacheSpace) => void;
+/** Fecha de compilación de este archivo: igual en todas las copias de una misma versión, distinta en la siguiente. */
+export const CACHE_BUILD = Symbol('CACHE_BUILD');
+const BUILD = Math.trunc(statSync(new URL(import.meta.url)).mtimeMs).toString(36);
 
 /**
  * Guarda respuestas ya serializadas. Cada espacio tiene una versión: invalidar es
  * incrementarla. La versión se lee ANTES de consultar la base, así una lectura vieja
  * nunca queda guardada bajo la versión nueva. Si Redis cae, se responde desde la base.
+ * Cada compilación guarda aparte: una API recién publicada nunca entrega respuestas con la forma anterior.
  */
 @Injectable()
 export class CacheService {
   private readonly inFlight = new Map<string, Promise<string>>();
-  constructor(@Inject(REDIS) private readonly redis: Store, @Optional() @Inject(NOTIFY_WEB) private readonly notifyWeb?: NotifyWeb) {}
+  constructor(
+    @Inject(REDIS) private readonly redis: Store,
+    @Optional() @Inject(NOTIFY_WEB) private readonly notifyWeb?: NotifyWeb,
+    @Optional() @Inject(CACHE_BUILD) private readonly build: string = BUILD,
+  ) {}
 
   async json(space: CacheSpace, key: string, load: () => Promise<unknown>, ttlSeconds = 60): Promise<string> {
     const version = await this.redis.get(`v:${space}`).catch(() => undefined);
     if (version === undefined) return this.once(`down:${space}:${key}`, async () => JSON.stringify(await load()));
-    const fullKey = `c:${space}:${version ?? 0}:${key}`;
+    const fullKey = `c:${this.build}:${space}:${version ?? 0}:${key}`;
     const hit = await this.redis.get(fullKey).catch(() => null);
     if (hit !== null) return hit;
     return this.once(fullKey, async () => {

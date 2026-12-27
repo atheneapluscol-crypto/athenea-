@@ -1,40 +1,36 @@
-'use client';
 import { IconArrowRight } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useState } from 'react';
-import { Photo } from './parts';
+import { spans } from '@/lib/copy';
+import { Glyph } from './glyphs';
 
-export interface Line { slug: string; name: string; detail: string; imageUrl: string | null }
+export interface Line { slug: string; name: string; detail: string; inside: { slug: string; name: string }[] }
 
-/** Índice de líneas de negocio. En computador, la imagen de la línea señalada se descubre al lado. */
+const WIDTH = { 2: 'lg:col-span-2', 3: 'lg:col-span-3', 4: 'lg:col-span-4', 6: 'lg:col-span-6' };
+
+/** Mosaico de líneas de negocio. Las anchas van de noche, las demás en claro; se acomoda a cuantas haya. */
 export function Lines({ lines }: { lines: Line[] }) {
-  const [[active, previous], setShown] = useState([0, 0]);
-  const show = (i: number) => setShown(([now, before]) => (i === now ? [now, before] : [i, now]));
-  const withImages = lines.some((l) => l.imageUrl);
+  const widths = spans(lines.length);
   return (
-    <div className={withImages ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-x-16 lg:grid-cols-[minmax(0,1fr)_26rem]' : ''}>
-      <ul className="border-b border-line">
-        {lines.map((line, i) => (
-          <li key={line.slug} className="border-t border-line">
-            <Link href={`/categoria/${line.slug}`} onPointerEnter={() => show(i)} onFocus={() => show(i)} data-active={i === active} className="group flex items-center gap-6 py-5 md:py-6">
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-[clamp(1.375rem,1rem+1.7vw,2.25rem)] leading-tight font-medium tracking-[-0.025em] text-ink transition-colors duration-200 group-hover:text-brand">{line.name}</span>
-                <span className="mt-1 block truncate text-muted">{line.detail}</span>
-              </span>
-              <IconArrowRight size={24} aria-hidden className="shrink-0 text-line-strong transition-[color,transform] duration-300 ease-out group-hover:translate-x-1 group-hover:text-brand lg:group-data-[active=true]:text-brand" />
-            </Link>
+    <ul className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-6">
+      {lines.map((line, i) => {
+        const width = widths[i]!, wide = width > 2;
+        const shown = line.inside.slice(0, wide ? 6 : 4), rest = line.inside.length - shown.length;
+        return (
+          <li key={line.slug} className={`tile group relative isolate flex min-h-52 flex-col overflow-hidden rounded-3xl p-6 lg:min-h-80 lg:p-8 ${WIDTH[width]} ${wide ? 'tile-night bg-night text-white sm:max-lg:col-span-2' : 'bg-ice'}`}>
+            <Glyph name={line.name} className={`tile-glyph pointer-events-none absolute -z-1 ${wide ? '-right-8 -bottom-12 w-40 lg:-right-4 lg:-bottom-14 lg:w-80' : '-right-8 -bottom-10 w-44 lg:w-52'}`} />
+            <h3 className={`max-w-[12ch] font-display text-[1.75rem] leading-[1.05] font-medium tracking-[-0.025em] lg:text-[2.125rem] ${wide ? 'text-white' : 'text-ink'}`}>
+              <Link href={`/categoria/${line.slug}`} className="after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-current">{line.name}</Link>
+            </h3>
+            {shown.length > 1 ? (
+              <ul className={`mt-4 flex max-w-[min(19rem,72%)] flex-wrap gap-x-3.5 gap-y-1 ${wide ? 'text-mist' : 'text-text'}`}>
+                {shown.map((c) => <li key={c.slug}><Link href={`/categoria/${c.slug}`} className={`relative inline-block py-0.5 underline-offset-4 hover:underline ${wide ? 'hover:text-white' : 'hover:text-brand'}`}>{c.name}</Link></li>)}
+                {rest > 0 ? <li className="py-0.5">y {rest} más</li> : null}
+              </ul>
+            ) : null}
+            <p className={`tnum mt-auto flex items-center gap-2 pt-6 font-medium ${wide ? 'text-white' : 'text-ink'}`}>{line.detail}<IconArrowRight size={20} aria-hidden className="transition-transform duration-300 ease-out group-hover:translate-x-1" /></p>
           </li>
-        ))}
-      </ul>
-      {withImages ? (
-        <div aria-hidden className="sticky top-24 hidden aspect-square overflow-hidden rounded-2xl bg-night lg:block">
-          {lines.map((line, i) => line.imageUrl ? (
-            <div key={line.slug} className={`line-photo absolute inset-0 ${i === active ? 'z-2' : i === previous ? 'z-1' : 'z-0 opacity-0'}`} data-reveal={i === active && active !== previous}>
-              <Photo src={line.imageUrl} alt="" sizes="26rem" />
-            </div>
-          ) : null)}
-        </div>
-      ) : null}
-    </div>
+        );
+      })}
+    </ul>
   );
 }

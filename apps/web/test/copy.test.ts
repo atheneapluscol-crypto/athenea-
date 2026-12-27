@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attention, clock, duration, groupHours, mottoWords, plain, sentenceCase, whatsappLink } from '@/lib/copy';
+import { attention, clock, duration, groupHours, mottoWords, plain, sentenceCase, spans, whatsappLink } from '@/lib/copy';
 
 const week = { open: true, from: '08:00', to: '22:00' }, end = { open: true, from: '09:00', to: '22:00' };
 const hours = { monday: week, tuesday: week, wednesday: week, thursday: week, friday: week, saturday: end, sunday: end };
@@ -12,6 +12,20 @@ describe('textos del sitio', () => {
     expect(sentenceCase('ILUMINACION')).toBe('Iluminación');
     expect(sentenceCase('MUSICA')).toBe('Música');
     expect(sentenceCase('Juegos de PlayStation')).toBe('Juegos de PlayStation');
+    expect(sentenceCase('PASO 2. SOLICITA LA COTIZACION')).toBe('Paso 2. Solicita la cotización');
+    expect(sentenceCase('TARJETAS DEL BANCO DE BOGOTÁ')).toBe('Tarjetas del Banco de Bogotá');
+    expect(sentenceCase('UN BANCO DE PREGUNTAS')).toBe('Un banco de preguntas');
+    expect(sentenceCase('¡REGISTRA TUS VENTAS DE ETB EN BOGOTA!')).toBe('¡Registra tus ventas de ETB en Bogotá!');
+  });
+  it('el mosaico cierra parejo con cualquier cantidad de líneas', () => {
+    for (let n = 1; n <= 16; n++) {
+      const widths = spans(n);
+      expect(widths).toHaveLength(n);
+      let row = 0;
+      for (const w of widths) { row += w; expect(row).toBeLessThanOrEqual(6); if (row === 6) row = 0; }
+      expect(row).toBe(0);
+    }
+    expect(spans(0)).toEqual([]);
   });
   it('quita emojis sin tocar letras, números ni símbolos', () => {
     expect(plain('💰 ¿Cuándo se pagan las comisiones?')).toBe('¿Cuándo se pagan las comisiones?');

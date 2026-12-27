@@ -29,13 +29,13 @@ export function Footer({ contact, links }: { contact: Site['contact']; links: Na
           {social.length ? <ul className="mt-8 flex gap-2">{social.map(({ url, label, Icon }) => <li key={label}><a href={url!} target="_blank" rel="noopener" aria-label={`ATHENEA+ en ${label}`} className="grid size-11 place-items-center rounded-full border border-white/20 text-white transition-colors duration-200 hover:border-white/60 hover:bg-white/8"><Icon size={20} aria-hidden /></a></li>)}</ul> : null}
         </div>
       </Wrap>
-      <Wrap className="flex flex-col gap-6 border-t border-white/10 py-8 text-sm md:flex-row md:items-center md:justify-between">
+      <Wrap><div className="flex flex-col gap-6 border-t border-white/10 py-8 text-sm md:flex-row md:items-center md:justify-between">
         <img src="/brand/wordmark.svg" alt="" width={122} height={35} loading="lazy" className="h-[35px] w-auto self-start" />
         <ul className="flex flex-wrap gap-x-6 gap-y-3">
           {[...links, { href: '/politica-privacidad', label: 'Privacidad' }, { href: '/terminos', label: 'Términos' }].map((l) => <li key={l.href}><Link href={l.href} className="hover:text-white hover:underline">{l.label}</Link></li>)}
         </ul>
         <p>© {new Date().getFullYear()} ATHENEA+ Distribuidores</p>
-      </Wrap>
+      </div></Wrap>
     </footer>
   );
 }

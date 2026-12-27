@@ -1,27 +1,47 @@
 'use client';
 import type { ProductDetail } from '@athenea/contracts';
-import { IconBrandWhatsapp, IconMinus, IconPlus } from '@tabler/icons-react';
-import { useId, useRef, useState } from 'react';
+import { IconBrandWhatsapp, IconCircleCheck, IconMinus, IconPlus } from '@tabler/icons-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { cop, price } from '@/lib/format';
+import { sentenceCase } from '@/lib/copy';
+import { cop } from '@/lib/format';
+import { daysOf, monthly, optionLabel, splitOptions } from '@/lib/product';
 import { siteButton } from './parts';
 
 // randomUUID solo existe en https y localhost; así también funciona al probar desde un celular en la red local
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(c) / 4)))).toString(16));
 
-/** Registra la consulta y abre WhatsApp con el mensaje y el código ya escritos. */
-export function Ask({ variants, optionName, fallback }: { variants: ProductDetail['variants']; optionName: string | null; fallback: string }) {
-  const [chosen, setChosen] = useState(() => variants.find((v) => v.available)?.id);
+const PICK = 'relative flex cursor-pointer rounded-xl border border-line-strong transition-[border-color,background-color] duration-150 hover:border-ink/45 has-checked:border-brand has-checked:bg-brand-wash has-checked:shadow-[inset_0_0_0_1px_var(--color-brand)] has-disabled:cursor-not-allowed has-disabled:border-line has-disabled:text-muted has-disabled:hover:border-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand';
+const RADIO = 'absolute inset-0 size-full cursor-[inherit] appearance-none rounded-xl outline-none';
+const Legend = ({ children }: { children: string }) => <legend className="mb-2.5 font-medium text-ink">{children}</legend>;
+
+type Variant = ProductDetail['variants'][number];
+
+/** Precio según lo elegido, y la consulta que abre WhatsApp con el mensaje y el código ya escritos. */
+export function Ask({ variants, optionName, fallback }: { variants: Variant[]; optionName: string | null; fallback: string }) {
+  const [chosen, setChosen] = useState(() => (variants.find((v) => v.available) ?? variants[0])?.id);
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<'idle' | 'sending' | { error: string }>('idle');
+  const [bar, setBar] = useState(false);
   const key = useRef<string>(undefined);
-  const name = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const variant = variants.find((v) => v.id === chosen);
-  const single = variants.length === 1;
+  const split = useMemo(() => splitOptions(variants.map((v) => v.label), optionName), [variants, optionName]);
+  const pair = split && variant ? split.choices.map((c) => c.values.find((value) => (c === split.choices[0] ? variant.label.startsWith(`${value}, `) : variant.label.endsWith(`, ${value}`)))!) as [string, string] : null;
   const change = (run: () => void) => { key.current = undefined; setState('idle'); run(); };
+  const any = variants.some((v) => v.available);
+
+  // En celular, el precio y el botón quedan a mano mientras el botón principal y el pie estén fuera de la vista
+  useEffect(() => {
+    const seen = new Map<Element, boolean>();
+    const watch = new IntersectionObserver((entries) => { for (const e of entries) seen.set(e.target, e.isIntersecting); setBar(![...seen.values()].some(Boolean)); });
+    for (const node of [button.current, document.getElementById('contacto')]) if (node) watch.observe(node);
+    return () => watch.disconnect();
+  }, [any]);
 
   async function send() {
-    if (!variant) return;
+    if (!variant?.available) return;
     setState('sending');
     key.current ??= uuid();
     try {
@@ -33,37 +53,74 @@ export function Ask({ variants, optionName, fallback }: { variants: ProductDetai
     }
   }
 
-  if (!variants.some((v) => v.available)) {
-    return <div><p className="text-lg font-medium text-ink">Agotado por ahora</p><a href={fallback} target="_blank" rel="noopener" className={siteButton('outline', 'mt-5')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar cuándo vuelve</a></div>;
+  if (!any || !variant) {
+    return <div><p className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">Agotado por ahora</p><p className="mt-1 text-muted">Escríbenos y te avisamos cuando vuelva.</p><a href={fallback} target="_blank" rel="noopener" className={siteButton('ink', 'mt-5 w-full')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar cuándo vuelve</a></div>;
   }
+
+  const several = variants.length > 1;
+  const label = several ? optionLabel(variant.label) : null;
+  const each = monthly(variant.price, variant.label);
+  const title = sentenceCase(optionName ?? 'Elige una opción');
+  const short = variants.every((v) => optionLabel(v.label).length <= 16);
+  const option = (v: Variant) => <input type="radio" name={id} value={v.id} checked={v.id === chosen} disabled={!v.available} onChange={() => change(() => setChosen(v.id))} className={RADIO} />;
+  const cost = (v: Variant) => (!v.available ? 'Agotado' : v.price === null ? 'Consultar' : cop(v.price));
+
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      {single ? <p className="tnum font-display text-3xl font-medium tracking-[-0.02em] text-ink">{price(variant?.price ?? null)}</p> : (
-        <fieldset>
-          <legend className="mb-3 font-medium text-ink">{optionName ? optionName.charAt(0).toUpperCase() + optionName.slice(1).toLowerCase() : 'Elige una opción'}</legend>
-          <div className="overflow-hidden rounded-2xl border border-line-strong">
-            {variants.map((v) => (
-              <label key={v.id} className="flex cursor-pointer items-center gap-3 border-t border-line px-4 py-3.5 transition-colors duration-150 first:border-0 hover:bg-ice has-checked:bg-brand-wash has-disabled:cursor-not-allowed has-disabled:text-muted has-disabled:hover:bg-transparent has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand">
-                <input type="radio" name={name} value={v.id} checked={v.id === chosen} disabled={!v.available} onChange={() => change(() => setChosen(v.id))} className="size-4 shrink-0 outline-none" />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{v.label}</span>
-                <span className="tnum shrink-0 font-medium">{v.available ? price(v.price) : 'Agotado'}</span>
-              </label>
-            ))}
-          </div>
+    <form id={id} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <div className="flex items-start justify-between gap-4">
+        <div aria-live="polite" className="min-w-0">
+          <p key={variant.id} className={`price tnum font-display leading-none font-medium tracking-[-0.035em] text-ink ${variant.price === null ? 'text-[1.75rem]' : 'text-[clamp(2.25rem,1.8rem+1.8vw,3rem)]'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
+          <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? 'Precio por unidad.'}</p>
+        </div>
+        <p className="flex shrink-0 items-center gap-1.5 pt-1 font-medium text-ok max-sm:text-sm"><IconCircleCheck size={20} aria-hidden />Disponible</p>
+      </div>
+
+      {split && pair ? (
+        <div className="mt-6 space-y-5">
+          {split.choices.map((choice, c) => (
+            <fieldset key={c}>
+              <Legend>{sentenceCase(choice.name ?? 'Y elige')}</Legend>
+              <div className="flex flex-wrap gap-2">
+                {choice.values.map((value) => {
+                  const next = variants[split.at(c === 0 ? value : pair[0], c === 0 ? pair[1] : value)]!;
+                  return <label key={value} className={`${PICK} items-center px-3.5 py-2.5 leading-snug`}><input type="radio" name={`${id}-${c}`} checked={pair[c] === value} disabled={!next.available} onChange={() => change(() => setChosen(next.id))} className={RADIO} />{optionLabel(value)}</label>;
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      ) : several ? (
+        <fieldset className="mt-6">
+          <Legend>{title}</Legend>
+          {short ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {variants.map((v) => <label key={v.id} className={`${PICK} flex-col px-3.5 py-2.5`}>{option(v)}<span className="text-ink">{optionLabel(v.label)}</span><span className="tnum font-semibold text-ink">{cost(v)}</span></label>)}
+            </div>
+          ) : (
+            <div className="grid max-h-96 gap-2 overflow-y-auto p-0.5 [scrollbar-width:thin]">
+              {variants.map((v) => <label key={v.id} className={`${PICK} items-baseline justify-between gap-4 px-3.5 py-3`}>{option(v)}<span className="min-w-0 leading-snug [overflow-wrap:anywhere] text-ink">{optionLabel(v.label)}</span><span className="tnum shrink-0 font-semibold text-ink">{cost(v)}</span></label>)}
+            </div>
+          )}
         </fieldset>
-      )}
+      ) : null}
+
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Cantidad" className="flex h-12 items-center rounded-full border border-line-strong">
+        <div role="group" aria-label="Cantidad" className="flex h-13 items-center rounded-full border border-line-strong px-1">
           <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={18} aria-hidden /></button>
           <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>
           <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={18} aria-hidden /></button>
         </div>
-        <button type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconBrandWhatsapp size={20} aria-hidden />{state === 'sending' ? 'Abriendo WhatsApp…' : 'Consultar por WhatsApp'}</button>
+        <button ref={button} type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'h-13! flex-1')}><IconBrandWhatsapp size={21} aria-hidden />{state === 'sending' ? 'Abriendo WhatsApp…' : 'Consultar por WhatsApp'}</button>
       </div>
-      {variant?.price && quantity > 1 ? <p className="tnum mt-3 text-muted">Total: <span className="font-medium text-ink">{cop(variant.price * quantity)}</span></p> : null}
-      <p role="status" className="mt-3 text-sm text-pretty text-muted">
+      {variant.price && quantity > 1 ? <p className="tnum mt-3 text-text">Total por {quantity}: <span className="font-semibold text-ink">{cop(variant.price * quantity)}</span></p> : null}
+      <p role="status" className="mt-3 text-sm text-muted">
         {typeof state === 'object' ? <span className="text-bad">{state.error} También puedes <a href={fallback} target="_blank" rel="noopener" className="underline underline-offset-3">escribirnos directo</a>.</span> : 'El mensaje sale con un código para ubicar tu consulta. Aún no estás comprando.'}
       </p>
+
+      <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <p className="min-w-0 flex-1 leading-tight"><span className="tnum block text-lg font-semibold tracking-[-0.01em] text-ink">{variant.price === null ? 'A consultar' : cop(variant.price * quantity)}</span>{label ? <span className="block truncate text-sm text-muted">{quantity > 1 ? `${quantity} x ` : ''}{label}</span> : null}</p>
+        <button type="submit" disabled={state === 'sending'} className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Consultar</button>
+      </div>
     </form>
   );
 }

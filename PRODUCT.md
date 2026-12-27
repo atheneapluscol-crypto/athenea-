@@ -21,11 +21,13 @@ Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones 
 ## Capabilities and Constraints
 - Unos 880 productos en 48 categorías. Precio en pesos enteros o "Consultar".
 - La portada no muestra productos.
+- Todo producto muestra sus precios y sus plazos, como la página anterior.
+- Las capacitaciones son videos (YouTube o Bunny) y guías (PDF, texto o ambos), abiertos a todos.
 - Ventas, referidos y comisiones siguen en formularios externos.
 
 ## Brand Commitments
 - Nombre: ATHENEA+. Lema: "Conectamos, escuchamos y vendemos".
-- Emblema circular azul marino con degradado cian a azul. La portada abre con el logo animado que diseñó el desarrollador: se arma una vez y queda quieta, nunca un video en bucle.
+- Emblema circular azul marino con degradado cian a azul. La portada abre con el logo animado que diseñó el desarrollador: se arma una vez y después conserva un movimiento sutil, nunca un video en bucle.
 
 ## Product Principles
 1. El revendedor nunca encuentra una barrera entre él y WhatsApp.

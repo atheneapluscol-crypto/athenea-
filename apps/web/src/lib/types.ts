@@ -28,7 +28,7 @@ export interface ImportJob {
   errors?: { row: number; column: string; message: string }[];
 }
 export interface Lesson {
-  id: string; title: string; summary: string | null; body: string | null; videoId: string | null; durationSeconds: number; resources: { title: string; url: string }[];
+  id: string; title: string; summary: string | null; body: string | null; videoId: string | null; documentUrl: string | null; durationSeconds: number; resources: { title: string; url: string }[];
 }
 export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; position: number; lessons: Lesson[] }
 export interface PanelUser { id: string; name: string; email: string; status: z.infer<typeof UserStatus>; createdAt: string }

@@ -1,6 +1,7 @@
 const number = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 export const count = (n: number) => number.format(n);
-export const cop = (n: number) => `$ ${number.format(n)}`;
+/** El espacio es fijo: el signo nunca queda en un renglón y el número en otro. */
+export const cop = (n: number) => `$\u00a0${number.format(n)}`;
 export const price = (n: number | null) => (n === null ? 'Consultar' : cop(n));
 export const priceRange = (min: number | null, max: number | null) =>
   min === null ? 'Consultar' : max === null || min === max ? cop(min) : `${cop(min)} a ${cop(max)}`;
@@ -36,8 +37,8 @@ export function describeAudit(method: string, path: string): string {
   if (area === 'orders') return 'Cambió el estado de una consulta';
   if (area === 'site') return `Editó ${SECTIONS[section ?? ''] ?? 'el sitio'}`;
   if (area === 'training') {
-    if (last === 'order') return 'Reordenó las lecciones';
-    return `${verb} una ${section === 'lessons' || extra === 'lessons' ? 'lección' : 'capacitación'}`;
+    if (last === 'order') return 'Reordenó los videos y las guías';
+    return `${verb} ${section === 'lessons' || extra === 'lessons' ? 'un video o una guía' : 'una capacitación'}`;
   }
   if (area === 'users') return id === 'reset-link' ? 'Generó un enlace de acceso' : method === 'POST' ? 'Agregó a una persona al equipo' : 'Cambió el acceso de una persona';
   if (area === 'media') return 'Subió un archivo';

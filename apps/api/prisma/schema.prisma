@@ -168,6 +168,8 @@ model Lesson {
   summary         String?
   body            String?
   videoId         String? @map("video_id")
+  // PDF de una guía
+  documentUrl     String? @map("document_url")
   durationSeconds Int     @default(0) @map("duration_seconds")
   resources       Json    @default("[]")
   position        Int     @default(0)

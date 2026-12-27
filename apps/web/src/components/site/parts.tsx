@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { plain } from '@/lib/copy';
+import { Glyph } from './glyphs';
 
 const BUTTON = 'inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-medium whitespace-nowrap transition-[background-color,border-color,transform] duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 const LOOKS = {
@@ -25,14 +26,15 @@ export function Photo({ src, alt, sizes, className = '', eager }: { src: string;
   return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" className={look} />;
 }
 
-/** Producto sin foto: el logo sobre la noche, en vez de un hueco. */
-export const NoPhoto = () => <span className="absolute inset-0 grid place-items-center bg-night"><img src="/brand/wordmark.svg" alt="" className="w-3/5 opacity-70" /></span>;
+/** Producto sin foto: la pieza de su categoría sobre la noche, en vez de un hueco. */
+export const NoPhoto = ({ category }: { category: string }) => <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Glyph name={category} className="w-1/2 transition-transform duration-500 ease-out group-hover:scale-[1.05]" /></span>;
 
 /** Encabezado de las páginas internas: la misma noche de la portada, en una franja. */
-export function PageHead({ title, description, trail = [], children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; children?: ReactNode }) {
+export function PageHead({ title, description, trail = [], aside, children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; aside?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="bg-night text-white">
-      <Wrap className="pt-10 pb-12 md:pt-14 md:pb-16">
+    <div className="tile-night bg-night text-white">
+      <Wrap className="flex items-center justify-between gap-12 pt-8 pb-9 md:pt-12 md:pb-12">
+        <div className="min-w-0 flex-1">
         {trail.length ? (
           <nav aria-label="Ruta" className="mb-5"><ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-mist">
             {trail.map((t, i) => <li key={t.href} className="flex items-center gap-1.5">{i ? <IconChevronRight size={14} aria-hidden /> : null}<Link href={t.href} className="hover:text-white hover:underline">{t.label}</Link></li>)}
@@ -41,12 +43,9 @@ export function PageHead({ title, description, trail = [], children }: { title: 
         <h1 className="max-w-[22ch] font-display text-[clamp(2rem,1.4rem+2.6vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.03em] text-balance text-white">{title}</h1>
         {description ? <p className="mt-5 max-w-[62ch] whitespace-pre-line text-pretty text-mist">{plain(description)}</p> : null}
         {children}
+        </div>
+        {aside ? <div className="hidden shrink-0 pr-6 md:block">{aside}</div> : null}
       </Wrap>
     </div>
   );
-}
-
-/** Texto que escribió el dueño: respeta los saltos de línea y las *negritas* al estilo WhatsApp. */
-export function OwnerText({ text, className = '' }: { text: string; className?: string }) {
-  return <div className={`max-w-[68ch] whitespace-pre-line text-pretty [overflow-wrap:anywhere] ${className}`}>{text.split(/(\*[^*\n]+\*)/g).map((part, i) => (/^\*[^*\n]+\*$/.test(part) ? <strong key={i} className="font-semibold text-ink">{part.slice(1, -1).trim()} </strong> : part))}</div>;
 }

@@ -8,7 +8,7 @@ const cat = (id: string, parentId: string | null, products: number): Category =>
 it('precios: ida y vuelta, y vacío es "Consultar"', () => {
   expect(parseCop(cop(1_234_567))).toBe(1_234_567);
   expect([parseCop(''), parseCop('$ '), parseCop('0')]).toEqual([null, null, 0]);
-  expect([priceRange(null, null), priceRange(8000, 8000), priceRange(8000, 15000)]).toEqual(['Consultar', '$ 8.000', '$ 8.000 a $ 15.000']);
+  expect([priceRange(null, null), priceRange(8000, 8000), priceRange(8000, 15000)]).toEqual(['Consultar', '$\u00a08.000', '$\u00a08.000 a $\u00a015.000']);
 });
 it('singular y plural', () => expect([plural(1, 'producto', 'productos'), plural(1200, 'producto', 'productos')]).toEqual(['1 producto', '1.200 productos']));
 it('tiempo relativo', () => {
@@ -29,6 +29,6 @@ it('la actividad se lee como una frase', () => {
     describeAudit('POST', '/admin/users'), describeAudit('POST', `/admin/users/${id}/reset-link`),
   ]).toEqual([
     'Editó un producto', 'Editó varios productos a la vez', 'Eliminó una categoría', 'Aplicó una carga masiva', 'Subió un archivo de productos', 'Editó la portada', 'Cambió el estado de una consulta',
-    'Creó una lección', 'Reordenó las lecciones', 'Editó una capacitación', 'Eliminó una lección', 'Agregó a una persona al equipo', 'Generó un enlace de acceso',
+    'Creó un video o una guía', 'Reordenó los videos y las guías', 'Editó una capacitación', 'Eliminó un video o una guía', 'Agregó a una persona al equipo', 'Generó un enlace de acceso',
   ]);
 });
