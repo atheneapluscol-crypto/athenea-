@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.turbo/
+.env
+*.log
+coverage/
+apps/api/src/generated/
+.impeccable/config.local.json
+# Skills de terceros: se reinstalan, ver README
+.claude/

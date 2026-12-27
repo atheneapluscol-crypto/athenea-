@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "skills": {
+    "animate-expo": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/animate-expo/SKILL.md",
+      "computedHash": "2759d7487ea602e3aafe643dd5cbdc3dfece7b25aa7c345485abd3edb8f141cc"
+    },
+    "animation-vocabulary": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/animation-vocabulary/SKILL.md",
+      "computedHash": "da8b5b74890f2f65fc330251f6223e45d5468dfeff4ac432105cd6c65b76a3d0"
+    },
+    "apple-design": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "computedHash": "bb6e41b769c7b7357dfdcb46e03fdb7d3ca38cd2038db848b862acb1e6634ede"
+    },
+    "ask-emil": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ask-emil/SKILL.md",
+      "computedHash": "66058f4bb6092c7f983d55bb090fc14be278e459e693f7f701bc0d11b187a969"
+    },
+    "ask-sonner": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ask-sonner/SKILL.md",
+      "computedHash": "76a970baea6c22546328ba50d95c325bb554fbe5eba5629eff69a6f213977987"
+    },
+    "break-ui": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/break-ui/SKILL.md",
+      "computedHash": "0f60a4fd1394c35199ef0fd1ece499dbb452d7ab2571fb84f7dedabee07c0e4a"
+    },
+    "choreograph": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/choreograph/SKILL.md",
+      "computedHash": "ec4050ec126679cd980148763521d996f60911e3fbb1de561b062cc48db2029c"
+    },
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "6777c203f57965ae2fb1ce06262e3fe16c948ce0be9cd82f14f92c3b6f2c7895"
+    },
+    "emil-design-eng": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/emil-design-eng/SKILL.md",
+      "computedHash": "0cf222ea4ba3fdf76a9d7eab56887d41303288fcdde4d00c68d4f8e403cb1780"
+    },
+    "fix-layout-shift": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/fix-layout-shift/SKILL.md",
+      "computedHash": "e216f876e3593c025eb1ae9dba3ade40f1935b9f708348767d5f19de2638f099"
+    },
+    "gestures": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/gestures/SKILL.md",
+      "computedHash": "207bf62239c1d2a1d3c98492906745a7182a715d47e6af1903c8adb83a7aede7"
+    },
+    "improve-animations": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "computedHash": "2d2a67436bcd74d8eef0dbfaac3072294867aecbf75b4c85cdf2d5ec447612fc"
+    },
+    "learn-taste": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/learn-taste/SKILL.md",
+      "computedHash": "0aae7542b8d8447a720b55d399308248dbdd00f4dcdcdd077d2b05106f46960a"
+    },
+    "mobile-native": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/mobile-native/SKILL.md",
+      "computedHash": "f37e2dcb668dfbba57b0ff386db782a85d7fa6a3db402de5fb45a3182719c3ce"
+    },
+    "pick-ui-library": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pick-ui-library/SKILL.md",
+      "computedHash": "0ceb444bb5b30ffb8eb4d080134bbfc898c9c155e0fba0e4198a36bbf468d346"
+    },
+    "prototype": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/prototype/SKILL.md",
+      "computedHash": "fc31803bc5b429a9cccc292ff49272dd85b08a6d54e61dcac8e860924e05aa65"
+    },
+    "taste-copywriting": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-copywriting/SKILL.md",
+      "computedHash": "67acfa29091d6e48ff72b35bde775cd5b25819c26033bf77b9fd804c49e22978"
+    },
+    "ui-research": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui-research/SKILL.md",
+      "computedHash": "4ec6f54d5873d9902e8a769cf81f9aacf5cdcd8c3404047406ca136127c52954"
+    },
+    "write-swift": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/write-swift/SKILL.md",
+      "computedHash": "eb0c81687cdb7a291983919ace4bce6dca01b5d007a5344013d698bb5b4d02ce"
+    }
+  }
+}

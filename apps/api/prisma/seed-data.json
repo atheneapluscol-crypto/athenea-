@@ -1,0 +1,440 @@
+{
+ "categories": [
+  {
+   "slug": "celulares",
+   "name": "CELULARES",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206338921-4u7lhpf.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "centro-de-gestiones",
+   "name": "CENTRO DE GESTIONES",
+   "description": "📝 Accede a tus formularios de venta, 📋 gestiona tus solicitudes, 🎓 agenda capacitaciones y 🛠️ encuentra las herramientas que necesitas para tu actividad comercial en ATHENEA+.",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795397066509-x2ztqxo.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "claro",
+   "name": "CLARO",
+   "description": "¡DESCUBRE LAS OFERTAS DE CLARO!📡\nExplora planes de internet para hogares y empresas, promociones y soluciones de conectividad. 🏠🚀 ¡Elige la mejor opción para tus clientes y genera ingresos con ATHENEA+!",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795397681844-pp018uv.jpg",
+   "parentSlug": "telecomunicaciones"
+  },
+  {
+   "slug": "claro-hogar",
+   "name": "CLARO HOGAR",
+   "description": "🏠 ¡CONECTA HOGARES CON CLARO!\nOfrece internet y servicios de conectividad para el hogar con excelentes ofertas y promociones. 📡🚀 ¡Genera nuevas ventas e ingresos con ATHENEA+!",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795399755466-rk0pdjx.jpg",
+   "parentSlug": "claro"
+  },
+  {
+   "slug": "combos-x2",
+   "name": "COMBOS X2",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797719890404-syuhlb1.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "suscripciones",
+   "name": "SUSCRIPCIONES",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796035113962-9uq2jgw.jpg",
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "claro-empresas",
+   "name": "CLARO EMPRESAS",
+   "description": "📢 CONDICIONES CLARO EMPRESAS\n\n- 🏢 *PYMES:*Cédula con RUT o NIT en estrato NR.\n- 📺 *WIN+:* Solo clientes con cédula.\n- 🏠 *SOHO:* Cédula en estrato residencial.",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795447491166-t35vi5k.jpg",
+   "parentSlug": "claro"
+  },
+  {
+   "slug": "combos-x3",
+   "name": "COMBOS X3",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797719986572-p8fqd8z.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "computacion",
+   "name": "COMPUTACION",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206374326-eao0tkc.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "nintendo",
+   "name": "NINTENDO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796035421224-yt31w42.jpg",
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "telecomunicaciones",
+   "name": "TELECOMUNICACIONES",
+   "description": "📡 ¡CONECTA Y VENDE! 🏠📱\nOfrece internet para hogares y empresas, planes móviles y soluciones de nuestros operadores aliados. 🚀 ¡Explora las ofertas y genera ingresos con ATHENEA+!",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795397213403-zc3a1or.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "tigo",
+   "name": "TIGO",
+   "description": "🏠 Tigo Hogar y Empresas: conecta tu hogar o negocio con soluciones de internet, televisión y servicios de telecomunicaciones. 📡",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795640566642-7dv10so.jpg",
+   "parentSlug": "telecomunicaciones"
+  },
+  {
+   "slug": "claro-satelital",
+   "name": "CLARO SATELITAL",
+   "description": "Disfruta televisión para toda la familia con planes de 105, 139 y 153 canales, todos con 1 Deco HD incluido. 📺",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795552387499-4z769cd.jpg",
+   "parentSlug": "claro"
+  },
+  {
+   "slug": "combos-x4",
+   "name": "COMBOS X4",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720006444-ow5qsv5.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "movistar",
+   "name": "MOVISTAR",
+   "description": "📡Disfruta internet de alta velocidad, televisión y planes móviles ilimitados, con opciones individuales y paquetes completos para tu hogar. 🚀",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795804642878-ebi3ecj.jpg",
+   "parentSlug": "telecomunicaciones"
+  },
+  {
+   "slug": "playstation",
+   "name": "PLAYSTATION",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796035394443-1qjg0o4.jpg",
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "servicios-digitales",
+   "name": "SERVICIOS DIGITALES",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795969877248-l5n9lys.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "tv-y-video",
+   "name": "TV Y VIDEO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206449110-0r8gint.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "audio-y-sonido",
+   "name": "AUDIO Y SONIDO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206550201-ojkm4il.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "combos-x5",
+   "name": "COMBOS X5",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720021121-87oe1l1.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "etb",
+   "name": "ETB",
+   "description": "🌐 Conecta tu hogar con internet de alta velocidad y soluciones de conectividad para disfrutar, trabajar y navegar sin límites. 🚀",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795805474811-ogova6a.jpg",
+   "parentSlug": "telecomunicaciones"
+  },
+  {
+   "slug": "servicios-financieros",
+   "name": "SERVICIOS FINANCIEROS",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1795969805681-r4aeh4i.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "xbox",
+   "name": "XBOX",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796035410622-wjp8juc.jpg",
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "gamming",
+   "name": "GAMMING",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206608696-qzrir3l.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "juegos-2",
+   "name": "JUEGOS",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796034591351-i09r800.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "pc",
+   "name": "PC",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796035454204-kw23y0g.jpg",
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "streaming",
+   "name": "STREAMING",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720034284-7q3j92q.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "antivirus-y-vpn",
+   "name": "ANTIVIRUS Y VPN",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720047029-2v5j02i.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "fotografia",
+   "name": "FOTOGRAFIA",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206714814-klg3fcc.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "monedas-y-mas",
+   "name": "MONEDAS Y MAS",
+   "description": null,
+   "imageUrl": null,
+   "parentSlug": "juegos-2"
+  },
+  {
+   "slug": "viajes-y-turismo",
+   "name": "VIAJES Y TURISMO",
+   "description": "✈️ Encuentra opciones de vuelos, viajes, planes vacacionales, destinos y experiencias para disfrutar y conocer nuevos lugares. ¡Consulta disponibilidad y precios! 🌎",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796137220153-6cj8bb5.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "conectividad",
+   "name": "CONECTIVIDAD",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206772444-ayaa0hn.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "diseno",
+   "name": "DISEÑO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720104205-fcaaxpo.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "servicios-especiales",
+   "name": "SERVICIOS ESPECIALES",
+   "description": "✨ Encuentra servicios especiales como asesorías sobre DataCrédito, soporte para cuentas bancarias internacionales, apoyo académico, servicios digitales, trámites y muchas soluciones más. ¡Consulta disponibilidad y precios! 🚀",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796136278053-ksyuceq.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "hogar-inteligente",
+   "name": "HOGAR INTELIGENTE",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206846554-9254qd0.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "inteligencia-artificial",
+   "name": "INTELIGENCIA ARTIFICIAL",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720118577-b4bms0e.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "tienda",
+   "name": "TIENDA",
+   "description": "Explora más de 30 categorías de productos: 💻 Tecnología, 📱 celulares, 🎮 gaming, 🔊 electrónica, 🏠 hogar, accesorios y mucho más. Como distribuidor, podrás ofrecer nuestro catálogo y generar ganancias por cada venta. 🚀",
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796144078464-nw8dyzb.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "iluminacion",
+   "name": "ILUMINACION",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206923115-9ynzyqo.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "referidos",
+   "name": "REFERIDOS",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792207370511-h7409wo.jpg",
+   "parentSlug": null
+  },
+  {
+   "slug": "electrodomesticos",
+   "name": "ELECTRODOMESTICOS",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792206995549-rd7t3te.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "licencias",
+   "name": "LICENCIAS",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720130999-hune0hd.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "hogar-y-cuidado",
+   "name": "HOGAR Y CUIDADO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792207062033-5dml39e.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "musica",
+   "name": "MUSICA",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720141467-q0eb2uw.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "apk",
+   "name": "APK",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1797720152913-tdyx7en.jpg",
+   "parentSlug": "servicios-digitales"
+  },
+  {
+   "slug": "herramientas-y-auto",
+   "name": "HERRAMIENTAS Y AUTO",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792207182766-72yb9m8.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "movilidad-y-deporte",
+   "name": "MOVILIDAD Y DEPORTE",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792207231238-pr6iwff.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "hogar-y-viajes",
+   "name": "HOGAR Y VIAJES",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1792207344203-n23k9f9.jpg",
+   "parentSlug": "tienda"
+  },
+  {
+   "slug": "bold",
+   "name": "BOLD",
+   "description": null,
+   "imageUrl": "https://pub-ee298766ae6f4d68afdadc96bb695e40.r2.dev/categories/7d6484bb-d18d-4255-ade1-3371ed14eb94/1796144495041-kxqowf5.jpg",
+   "parentSlug": "tienda"
+  }
+ ],
+ "faqs": [
+  {
+   "question": "💰 ¿Cuándo se pagan las comisiones?",
+   "answer": "Las comisiones generadas de lunes a domingo se liquidan y pagan el viernes de la semana siguiente, durante el horario nocturno, de acuerdo con las ventas válidas y debidamente registradas."
+  },
+  {
+   "question": "💼 ¿Cómo puedo generar ingresos con ATHENEA+?",
+   "answer": "Puedes generar ingresos comercializando los productos y servicios disponibles en nuestro portafolio y aprovechando las oportunidades comerciales que ofrece ATHENEA+."
+  },
+  {
+   "question": "📊 ¿Dónde puedo consultar información sobre mis comisiones?",
+   "answer": "Contamos con una línea oficial de WhatsApp para atención y soporte, a través de la cual podrás consultar información sobre tus comisiones, resolver inquietudes y recibir orientación sobre tu actividad comercial."
+  },
+  {
+   "question": "🛍️ ¿Qué productos y servicios puedo ofrecer?",
+   "answer": "En el portal encontrarás diferentes categorías, como telecomunicaciones, servicios digitales, tecnología, tienda virtual y otras soluciones disponibles en nuestro catálogo comercial."
+  },
+  {
+   "question": "🚀  ¿Cómo puedo comenzar a vender?",
+   "answer": "Explora el catálogo del portal, conoce las opciones disponibles y utiliza la información comercial para ofrecer los productos y servicios a tus clientes. Si necesitas orientación, puedes solicitar asistencia por WhatsApp."
+  },
+  {
+   "question": "🎓 ¿Cómo puedo recibir capacitación y acompañamiento?",
+   "answer": "Puedes solicitar información sobre las capacitaciones y el acompañamiento disponible a través de nuestra línea oficial de WhatsApp."
+  },
+  {
+   "question": "📱 ¿Cuáles son los medios oficiales de contacto?",
+   "answer": "Nuestro canal oficial de atención es WhatsApp. Por este medio podrás comunicarte con el equipo de ATHENEA+ para recibir información, resolver dudas y solicitar soporte."
+  },
+  {
+   "question": "👥 ¿Cómo puedo invitar a otras personas a ser distribuidores?",
+   "answer": "Puedes compartir la oportunidad de vinculación con personas interesadas en formar parte de ATHENEA+. Para conocer las condiciones y el procedimiento de registro, comunícate con nosotros por WhatsApp."
+  },
+  {
+   "question": "🧾 ¿Qué hago si tengo inconvenientes con una venta?",
+   "answer": "Comunícate con nuestro equipo a través de WhatsApp y proporciona la información necesaria para identificar tu caso y recibir orientación sobre los pasos a seguir."
+  },
+  {
+   "question": "🏦 ¿Qué hago si no recibo mi comisión en la fecha prevista?",
+   "answer": "Si tu comisión no se refleja después de la fecha programada, comunícate con la línea de WhatsApp para solicitar la revisión de tu caso y recibir información sobre el estado de tu pago."
+  },
+  {
+   "question": "🔐¿Cómo puedo actualizar mis datos personales o bancarios?",
+   "answer": "Solicita la actualización a través de la línea oficial de WhatsApp y sigue las indicaciones del equipo de soporte para realizar el procedimiento correspondiente."
+  },
+  {
+   "question": "📢 ¿Cómo puedo enterarme de novedades, promociones y oportunidades comerciales?",
+   "answer": "Puedes solicitar acceso a nuestro canal informativo de WhatsApp. Allí podrás mantenerte al tanto de las novedades, actualizaciones y oportunidades comerciales comunicadas por ATHENEA+."
+  },
+  {
+   "question": "🤝 ¿Las comisiones son iguales para todos los productos?",
+   "answer": "Las comisiones pueden variar según el producto o servicio y las condiciones comerciales vigentes. Para consultar los valores y las condiciones aplicables, comunícate con nuestro equipo por WhatsApp."
+  },
+  {
+   "question": "📅 ¿Qué ocurre si se presenta un retraso en el calendario de pagos?",
+   "answer": "Si surge alguna novedad que afecte el calendario de pagos, ATHENEA+ comunicará la información correspondiente por sus canales oficiales. Para consultar tu caso particular, puedes escribir a la línea de WhatsApp."
+  },
+  {
+   "question": "🌐 ¿Cómo puedo acceder al canal de WhatsApp de ATHENEA+?",
+   "answer": "Puedes solicitar el enlace de acceso directamente a través de nuestra línea oficial de WhatsApp. Nuestro equipo te indicará cómo unirte y recibir las comunicaciones informativas del canal."
+  }
+ ],
+ "hours": {
+  "friday": {
+   "to": "22:00",
+   "from": "08:00",
+   "open": true
+  },
+  "monday": {
+   "to": "22:00",
+   "from": "08:00",
+   "open": true
+  },
+  "sunday": {
+   "to": "22:00",
+   "from": "09:00",
+   "open": true
+  },
+  "enabled": true,
+  "tuesday": {
+   "to": "22:00",
+   "from": "08:00",
+   "open": true
+  },
+  "saturday": {
+   "to": "22:00",
+   "from": "09:00",
+   "open": true
+  },
+  "thursday": {
+   "to": "22:00",
+   "from": "08:00",
+   "open": true
+  },
+  "wednesday": {
+   "to": "22:00",
+   "from": "08:00",
+   "open": true
+  }
+ }
+}

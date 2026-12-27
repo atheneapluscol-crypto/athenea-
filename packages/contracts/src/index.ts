@@ -1,0 +1,145 @@
+import { z } from 'zod';
+
+/** Pesos colombianos, siempre enteros. null = "Consultar". */
+export const Price = z.number().int().min(0).max(100_000_000).nullable();
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+export const HttpUrl = z.url({ protocol: /^https?$/ }).max(2000);
+const optionalUrl = HttpUrl.nullish().transform((v) => v ?? null);
+const intParam = (def: number, max: number) => z.coerce.number().int().min(1).max(max).default(def);
+const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(160);
+
+export const Paging = z.object({ page: intParam(1, 10_000), pageSize: intParam(24, 100) });
+export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
+
+// ---------- Cuentas ----------
+const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+/** Colombia: acepta "300 123 4567" o "+57 300..." y normaliza a 573001234567. */
+export const Phone = z.string().transform((v, ctx) => {
+  const digits = v.replace(/\D/g, '');
+  const full = digits.length === 10 ? `57${digits}` : digits;
+  if (!/^[\d\s()+.-]+$/.test(v) || full.length < 11 || full.length > 15) {
+    ctx.addIssue({ code: 'custom', message: 'Teléfono inválido' });
+    return z.NEVER;
+  }
+  return full;
+});
+const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
+
+export const RegisterInput = z.object({
+  name: text(120), email: Email, phone: Phone, password: Password,
+  city: optionalText(80),
+  acceptTerms: z.literal(true, 'Debes aceptar los términos y la política de datos'),
+});
+export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
+export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
+export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
+export const UserRole = z.enum(['ADMIN', 'DISTRIBUTOR']);
+export const UserStatus = z.enum(['ACTIVE', 'SUSPENDED']);
+export const UserQuery = Paging.extend({ q: z.string().trim().max(100).optional(), status: UserStatus.optional() });
+export const UserPatch = z.object({ status: UserStatus, role: UserRole }).partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nada que actualizar');
+export interface SessionUser { id: string; name: string; email: string; role: z.infer<typeof UserRole> }
+
+// ---------- Catálogo ----------
+export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);
+export const ProductSort = z.enum(['default', 'price_asc', 'price_desc', 'newest', 'name']);
+export const ProductQuery = Paging.extend({
+  category: Slug.optional(),
+  q: z.string().trim().max(80).optional().transform((v) => v || undefined),
+  sort: ProductSort.default('default'),
+});
+export const AdminProductQuery = ProductQuery.extend({ status: ProductStatus.optional() });
+export const VariantInput = z.object({ label: text(160), price: Price, available: z.boolean().default(true) });
+export const ProductInput = z.object({
+  sku: text(80).regex(/^[A-Za-z0-9._-]+$/, 'Solo letras, números, punto, guion').optional(),
+  name: text(200),
+  description: optionalText(10_000),
+  categoryId: z.uuid(),
+  optionName: optionalText(60),
+  imageUrls: z.array(HttpUrl).max(12).default([]),
+  status: ProductStatus.default('ACTIVE'),
+  position: z.number().int().min(0).max(1_000_000).default(0),
+  variants: z.array(VariantInput).min(1).max(100)
+    .refine((v) => new Set(v.map((x) => x.label.toLowerCase())).size === v.length, 'Variantes repetidas'),
+});
+export const BulkProductPatch = z.object({
+  ids: z.array(z.uuid()).min(1).max(1000),
+  status: ProductStatus.optional(),
+  categoryId: z.uuid().optional(),
+  /** Sube o baja precios en porcentaje; redondea a $100. */
+  priceChangePercent: z.number().min(-90).max(500).optional(),
+}).refine((v) => v.status || v.categoryId || v.priceChangePercent !== undefined, 'Nada que actualizar');
+export const CategoryInput = z.object({
+  name: text(120), slug: Slug.optional(), description: optionalText(2000), imageUrl: optionalUrl,
+  parentId: z.uuid().nullish().transform((v) => v ?? null),
+  position: z.number().int().min(0).max(10_000).default(0), isActive: z.boolean().default(true),
+});
+
+export interface CategoryNode {
+  id: string; slug: string; name: string; description: string | null; imageUrl: string | null;
+  productCount: number; children: CategoryNode[];
+}
+export interface ProductCard {
+  id: string; slug: string; name: string; imageUrl: string | null; category: { slug: string; name: string };
+  optionName: string | null; minPrice: number | null; maxPrice: number | null; variantCount: number;
+}
+export interface ProductDetail extends ProductCard {
+  description: string | null; imageUrls: string[];
+  variants: { id: string; label: string; price: number | null; available: boolean }[];
+}
+
+// ---------- Capacitaciones ----------
+export const CourseInput = z.object({
+  title: text(160), slug: Slug.optional(), description: optionalText(5000), coverUrl: optionalUrl,
+  published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).default(0),
+});
+export const LessonInput = z.object({
+  title: text(160), summary: optionalText(1000), body: optionalText(50_000),
+  videoId: z.uuid().nullish().transform((v) => v ?? null),
+  durationSeconds: z.number().int().min(0).max(86_400).default(0),
+  resources: z.array(z.object({ title: text(120), url: HttpUrl })).max(20).default([]),
+});
+export const ReorderInput = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
+
+// ---------- Pedidos ----------
+export const OrderInput = z.object({
+  customerName: text(120), customerPhone: Phone.optional(), note: optionalText(500),
+  idempotencyKey: z.uuid(),
+  items: z.array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(99) })).min(1).max(50)
+    .refine((v) => new Set(v.map((i) => i.variantId)).size === v.length, 'Productos repetidos'),
+});
+export const OrderStatus = z.enum(['NEW', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']);
+export const OrderQuery = Paging.extend({ status: OrderStatus.optional() });
+export const OrderPatch = z.object({ status: OrderStatus });
+
+// ---------- Contenido del sitio ----------
+const Color = z.string().regex(/^#[0-9a-f]{6}$/i);
+const Hours = z.object({ open: z.boolean(), from: z.string().regex(/^\d\d:\d\d$/), to: z.string().regex(/^\d\d:\d\d$/) });
+export const SiteSettings = {
+  announcement: z.object({ enabled: z.boolean(), text: text(200), background: Color, color: Color }),
+  hero: z.object({ title: text(120), subtitle: optionalText(500), bannerUrl: optionalUrl, bannerMobileUrl: optionalUrl, logoUrl: optionalUrl }),
+  contact: z.object({
+    whatsapp: Phone, instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl,
+    hours: z.object({ monday: Hours, tuesday: Hours, wednesday: Hours, thursday: Hours, friday: Hours, saturday: Hours, sunday: Hours }),
+  }),
+  faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
+  legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),
+  /** Centro de gestiones: formularios y trámites, por enlace o por WhatsApp. */
+  tools: z.array(z.object({
+    title: text(120), description: optionalText(2000),
+    action: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('url'), url: HttpUrl }),
+      z.object({ type: z.literal('whatsapp'), message: text(500) }),
+    ]),
+  })).max(50),
+  catalogAccess: z.object({ mode: z.enum(['public', 'distributors']) }),
+} as const;
+export type SiteKey = keyof typeof SiteSettings;
+export type SiteValue<K extends SiteKey> = z.output<(typeof SiteSettings)[K]>;
+
+// ---------- Archivos ----------
+export const UploadInput = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf']),
+  size: z.number().int().min(1).max(10 * 1024 * 1024),
+});

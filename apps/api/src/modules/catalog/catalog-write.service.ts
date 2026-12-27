@@ -1,0 +1,228 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AdminProductQuery, BulkProductPatch, CategoryInput, ProductInput } from '@athenea/contracts';
+import type { z } from 'zod';
+import { Prisma } from '../../generated/prisma/client.js';
+import { CacheService } from '../../platform/cache.service.js';
+import { PrismaService, type Tx } from '../../platform/prisma.service.js';
+import { normalize, sha256, slugify } from '../../platform/text.js';
+import { ORDER_BY, searchWhere } from './catalog.service.js';
+import { createsCycle } from './tree.js';
+
+export interface BulkProduct {
+  sku: string; name: string; categoryPath: string[]; description: string | null; optionName: string | null;
+  imageUrls: string[]; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; variants: { label: string; price: number | null }[];
+}
+/** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. */
+export type BulkColumns = Record<'description' | 'optionName' | 'imageUrls' | 'status', boolean>;
+
+const CHUNK = 1000;
+/** El sufijo sale del SKU: es estable y distingue productos con el mismo nombre. */
+export const productSlug = (name: string, sku: string) => `${slugify(name)}-${sha256(sku).slice(0, 6)}`;
+const searchText = (name: string, sku: string) => normalize(`${name} ${sku}`);
+
+@Injectable()
+export class CatalogWriteService {
+  constructor(private readonly db: PrismaService, private readonly cache: CacheService) {}
+
+  // ---- Productos ----
+  async list({ q, category, status, sort, page, pageSize }: z.output<typeof AdminProductQuery>) {
+    const where: Prisma.ProductWhereInput = { status, category: category ? { slug: category } : undefined, ...searchWhere(q) };
+    const [items, total] = await Promise.all([
+      this.db.product.findMany({
+        where, orderBy: ORDER_BY[sort], skip: (page - 1) * pageSize, take: pageSize,
+        omit: { searchText: true, description: true }, include: { category: { select: { id: true, name: true } } },
+      }),
+      this.db.product.count({ where }),
+    ]);
+    return { items, total, page, pageSize };
+  }
+
+  get(id: string) {
+    return this.db.product.findUniqueOrThrow({ where: { id }, omit: { searchText: true }, include: { variants: { orderBy: { position: 'asc' } } } });
+  }
+
+  async create(input: z.output<typeof ProductInput>) {
+    const { variants, ...data } = input;
+    const sku = input.sku ?? slugify(input.name).toUpperCase();
+    const id = await this.write(async (tx) => {
+      const product = await tx.product.create({
+        data: {
+          ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku),
+          variants: { create: variants.map((v, position) => ({ ...v, position })) },
+        },
+      });
+      await this.refreshDerived(tx, [product.id]);
+      return product.id;
+    });
+    return this.get(id);
+  }
+
+  async update(id: string, input: z.output<typeof ProductInput>) {
+    const { variants, sku: newSku, ...data } = input;
+    await this.write(async (tx) => {
+      const current = await tx.product.findUniqueOrThrow({ where: { id }, select: { sku: true } });
+      const sku = newSku ?? current.sku;
+      // El slug no cambia: los enlaces compartidos por WhatsApp y Google siguen sirviendo
+      await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name, sku) } });
+      await tx.variant.deleteMany({ where: { productId: id, label: { notIn: variants.map((v) => v.label) } } });
+      for (const [position, v] of variants.entries()) {
+        await tx.variant.upsert({
+          where: { productId_label: { productId: id, label: v.label } },
+          create: { ...v, productId: id, position }, update: { ...v, position },
+        });
+      }
+      await this.refreshDerived(tx, [id]);
+    });
+    return this.get(id);
+  }
+
+  async remove(id: string) { await this.write((tx) => tx.product.delete({ where: { id } })); }
+
+  async patchMany({ ids, status, categoryId, priceChangePercent }: z.output<typeof BulkProductPatch>) {
+    return this.write(async (tx) => {
+      const { count } = await tx.product.updateMany({ where: { id: { in: ids } }, data: { status, categoryId } });
+      if (priceChangePercent) {
+        const factor = 1 + priceChangePercent / 100;
+        await tx.$executeRaw`
+          UPDATE variants SET price = LEAST(100000000, round(price * ${factor}::numeric / 100) * 100)::int
+          WHERE price IS NOT NULL AND product_id = ANY(${ids}::uuid[])`;
+        await this.refreshDerived(tx, ids);
+      }
+      return { updated: count };
+    });
+  }
+
+  // ---- Categorías ----
+  listCategories() { return this.db.category.findMany({ orderBy: [{ position: 'asc' }, { name: 'asc' }], include: { _count: { select: { products: true } } } }); }
+
+  createCategory({ slug, ...data }: z.output<typeof CategoryInput>) {
+    return this.write((tx) => tx.category.create({ data: { ...data, slug: slug ?? slugify(data.name) } }));
+  }
+
+  updateCategory(id: string, { slug, ...data }: z.output<typeof CategoryInput>) {
+    return this.write(async (tx) => {
+      // Serializa los movimientos: dos a la vez podrían formar un ciclo que ninguno ve
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
+      const all = await tx.category.findMany({ select: { id: true, parentId: true } });
+      if (createsCycle(new Map(all.map((c) => [c.id, c.parentId])), id, data.parentId)) {
+        throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
+      }
+      return tx.category.update({ where: { id }, data: { ...data, slug } });
+    });
+  }
+
+  async removeCategory(id: string) {
+    const used = await this.db.category.findUnique({ where: { id }, select: { _count: { select: { products: true, children: true } } } });
+    if (!used) throw new NotFoundException('No encontrado');
+    if (used._count.products || used._count.children) throw new ConflictException('Mueve primero sus productos y subcategorías');
+    await this.write((tx) => tx.category.delete({ where: { id } }));
+  }
+
+  // ---- Carga masiva ----
+  /** Quien llama abre la transacción y, tras confirmarla, llama a published(). */
+  async applyBulk(tx: Tx, products: BulkProduct[], columns: BulkColumns) {
+    const categoryIds = await this.ensureCategories(tx, products.map((p) => p.categoryPath));
+    for (let i = 0; i < products.length; i += CHUNK) {
+      const chunk = products.slice(i, i + CHUNK);
+      const rows = chunk.map((p, n) => ({
+        sku: p.sku, slug: productSlug(p.name, p.sku), name: p.name, description: p.description, image_urls: p.imageUrls,
+        category_id: categoryIds.get(pathKey(p.categoryPath)), option_name: p.optionName, status: p.status, position: i + n,
+        search_text: searchText(p.name, p.sku),
+      }));
+      const saved = await tx.$queryRaw<{ id: string; sku: string }[]>`
+        INSERT INTO products AS p (id, sku, slug, name, description, image_urls, category_id, option_name, status, position, search_text, updated_at)
+        SELECT gen_random_uuid(), x.sku, x.slug, x.name, x.description,
+               ARRAY(SELECT jsonb_array_elements_text(x.image_urls)), x.category_id, x.option_name, x.status::"ProductStatus", x.position, x.search_text, now()
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(
+          sku text, slug text, name text, description text, image_urls jsonb, category_id uuid, option_name text, status text, position int, search_text text)
+        ON CONFLICT (sku) DO UPDATE SET
+          name = EXCLUDED.name, category_id = EXCLUDED.category_id, search_text = EXCLUDED.search_text, position = EXCLUDED.position, updated_at = now(),
+          description = CASE WHEN ${columns.description} THEN EXCLUDED.description ELSE p.description END,
+          option_name = CASE WHEN ${columns.optionName} THEN EXCLUDED.option_name ELSE p.option_name END,
+          image_urls = CASE WHEN ${columns.imageUrls} THEN EXCLUDED.image_urls ELSE p.image_urls END,
+          status = CASE WHEN ${columns.status} THEN EXCLUDED.status ELSE p.status END
+        RETURNING id, sku`;
+      const idBySku = new Map(saved.map((r) => [r.sku, r.id]));
+      const variants = JSON.stringify(chunk.flatMap((p) => p.variants.map((v, position) => ({ product_id: idBySku.get(p.sku), ...v, position }))));
+      const ids = [...idBySku.values()];
+      await tx.$executeRaw`
+        DELETE FROM variants v WHERE v.product_id = ANY(${ids}::uuid[]) AND NOT EXISTS (
+          SELECT 1 FROM jsonb_to_recordset(${variants}::jsonb) AS x(product_id uuid, label text)
+          WHERE x.product_id = v.product_id AND x.label = v.label)`;
+      await tx.$executeRaw`
+        INSERT INTO variants (id, product_id, label, price, position)
+        SELECT gen_random_uuid(), x.product_id, x.label, x.price, x.position
+        FROM jsonb_to_recordset(${variants}::jsonb) AS x(product_id uuid, label text, price int, position int)
+        ON CONFLICT (product_id, label) DO UPDATE SET price = EXCLUDED.price, position = EXCLUDED.position`;
+      await this.refreshDerived(tx, ids);
+    }
+  }
+
+  published() { return this.cache.invalidate('catalog'); }
+
+  async knownSkus(skus: string[]) {
+    const rows = await this.db.product.findMany({ where: { sku: { in: skus } }, select: { sku: true } });
+    return new Set(rows.map((r) => r.sku));
+  }
+
+  /** Rutas "PADRE > HIJA" existentes, para avisar en la vista previa cuáles se crearían. */
+  async categoryPaths(): Promise<Map<string, string>> {
+    return pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).ids;
+  }
+
+  exportRows() {
+    return Promise.all([
+      this.db.category.findMany({ select: { id: true, name: true, parentId: true } }).then((c) => pathIndex(c).labels),
+      this.db.product.findMany({ orderBy: ORDER_BY.default, include: { variants: { orderBy: { position: 'asc' } } } }),
+    ]);
+  }
+
+  private async ensureCategories(tx: Tx, paths: string[][]) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
+    const { ids } = pathIndex(await tx.category.findMany({ select: { id: true, name: true, parentId: true } }));
+    for (const path of new Map(paths.map((p) => [pathKey(p), p])).values()) {
+      for (let depth = 1; depth <= path.length; depth++) {
+        const key = pathKey(path.slice(0, depth));
+        if (ids.has(key)) continue;
+        const name = path[depth - 1]!;
+        const slug = slugify(name);
+        const taken = await tx.category.findUnique({ where: { slug }, select: { id: true } });
+        const created = await tx.category.create({
+          data: { name, slug: taken ? slugify(path.slice(0, depth).join(' '), 150) : slug, parentId: depth > 1 ? ids.get(pathKey(path.slice(0, depth - 1))) : null },
+        });
+        ids.set(key, created.id);
+      }
+    }
+    return ids;
+  }
+
+  private async refreshDerived(tx: Tx, ids: string[]) {
+    await tx.$executeRaw`
+      UPDATE products p SET min_price = v.lo, max_price = v.hi, variant_count = v.total
+      FROM (SELECT product_id, min(price) FILTER (WHERE available) lo, max(price) FILTER (WHERE available) hi, count(*)::int total
+            FROM variants WHERE product_id = ANY(${ids}::uuid[]) GROUP BY product_id) v
+      WHERE p.id = v.product_id`;
+  }
+
+  private async write<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+    const result = await this.db.$transaction(run);
+    await this.published();
+    return result;
+  }
+}
+
+/** Compara rutas sin importar tildes, mayúsculas ni espacios de más. */
+export const pathKey = (path: string[]) => path.map(normalize).join('>');
+
+function pathIndex(categories: { id: string; name: string; parentId: string | null }[]) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const ids = new Map<string, string>();
+  const labels = new Map<string, string>();
+  for (const category of categories) {
+    const path: string[] = [];
+    for (let at: typeof category | undefined = category; at && path.length < 20; at = at.parentId ? byId.get(at.parentId) : undefined) path.unshift(at.name);
+    ids.set(pathKey(path), category.id);
+    labels.set(category.id, path.join(' > '));
+  }
+  return { ids, labels };
+}

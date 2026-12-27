@@ -1,0 +1,44 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Redis } from 'ioredis';
+
+export const REDIS = Symbol('REDIS');
+type Store = Pick<Redis, 'get' | 'set' | 'incr'>;
+export type CacheSpace = 'catalog' | 'site' | 'training';
+
+/**
+ * Guarda respuestas ya serializadas. Cada espacio tiene una versión: invalidar es
+ * incrementarla. La versión se lee ANTES de consultar la base, así una lectura vieja
+ * nunca queda guardada bajo la versión nueva. Si Redis cae, se responde desde la base.
+ */
+@Injectable()
+export class CacheService {
+  private readonly inFlight = new Map<string, Promise<string>>();
+  constructor(@Inject(REDIS) private readonly redis: Store) {}
+
+  async json(space: CacheSpace, key: string, load: () => Promise<unknown>, ttlSeconds = 60): Promise<string> {
+    const version = await this.redis.get(`v:${space}`).catch(() => undefined);
+    if (version === undefined) return this.once(`down:${space}:${key}`, async () => JSON.stringify(await load()));
+    const fullKey = `c:${space}:${version ?? 0}:${key}`;
+    const hit = await this.redis.get(fullKey).catch(() => null);
+    if (hit !== null) return hit;
+    return this.once(fullKey, async () => {
+      const body = JSON.stringify(await load());
+      await this.redis.set(fullKey, body, 'EX', ttlSeconds).catch(() => undefined);
+      return body;
+    });
+  }
+
+  async invalidate(space: CacheSpace): Promise<void> {
+    // Si Redis no responde, el TTL de 60 s acota lo desactualizado
+    await this.redis.incr(`v:${space}`).catch(() => undefined);
+  }
+
+  /** Muchas peticiones simultáneas por lo mismo hacen una sola consulta. */
+  private once(key: string, run: () => Promise<string>): Promise<string> {
+    const current = this.inFlight.get(key);
+    if (current) return current;
+    const promise = run().finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, promise);
+    return promise;
+  }
+}

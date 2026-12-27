@@ -1,0 +1,22 @@
+name: athenea
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: postgres -c shared_buffers=128MB -c max_connections=100 -c shared_preload_libraries=pg_stat_statements
+    environment:
+      POSTGRES_USER: athenea
+      POSTGRES_PASSWORD: athenea
+      POSTGRES_DB: athenea
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    mem_limit: 512m
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U athenea -h 127.0.0.1"], interval: 2s, timeout: 3s, retries: 30 }
+  redis:
+    image: redis:7-alpine
+    # noeviction: BullMQ lo exige, no se pueden perder tareas. La caché siempre lleva TTL.
+    command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes
+    ports: ["127.0.0.1:56379:6379"]
+    volumes: [redisdata:/data]
+    mem_limit: 192m
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+volumes: { pgdata: {}, redisdata: {} }

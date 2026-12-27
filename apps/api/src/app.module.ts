@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { BackofficeModule } from './modules/backoffice/index.js';
+import { CatalogModule } from './modules/catalog/index.js';
+import { IdentityModule } from './modules/identity/index.js';
+import { ImportsModule, ImportsProcessor } from './modules/imports/index.js';
+import { MediaModule } from './modules/media/index.js';
+import { OrdersModule } from './modules/orders/index.js';
+import { SiteModule } from './modules/site/index.js';
+import { TrainingModule } from './modules/training/index.js';
+import { ConfigModule, PlatformModule } from './platform/platform.module.js';
+
+const CORE = [ConfigModule, PlatformModule];
+
+@Module({ imports: [...CORE, IdentityModule, SiteModule, CatalogModule, ImportsModule, TrainingModule, OrdersModule, MediaModule, BackofficeModule] })
+export class AppModule {}
+
+/** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */
+@Module({ imports: [...CORE, ImportsModule], providers: [ImportsProcessor] })
+export class WorkerModule {}
