@@ -45,7 +45,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Reglas**
 - La portada no muestra productos.
-- Las tarjetas no crecen ni acercan la foto al pasar el cursor: cambian el borde, la sombra y el color del título.
+- Las tarjetas de producto y de capacitación no crecen ni acercan la foto al pasar el cursor: cambian el borde, la sombra y el color del título. En el mosaico de líneas de negocio la figura sí se asoma (`.tile-glyph`): es parte de su gracia.
 - Los menús desplegables son propios (`sort-menu.tsx`), no los del sistema, y se manejan con el teclado.
 - Los textos del dueño se guardan tal cual. El sitio pasa a frase los nombres en mayúsculas, separa el detalle del nombre, ordena las descripciones en títulos y listas, y quita los emojis (`lib/copy.ts`, `lib/product.ts`).
 - Una línea, capacitación o gestión sin contenido no se muestra, ni en el menú.
