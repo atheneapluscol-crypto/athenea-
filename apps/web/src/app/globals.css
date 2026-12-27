@@ -137,13 +137,9 @@ html[data-theme='dark'] {
   --shadow-float: 0 4px 12px oklch(0 0 0 / 0.35), 0 20px 48px -16px oklch(0 0 0 / 0.75), 0 0 0 1px oklch(0.4 0.036 262 / 0.6);
 }
 
-/* El cambio de tema: una gota cae y se extiende (lib/drop.ts). Las ondas son donde la página nueva deja ver la de antes */
+/* El cambio de tema: se extiende como agua desde lo elegido (lib/drop.ts). Las ondas son donde la página nueva deja ver la de antes */
 @property --gota-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --gota-onda { syntax: '<number>'; inherits: false; initial-value: 0; }
-.gota {
-  position: fixed; z-index: 50; width: 13px; height: 17px; margin: -9px 0 0 -6.5px; pointer-events: none; view-transition-name: gota;
-  border-radius: 50% 50% 50% 50% / 64% 64% 38% 38%; background: radial-gradient(circle at 36% 62%, oklch(0.92 0.06 220), oklch(0.7 0.14 235) 70%);
-}
 html[data-gota] *, html[data-gota] ::before, html[data-gota] ::after { transition: none !important; }
 html[data-gota]::view-transition { pointer-events: none; }
 html[data-gota]::view-transition-group(*), html[data-gota]::view-transition-old(*), html[data-gota]::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
