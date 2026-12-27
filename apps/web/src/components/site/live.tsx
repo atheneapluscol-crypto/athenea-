@@ -109,8 +109,8 @@ export function Live({ sessions, made }: { sessions: LiveSession[]; made: number
   return (
     <section id="sesiones" aria-labelledby="titulo-sesiones" className="mb-20 md:mb-28">
       <H2 inner id="titulo-sesiones">Sesiones en línea</H2>
-      <p className="mt-3 max-w-[56ch] text-lead text-pretty text-text">En vivo, con el equipo de ATHENEA+. Entras desde el celular o el computador y preguntas lo que quieras.</p>
-      <div className="mt-8 grid gap-5 md:mt-10 lg:grid-cols-3">
+      <p className="mt-2 max-w-[60ch] text-pretty text-text">En vivo, con el equipo de ATHENEA+. Entras desde el celular o el computador y preguntas lo que quieras.</p>
+      <div className="mt-6 grid gap-5 md:mt-8 lg:grid-cols-3">
         <Month sessions={next} now={now} chosen={chosen} choose={choose} />
         <div className="min-w-0 lg:col-span-2">
           <Chosen session={chosen} now={now} node={tile} />

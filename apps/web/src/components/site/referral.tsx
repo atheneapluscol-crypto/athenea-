@@ -68,14 +68,14 @@ export function ReferralForm() {
 
   if (done) {
     return (
-      <div className="receipt tile-night rounded-3xl bg-night p-6 text-mist lg:p-10">
-        <h2 ref={receipt} tabIndex={-1} className="max-w-[20ch] font-display text-part text-balance text-white outline-none">{done.already ? `Ya habías registrado a ${done.name}` : `${done.name} quedó en la lista`}</h2>
+      <div className="receipt">
+        <h2 ref={receipt} tabIndex={-1} className="max-w-[20ch] font-display text-part text-balance text-ink outline-none">{done.already ? `Ya habías registrado a ${done.name}` : `${done.name} quedó en la lista`}</h2>
         <p className="mt-4 max-w-[48ch] text-lead text-pretty">{done.already ? 'El registro es el mismo de antes, con el mismo código.' : 'Lo contactamos por WhatsApp. Guarda el código para preguntar cómo va.'}</p>
         <p className="mt-8">Código</p>
-        <p className="font-display text-part text-cyan select-all">{done.code}</p>
+        <p className="font-display text-part text-brand select-all">{done.code}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href={done.whatsappUrl} target="_blank" rel="noopener" className={siteButton('cyan')}><IconBrandWhatsapp size={20} aria-hidden />Avisar por WhatsApp</a>
-          <button type="button" onClick={again} className={siteButton('outline-dark')}><IconUserPlus size={20} aria-hidden />Registrar a otra persona</button>
+          <a href={done.whatsappUrl} target="_blank" rel="noopener" className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Avisar por WhatsApp</a>
+          <button type="button" onClick={again} className={siteButton('outline')}><IconUserPlus size={20} aria-hidden />Registrar a otra persona</button>
         </div>
       </div>
     );

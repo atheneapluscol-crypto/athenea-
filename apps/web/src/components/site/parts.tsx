@@ -20,7 +20,7 @@ export const Wrap = ({ className = '', ...props }: ComponentProps<'div'>) => <di
 /** El título de una sección de la portada. `inner`, el de una parte dentro de otra página: un escalón abajo. */
 export const H2 = ({ className = '', inner = false, ...props }: ComponentProps<'h2'> & { inner?: boolean }) => <h2 className={`font-display ${inner ? 'text-part' : 'text-title'} ${className}`} {...props} />;
 /** El título de la página. Uno largo baja un escalón, y uno larguísimo dos, para que no se coma la pantalla. */
-export const headline = (title: string, limit = 48) => `font-display ${title.length > 72 ? 'text-piece' : title.length > limit ? 'text-part' : 'text-title'} text-balance [overflow-wrap:anywhere] text-white`;
+export const headline = (title: string, limit = 48, color = 'text-white') => `font-display ${title.length > 72 ? 'text-piece' : title.length > limit ? 'text-part' : 'text-title'} text-balance [overflow-wrap:anywhere] ${color}`;
 
 /** La flecha de lo que lleva a otro lado: siempre después del texto. `out`, si sale del sitio. */
 export const Arrow = ({ out = false, className = '' }: { out?: boolean; className?: string }) => {
@@ -33,20 +33,18 @@ export const Foot = ({ children, out, className = '' }: { children: string; out?
 );
 
 /** Dónde se está, para volver un paso atrás. */
-export const Trail = ({ items, className = '' }: { items: { href: string; label: string }[]; className?: string }) => (
-  <nav aria-label="Ruta" className={className}><ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-mist">
-    {items.map((t, i) => <li key={t.href} className="flex items-center gap-1.5">{i ? <IconChevronRight size={16} aria-hidden /> : null}<Link href={t.href} className="hover:text-white hover:underline">{t.label}</Link></li>)}
+export const Trail = ({ items, look = 'dark', className = '' }: { items: { href: string; label: string }[]; look?: 'light' | 'dark'; className?: string }) => (
+  <nav aria-label="Ruta" className={className}><ol className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm ${look === 'dark' ? 'text-mist' : 'text-muted'}`}>
+    {items.map((t, i) => <li key={t.href} className="flex items-center gap-1.5">{i ? <IconChevronRight size={16} aria-hidden /> : null}<Link href={t.href} className={`hover:underline ${look === 'dark' ? 'hover:text-white' : 'hover:text-ink'}`}>{t.label}</Link></li>)}
   </ol></nav>
 );
 
-const SEARCH = { light: ['text-muted', 'border-line-strong bg-white text-ink hover:border-ink/40 focus-visible:border-brand'], dark: ['text-mist', 'border-white/20 bg-white/8 text-white outline-none placeholder:text-mist hover:border-white/45 focus-visible:border-cyan focus-visible:bg-white/12 [&::-webkit-search-cancel-button]:invert'] };
 /** El buscador, igual en la portada y en el catálogo. */
-export function Search({ action, look, label, className = '', children, ...input }: { action: string; look: keyof typeof SEARCH; label: string; children?: ReactNode } & ComponentProps<'input'>) {
-  const [icon, field] = SEARCH[look];
+export function Search({ action, label, className = '', children, ...input }: { action: string; label: string; children?: ReactNode } & ComponentProps<'input'>) {
   return (
     <Form action={action} role="search" className={`relative w-full ${className}`}>
-      <IconSearch size={20} aria-hidden className={`pointer-events-none absolute top-1/2 left-4.5 -translate-y-1/2 ${icon}`} />
-      <input type="search" name="q" maxLength={80} enterKeyHint="search" aria-label={label} className={`h-12 w-full rounded-full border pr-5 pl-12 text-base transition-colors duration-200 ${field}`} {...input} />
+      <IconSearch size={20} aria-hidden className="pointer-events-none absolute top-1/2 left-4.5 -translate-y-1/2 text-muted" />
+      <input type="search" name="q" maxLength={80} enterKeyHint="search" aria-label={label} className="h-12 w-full rounded-full border border-line-strong bg-white pr-5 pl-12 text-base text-ink transition-colors duration-200 hover:border-ink/40 focus-visible:border-brand" {...input} />
       {children}
     </Form>
   );
@@ -64,19 +62,16 @@ export function Photo({ src, alt, sizes, upTo, className = '', eager }: { src: s
 /** Producto sin foto: la pieza de su categoría sobre la noche, en vez de un hueco. */
 export const NoPhoto = ({ category }: { category: string }) => <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Glyph name={category} className="w-1/2" /></span>;
 
-/** Encabezado de las páginas internas: la misma noche de la portada, en una franja. */
-export function PageHead({ title, description, trail = [], aside, children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; aside?: ReactNode; children?: ReactNode }) {
+/** Cómo empieza una página: su nombre, sin franja ni adornos, y enseguida el contenido. `children` va a la derecha. */
+export function PageHead({ title, description, trail = [], figure, children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; figure?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="tile-night bg-night text-white">
-      <Wrap className="flex items-center justify-between gap-12 pt-8 pb-9 md:pt-12 md:pb-12">
-        <div className="min-w-0 flex-1">
-        {trail.length ? <Trail items={trail} className="mb-5" /> : null}
-        <h1 className={`max-w-[22ch] ${headline(title)}`}>{title}</h1>
-        {description ? <p className="mt-4 max-w-[52ch] whitespace-pre-line text-lead text-pretty text-mist md:mt-5">{plain(description)}</p> : null}
+    <Wrap className="pt-7 md:pt-12">
+      {trail.length ? <Trail items={trail} look="light" className="mb-3 md:mb-4" /> : null}
+      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
+        <div className="flex min-w-0 items-center gap-4 md:gap-5">{figure}<h1 className={`max-w-[22ch] ${headline(title, 48, 'text-ink')}`}>{title}</h1></div>
         {children}
-        </div>
-        {aside ? <div className="hidden shrink-0 pr-6 md:block">{aside}</div> : null}
-      </Wrap>
-    </div>
+      </div>
+      {description ? <p className="mt-4 max-w-[60ch] whitespace-pre-line text-lead text-pretty text-text">{plain(description)}</p> : null}
+    </Wrap>
   );
 }

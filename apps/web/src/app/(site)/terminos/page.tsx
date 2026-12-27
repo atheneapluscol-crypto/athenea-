@@ -8,5 +8,5 @@ export const metadata: Metadata = { title: 'Términos y condiciones', alternates
 
 export default async function LegalPage() {
   const { legal } = await getSite();
-  return <><PageHead title="Términos y condiciones" /><Wrap className="py-12 md:py-16"><Prose text={legal.terms} /></Wrap></>;
+  return <><PageHead title="Términos y condiciones" /><Wrap className="pt-8 pb-16 md:pt-10 md:pb-24"><Prose text={legal.terms} /></Wrap></>;
 }

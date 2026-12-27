@@ -62,7 +62,7 @@ export default async function Home() {
           <Wrap>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
-              <Search action="/buscar" look="light" className="sm:w-80" required label="Buscar en el catálogo" placeholder="Buscar en el catálogo" />
+              <Search action="/buscar" className="sm:w-80" required label="Buscar en el catálogo" placeholder="Buscar en el catálogo" />
             </div>
             <div className={BODY}><Lines lines={lines} /></div>
           </Wrap>

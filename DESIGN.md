@@ -25,7 +25,9 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Escena:** un revendedor en el celular, entre un cliente y otro, que busca algo puntual y escribe por WhatsApp. Por eso la portada impresiona y todo lo demás va directo.
 
-**Composición:** noche en la portada, el encabezado de cada página, el puesto del producto y el cierre; blanco en el contenido. El azul pleno (`azure`) es solo de las capacitaciones.
+**Composición:** noche en la portada, la ficha del producto, cada pieza de capacitación, los referidos y el cierre; blanco en lo demás. El azul pleno (`azure`) es solo de las capacitaciones.
+
+**Cómo empieza una página** (`PageHead`): su nombre sobre blanco y enseguida el contenido, que es lo que se vino a ver. Sin franja oscura, sin figura de adorno y sin repetir un mismo encabezado. En una categoría, su figura va pequeña junto al nombre, y el buscador a la derecha.
 
 **Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
 1. *¿Qué quieres vender?* El mosaico.
@@ -39,7 +41,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y WhatsApp. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
 - **Capacitaciones** (`pieces.tsx`, `library.tsx`): cada una es un mosaico con su ficha en azul y, alrededor, los videos de noche y las guías en claro. El video es una pantalla con el bisel de las figuras; la guía, unas hojas.
 - **Sesiones en línea** (`live.tsx`): el mes a la izquierda y, a la derecha, la sesión señalada de noche con su hoja de calendario (`DayLeaf`), y debajo las que siguen. Elegir en el mes o en la lista cambia la ficha; en celular, además, lleva hasta ella. Siempre en hora de Colombia, y lo dice. La portada muestra solo la próxima. Sin sesiones, no hay calendario.
-- **Referidos** (`referral.tsx`): un formulario en dos partes, tú y la persona que presentas. Sin cuenta: los datos de quien registra quedan en su navegador. Al terminar, el mismo sitio muestra el código.
+- **Referidos** (`referral.tsx`): una escena de noche. A la izquierda, los tres pasos unidos como los nudos de la figura de la red; a la derecha, la hoja blanca con el formulario en dos partes, tú y la persona que presentas. Sin cuenta: los datos de quien registra quedan en su navegador. Al terminar, el mismo sitio muestra el código.
 - **Una pieza por dentro** (`stage.tsx`, `lesson.tsx`): cada video o guía tiene su propia dirección, para compartirla por WhatsApp. A la izquierda qué es y un botón; a la derecha la pieza en grande. El video crece al reproducirlo. La guía en PDF muestra sus propias hojas en abanico y se lee a pantalla completa (`pdf.tsx`), nunca en el visor gris del navegador ni como una hoja larga metida en la página. La guía escrita se lee enseguida, con un espacio por título.
 - **Textos y preguntas:** líneas finas, no tarjetas ni figuras. Una descripción larga se pliega por títulos; quedan abiertos el primero y los que llevan a un formulario.
 

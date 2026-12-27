@@ -8,5 +8,5 @@ export const metadata: Metadata = { title: 'Política de privacidad', alternates
 
 export default async function LegalPage() {
   const { legal } = await getSite();
-  return <><PageHead title="Política de privacidad" /><Wrap className="py-12 md:py-16"><Prose text={legal.privacy} /></Wrap></>;
+  return <><PageHead title="Política de privacidad" /><Wrap className="pt-8 pb-16 md:pt-10 md:pb-24"><Prose text={legal.privacy} /></Wrap></>;
 }

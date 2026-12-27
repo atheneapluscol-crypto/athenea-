@@ -63,14 +63,14 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
 
   return (
     <>
-      <PageHead title={title} description={category?.description} trail={trail} aside={path[0] ? <Glyph name={path[0].name} className="w-40 lg:w-48" /> : null}>
-        <SearchBox key={q} action="/buscar" look="dark" className="mt-7 max-w-xl" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
+      <PageHead title={title} description={category?.description} trail={trail} figure={path[0] ? <Glyph name={path[0].name} className="size-12 shrink-0 md:size-16" /> : null}>
+        <SearchBox key={q} action="/buscar" className="md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
           {category ? <input type="hidden" name="en" value={category.slug} /> : null}
           {sort !== 'default' ? <input type="hidden" name="orden" value={SORTS[sort].slug} /> : null}
         </SearchBox>
       </PageHead>
 
-      <Wrap className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 py-6 md:py-10 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <Wrap className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 pt-6 pb-10 md:pt-10 md:pb-16 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label="Categorías" className="space-y-2.5 max-lg:mb-6 lg:sticky lg:top-24 lg:-ml-3 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
           <div className="space-y-2.5 lg:hidden">
             <Chips label="Líneas" nodes={lines} active={path[0]} first={{ href: '/catalogo', label: 'Todo', current: !category }} />
