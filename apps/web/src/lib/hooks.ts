@@ -1,0 +1,54 @@
+'use client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect } from 'react';
+import { toast } from 'sonner';
+import { api } from './api';
+import type { Category, Dashboard, Site } from './types';
+
+/** Filtros en la URL: recargar, volver atrás o compartir el enlace conserva la vista. */
+export function useUrlState() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const set = useCallback((changes: Record<string, string | number | undefined>) => {
+    const next = new URLSearchParams(window.location.search);
+    if (!('page' in changes)) next.delete('page');
+    for (const [key, value] of Object.entries(changes)) { if (value === undefined || value === '') next.delete(key); else next.set(key, String(value)); }
+    router.replace(`${pathname}${next.size ? `?${next}` : ''}`, { scroll: false });
+  }, [pathname, router]);
+  return [params, set] as const;
+}
+
+/** Guarda, avisa y refresca lo afectado. Los errores siempre se muestran. */
+export function useSave<I, O = void>(run: (input: I) => Promise<O>, { done, refresh, onSuccess }: { done?: string; refresh: string[]; onSuccess?: (output: O, input: I) => void }) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: async (output, input) => {
+      if (done) toast.success(done);
+      onSuccess?.(output, input);
+      await Promise.all(refresh.map((key) => client.invalidateQueries({ queryKey: [key] })));
+    },
+    onError: (error) => toast.error(error.message),
+  });
+}
+
+export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/admin/catalog/categories') });
+export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/admin/dashboard'), refetchInterval: 60_000 });
+export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => api<Site>('/site') });
+
+export function useUnsavedGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    // Los enlaces internos no recargan la página, así que se preguntan aparte
+    const click = (e: MouseEvent) => {
+      const link = (e.target as Element).closest('a[href]');
+      if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !window.confirm('Tienes cambios sin guardar. ¿Salir y perderlos?')) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', click, true);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', click, true); };
+  }, [dirty]);
+}

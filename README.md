@@ -1,6 +1,12 @@
-# API de ATHENEA+
+# ATHENEA+
 
-Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas con BullMQ).
+| Carpeta | Qué es |
+|---|---|
+| `apps/api` | Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas con BullMQ) |
+| `apps/web` | Next.js. Hoy contiene el panel del dueño (`/panel`); la página pública viene después |
+| `packages/contracts` | Esquemas zod que comparten la API y la web |
+
+El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 
 ## Cómo funciona el negocio
 
@@ -18,10 +24,15 @@ npm run build
 cd apps/api
 node --env-file=.env ../../node_modules/.bin/prisma migrate deploy
 npm run db:seed                           # categorías, preguntas frecuentes y primer administrador
-npm run dev                               # API en :4000 y proceso de tareas
+cd ../..
+npm run dev                               # panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
+La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
+
 ## Pruebas
+
+`npm test` en la raíz corre todo. Dentro de `apps/api`:
 
 | Comando | Qué hace |
 |---|---|
@@ -30,7 +41,7 @@ npm run dev                               # API en :4000 y proceso de tareas
 | `npm run build && npm run load` | Avalancha contra la API compilada (~50 s). Admite escenarios: `npm run load -- pedidos` |
 | `PROFILE=1 npm run load -- busqueda` | Igual, y muestra las consultas SQL más costosas |
 
-## Módulos (`src/modules`)
+## Módulos (`apps/api/src/modules`)
 
 | Módulo | Responsabilidad |
 |---|---|
