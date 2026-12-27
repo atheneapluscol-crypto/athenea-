@@ -7,6 +7,7 @@ import { orderMessage, whatsappUrl } from '../../src/modules/orders/whatsapp.js'
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
 import { CacheService } from '../../src/platform/cache.service.js';
 import { loadConfig } from '../../src/platform/config.js';
+import { createNotifyWeb } from '../../src/platform/notify-web.js';
 import { formatCop, normalize, slugify } from '../../src/platform/text.js';
 
 const cat = (id: string, parentId: string | null = null, over: Partial<FlatCategory> = {}): FlatCategory =>
@@ -46,6 +47,15 @@ describe('caché', () => {
     return { data, get: vi.fn(async (k: string) => data.get(k) ?? null), set: vi.fn(async (k: string, v: string) => { data.set(k, v); return 'OK' as const; }), incr: vi.fn(async (k: string) => { const n = Number(data.get(k) ?? 0) + 1; data.set(k, String(n)); return n; }) };
   }
   const make = (redis: object) => new CacheService(redis as ConstructorParameters<typeof CacheService>[0]);
+  it('avisa a la web después de invalidar, y si la web no responde el guardado sigue', async () => {
+    const redis = fakeRedis();
+    const send = vi.fn(async () => { throw new Error('web caída'); });
+    const notify = createNotifyWeb('http://web:3100', 'clave', send as unknown as typeof fetch)!;
+    const cache = new CacheService(redis as unknown as ConstructorParameters<typeof CacheService>[0], (space) => { expect(redis.data.get('v:site')).toBe('1'); notify(space); });
+    await expect(cache.invalidate('site')).resolves.toBeUndefined();
+    expect(send).toHaveBeenCalledExactlyOnceWith(new URL('http://web:3100/actualizar?que=site'), expect.objectContaining({ method: 'POST', headers: { 'x-web-key': 'clave' } }));
+    expect(createNotifyWeb('http://web:3100', undefined)).toBeUndefined();
+  });
   it('mil peticiones a la vez hacen una sola consulta', async () => {
     const load = vi.fn(async () => { await new Promise((r) => setTimeout(r, 5)); return { ok: 1 }; });
     const cache = make(fakeRedis());

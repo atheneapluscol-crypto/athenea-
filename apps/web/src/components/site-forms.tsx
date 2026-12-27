@@ -38,11 +38,11 @@ function Hero({ site }: Props) {
   return (
     <><Body>
       {v.bannerUrl ? <Thumb src={v.bannerUrl} className="aspect-[4/1] w-full" /> : null}
-      <Field label="Título" error={errors.title}>{(p) => <Input {...p} maxLength={120} value={v.title} onChange={(e) => patch({ title: e.target.value })} />}</Field>
-      <Field label="Frase" error={errors.subtitle}>{(p) => <Input {...p} maxLength={500} value={v.subtitle ?? ''} onChange={(e) => patch({ subtitle: e.target.value })} />}</Field>
-      {image('bannerUrl', 'Banner', 'Para computador, ideal 1920 x 480. Cámbialo por temporada.')}
+      <Field label="Título" hint="Va debajo del logo animado." error={errors.title}>{(p) => <Input {...p} maxLength={120} value={v.title} onChange={(e) => patch({ title: e.target.value })} />}</Field>
+      <Field label="Lema" hint="De dos a cuatro palabras separadas por comas entran una por una con el logo. Una frase larga se muestra normal." error={errors.subtitle}>{(p) => <Input {...p} maxLength={500} value={v.subtitle ?? ''} onChange={(e) => patch({ subtitle: e.target.value })} />}</Field>
+      {image('bannerUrl', 'Banner de temporada', 'Opcional. Aparece debajo de la portada animada. Para computador, ideal 1920 x 480.')}
       {image('bannerMobileUrl', 'Banner para celular', 'Opcional, ideal 1080 x 1080. Si falta, se recorta el otro.')}
-      {image('logoUrl', 'Logo', 'Cuadrado, mínimo 512 x 512.')}
+      {image('logoUrl', 'Logo del menú', 'Opcional. Reemplaza el de arriba a la izquierda. Cuadrado, mínimo 512 x 512.')}
     </Body>{bar}</>
   );
 }

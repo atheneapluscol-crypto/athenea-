@@ -1,0 +1,28 @@
+html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
+.site { background: #fff; font-size: 1rem; line-height: 1.6; }
+.site ::selection { background: rgb(0 216 255 / 0.35); color: inherit; }
+.site :is(.bg-night, .hero, .bg-azure) :focus-visible { outline-color: var(--color-cyan); }
+
+.site-menu[open] { animation: menu 260ms var(--ease-out); }
+@keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
+
+.line-photo[data-reveal='true'] { animation: line-photo 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes line-photo { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+
+/* La conversación se arma mientras se baja por la página. Sin soporte, se ve completa. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .chat > * { animation: chat linear backwards; animation-timeline: --chat; animation-range: entry calc(35% + var(--i) * 16%) entry calc(60% + var(--i) * 16%); }
+    .chat { view-timeline: --chat block; }
+  }
+}
+@keyframes chat { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+
+.faq details::details-content { block-size: 0; overflow: clip; transition: block-size 280ms var(--ease-out), content-visibility 280ms allow-discrete; }
+.faq details[open]::details-content { block-size: auto; }
+.faq { interpolate-size: allow-keywords; }
+.faq summary { list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary svg { transition: rotate 280ms var(--ease-out); }
+.faq details[open] summary svg { rotate: 45deg; }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } }

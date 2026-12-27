@@ -1,0 +1,46 @@
+import type { CategoryNode, Page, ProductCard, ProductDetail } from '@athenea/contracts';
+import { headers } from 'next/headers';
+import type { Site } from './types';
+
+const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
+const KEY = process.env.WEB_SERVER_KEY;
+
+export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; lessonCount: number; durationSeconds: number }
+export interface CourseDetail extends Omit<CourseCard, 'lessonCount' | 'durationSeconds'> { lessons: { id: string; title: string; summary: string | null; durationSeconds: number }[] }
+
+/** null es 404. Cualquier otro fallo lanza: Next sigue sirviendo la última versión buena de la página. */
+async function read<T>(path: string, init: RequestInit = { next: { revalidate: 30, tags: [path.split('/')[1]!] }, ...(KEY ? { headers: { 'x-web-key': KEY } } : {}) }): Promise<T | null> {
+  const res = await fetch(`${API}${path}`, { ...init, signal: AbortSignal.timeout(10_000) }).catch((cause) => { throw new Error(`La API no responde en ${API}. Debe estar encendida, también al compilar la web.`, { cause }); });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`La API respondió ${res.status} en ${path}`);
+  return res.json() as Promise<T>;
+}
+async function must<T>(path: string): Promise<T> {
+  const data = await read<T>(path);
+  if (data === null) throw new Error(`Falta ${path} en la API`);
+  return data;
+}
+
+export const getSite = () => must<Site>('/site');
+export const getCategories = () => must<CategoryNode[]>('/catalog/categories');
+export const getCourses = () => must<CourseCard[]>('/training/courses');
+export const getCourse = (slug: string) => read<CourseDetail>(`/training/courses/${encodeURIComponent(slug)}`);
+export const getProduct = (slug: string) => read<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`);
+
+export async function getProducts(params: URLSearchParams): Promise<Page<ProductCard> | null> {
+  const path = `/catalog/products?${params}`;
+  if (!params.has('q')) return read(path);
+  // La búsqueda libre no se guarda en caché, así que cuenta contra el límite de quien busca
+  const ip = (await headers()).get('x-forwarded-for');
+  return read(path, { cache: 'no-store', ...(ip ? { headers: { 'x-forwarded-for': ip } } : {}) });
+}
+
+export function findCategory(tree: CategoryNode[], slug: string, trail: CategoryNode[] = []): CategoryNode[] | null {
+  for (const node of tree) {
+    const path = [...trail, node];
+    if (node.slug === slug) return path;
+    const found = findCategory(node.children, slug, path);
+    if (found) return found;
+  }
+  return null;
+}

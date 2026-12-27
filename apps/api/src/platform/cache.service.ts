@@ -1,9 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 
 export const REDIS = Symbol('REDIS');
 type Store = Pick<Redis, 'get' | 'set' | 'incr'>;
 export type CacheSpace = 'catalog' | 'site' | 'training';
+export const NOTIFY_WEB = Symbol('NOTIFY_WEB');
+export type NotifyWeb = (space: CacheSpace) => void;
 
 /**
  * Guarda respuestas ya serializadas. Cada espacio tiene una versión: invalidar es
@@ -13,7 +15,7 @@ export type CacheSpace = 'catalog' | 'site' | 'training';
 @Injectable()
 export class CacheService {
   private readonly inFlight = new Map<string, Promise<string>>();
-  constructor(@Inject(REDIS) private readonly redis: Store) {}
+  constructor(@Inject(REDIS) private readonly redis: Store, @Optional() @Inject(NOTIFY_WEB) private readonly notifyWeb?: NotifyWeb) {}
 
   async json(space: CacheSpace, key: string, load: () => Promise<unknown>, ttlSeconds = 60): Promise<string> {
     const version = await this.redis.get(`v:${space}`).catch(() => undefined);
@@ -31,6 +33,7 @@ export class CacheService {
   async invalidate(space: CacheSpace): Promise<void> {
     // Si Redis no responde, el TTL de 60 s acota lo desactualizado
     await this.redis.incr(`v:${space}`).catch(() => undefined);
+    this.notifyWeb?.(space);
   }
 
   /** Muchas peticiones simultáneas por lo mismo hacen una sola consulta. */

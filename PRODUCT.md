@@ -25,7 +25,7 @@ Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones 
 
 ## Brand Commitments
 - Nombre: ATHENEA+. Lema: "Conectamos, escuchamos y vendemos".
-- Emblema circular azul marino con degradado cian a azul. El dueño quiere conservar el banner y el hero.
+- Emblema circular azul marino con degradado cian a azul. La portada abre con el logo animado que diseñó el desarrollador: se arma una vez y queda quieta, nunca un video en bucle.
 
 ## Product Principles
 1. El revendedor nunca encuentra una barrera entre él y WhatsApp.

@@ -3,7 +3,7 @@
 | Carpeta | Qué es |
 |---|---|
 | `apps/api` | Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas con BullMQ) |
-| `apps/web` | Next.js. Hoy contiene el panel del dueño (`/panel`); la página pública viene después |
+| `apps/web` | Next.js: página pública (`/`) y panel del dueño (`/panel`) |
 | `packages/contracts` | Esquemas zod que comparten la API y la web |
 
 El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
@@ -20,15 +20,23 @@ El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 npm install
 npm run infra:up                          # Postgres :55432 y Redis :56379
 cp apps/api/.env.example apps/api/.env    # define SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD (mínimo 12)
-npm run build
+npx turbo run build --filter=@athenea/api
 cd apps/api
 node --env-file=.env ../../node_modules/.bin/prisma migrate deploy
 npm run db:seed                           # categorías, preguntas frecuentes y primer administrador
 cd ../..
-npm run dev                               # panel en :3100/panel, API en :4000 y proceso de tareas
+npm run dev                               # sitio en :3100, panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
+
+## Página pública
+
+- Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
+- Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Sin eso puede tardar alrededor de un minuto.
+- Con varias copias de la web, el aviso llega solo a una: las demás se ponen al día solas.
+- Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
+- Las demás variables están en `apps/web/.env.example`.
 
 ## Pruebas
 

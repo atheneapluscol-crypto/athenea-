@@ -75,6 +75,12 @@ describe('cuentas', () => {
     const all = await Promise.all(Array.from({ length: 35 }, (_, i) => h.call('POST', '/auth/login', { body: { email: `x${i}@test.co`, password: 'x' } })));
     expect(all.filter((r) => r.status === 429)).toHaveLength(5);
   });
+  it('las lecturas del servidor web no gastan el límite por IP; todo lo demás sí', async () => {
+    const limited = async (method: 'GET' | 'POST', url: string, key: string) => 'x-ratelimit-limit' in (await h.call(method, url, { headers: { 'x-web-key': key }, body: method === 'POST' ? {} : undefined })).headers;
+    expect(await limited('GET', '/site', 'clave-del-servidor-web-123')).toBe(false);
+    expect(await limited('GET', '/site', 'otra')).toBe(true);
+    expect(await limited('POST', '/auth/login', 'clave-del-servidor-web-123')).toBe(true);
+  });
   it('suspender expulsa de inmediato', async () => {
     const admin = await h.admin();
     const user = await h.admin('otro@test.co');

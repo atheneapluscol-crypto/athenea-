@@ -24,6 +24,13 @@
   --color-warn-wash: oklch(0.96 0.045 85);
   --color-bad: oklch(0.51 0.18 25);
   --color-bad-wash: oklch(0.96 0.022 20);
+  /* Página pública: la noche y el cian de la animación de portada */
+  --color-night: #030917;
+  --color-night-up: #0b1a35;
+  --color-mist: oklch(0.83 0.03 250);
+  --color-cyan: #00d8ff;
+  --color-azure: oklch(0.42 0.15 259);
+  --color-ice: oklch(0.968 0.011 240);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.1rem;
@@ -41,6 +48,9 @@
   --shadow-float: 0 4px 12px oklch(0.24 0.045 262 / 0.08), 0 20px 48px -16px oklch(0.24 0.045 262 / 0.28);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
+
+/* `inline`: la fuente se carga solo en la página pública, no en todo el documento */
+@theme inline { --font-display: var(--font-grotesk), var(--font-geist-sans), system-ui, sans-serif; }
 
 @layer base {
   html { background: var(--color-canvas); color: var(--color-text); font-size: 16px; accent-color: var(--color-brand); scrollbar-color: var(--color-line-strong) transparent; }

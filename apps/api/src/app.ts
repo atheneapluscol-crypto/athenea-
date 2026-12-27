@@ -25,7 +25,8 @@ export async function createApp(trustedProxies: string[]): Promise<NestFastifyAp
   await app.register(etag);
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', redis: app.get(REDIS), skipOnError: true,
-    allowList: (req) => req.url.startsWith('/health/'),
+    allowList: (req) => req.url.startsWith('/health/')
+      || (!!config.WEB_SERVER_KEY && req.method === 'GET' && req.headers['x-web-key'] === config.WEB_SERVER_KEY),
     errorResponseBuilder: () => ({ statusCode: 429, message: 'Demasiadas solicitudes. Espera un minuto.' }),
   });
   // Segunda barrera contra CSRF, además de SameSite: otra web no puede escribir con la sesión del usuario

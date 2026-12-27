@@ -1,8 +1,9 @@
 import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { Redis } from 'ioredis';
-import { CacheService, REDIS } from './cache.service.js';
+import { CacheService, NOTIFY_WEB, REDIS } from './cache.service.js';
 import { CONFIG, loadConfig, type ConfigValues } from './config.js';
+import { createNotifyWeb } from './notify-web.js';
 import { PrismaService } from './prisma.service.js';
 
 @Global()
@@ -32,6 +33,7 @@ export class ConfigModule {}
   ],
   providers: [
     PrismaService, CacheService,
+    { provide: NOTIFY_WEB, inject: [CONFIG], useFactory: (config: ConfigValues) => createNotifyWeb(config.WEB_URL, config.WEB_SERVER_KEY) },
     {
       provide: REDIS, inject: [CONFIG],
       useFactory: (config: ConfigValues) => {
