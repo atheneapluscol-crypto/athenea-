@@ -19,7 +19,7 @@ export function Card({ product, eager }: { product: ProductCard; eager?: boolean
           {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, 50vw" /> : <NoPhoto category={product.category.name} />}
         </span>
         <span className="block px-2 pt-3 sm:px-2.5 sm:pt-4">
-          <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand sm:text-[1.0625rem]">{title}</span>
+          <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand">{title}</span>
           <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted">{detail ?? sentenceCase(product.category.name)}</span>
         </span>
         <span className="block px-2 pt-2.5 pb-2 sm:px-2.5 sm:pt-3 sm:pb-2.5">
@@ -27,12 +27,12 @@ export function Card({ product, eager }: { product: ProductCard; eager?: boolean
             : min === null ? <span className="block font-medium text-muted">Consultar precio</span>
             : (
               <span className="tnum flex flex-wrap items-baseline gap-x-1.5 leading-tight">
-                <span className="font-display text-xl font-medium tracking-[-0.025em] text-ink sm:text-[1.375rem]">{cop(min)}</span>
+                <span className="font-display text-item text-ink">{cop(min)}</span>
                 {max !== null && max !== min ? <span className="text-sm text-muted">a {cop(max)}</span> : null}
               </span>
             )}
           {days ? (
-            <span className="tnum mt-2.5 flex flex-wrap gap-1 text-[0.8125rem] leading-none text-text">
+            <span className="tnum mt-2.5 flex flex-wrap gap-1 text-sm leading-none text-text">
               {days.map((d, i) => <span key={d} className="rounded-md bg-ice px-1.5 py-1.5">{d}{i === days.length - 1 ? (d === 1 ? ' día' : ' días') : null}</span>)}
             </span>
           ) : options ? <span className="mt-2 line-clamp-2 text-sm leading-snug text-muted">{options}</span> : null}

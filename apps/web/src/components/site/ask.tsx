@@ -54,7 +54,7 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
   }
 
   if (!any || !variant) {
-    return <div><p className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">Agotado por ahora</p><p className="mt-1 text-muted">Escríbenos y te avisamos cuando vuelva.</p><a href={fallback} target="_blank" rel="noopener" className={siteButton('ink', 'mt-5 w-full')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar cuándo vuelve</a></div>;
+    return <div><p className="font-display text-piece text-ink">Agotado por ahora</p><p className="mt-1 text-muted">Escríbenos y te avisamos cuando vuelva.</p><a href={fallback} target="_blank" rel="noopener" className={siteButton('ink', 'mt-5 w-full')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar cuándo vuelve</a></div>;
   }
 
   const several = variants.length > 1;
@@ -69,10 +69,10 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
     <form id={id} onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <div className="flex items-start justify-between gap-4">
         <div aria-live="polite" className="min-w-0">
-          <p key={variant.id} className={`price tnum font-display leading-none font-medium tracking-[-0.035em] text-ink ${variant.price === null ? 'text-[1.75rem]' : 'text-[clamp(2.25rem,1.8rem+1.8vw,3rem)]'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
+          <p key={variant.id} className={`price tnum font-display text-ink ${variant.price === null ? 'text-piece' : 'text-part'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
           <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? 'Precio por unidad.'}</p>
         </div>
-        <p className="flex shrink-0 items-center gap-1.5 pt-1 font-medium text-ok max-sm:text-sm"><IconCircleCheck size={20} aria-hidden />Disponible</p>
+        <p className="flex shrink-0 items-center gap-1.5 pt-1 font-medium text-ok"><IconCircleCheck size={20} aria-hidden />Disponible</p>
       </div>
 
       {split && pair ? (
@@ -105,12 +105,12 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
       ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Cantidad" className="flex h-13 items-center rounded-full border border-line-strong px-1">
-          <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={18} aria-hidden /></button>
+        <div role="group" aria-label="Cantidad" className="flex h-12 items-center rounded-full border border-line-strong px-1">
+          <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={20} aria-hidden /></button>
           <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>
-          <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={18} aria-hidden /></button>
+          <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={20} aria-hidden /></button>
         </div>
-        <button ref={button} type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'h-13! flex-1')}><IconBrandWhatsapp size={21} aria-hidden />{state === 'sending' ? 'Abriendo WhatsApp…' : 'Consultar por WhatsApp'}</button>
+        <button ref={button} type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconBrandWhatsapp size={20} aria-hidden />{state === 'sending' ? 'Abriendo WhatsApp…' : 'Consultar por WhatsApp'}</button>
       </div>
       {variant.price && quantity > 1 ? <p className="tnum mt-3 text-text">Total por {quantity}: <span className="font-semibold text-ink">{cop(variant.price * quantity)}</span></p> : null}
       <p role="status" className="mt-3 text-sm text-muted">
@@ -118,7 +118,7 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
       </p>
 
       <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-        <p className="min-w-0 flex-1 leading-tight"><span className="tnum block text-lg font-semibold tracking-[-0.01em] text-ink">{variant.price === null ? 'A consultar' : cop(variant.price * quantity)}</span>{label ? <span className="block truncate text-sm text-muted">{quantity > 1 ? `${quantity} x ` : ''}{label}</span> : null}</p>
+        <p className="min-w-0 flex-1 leading-tight"><span className="tnum block font-display text-item text-ink">{variant.price === null ? 'A consultar' : cop(variant.price * quantity)}</span>{label ? <span className="block truncate text-sm text-muted">{quantity > 1 ? `${quantity} x ` : ''}{label}</span> : null}</p>
         <button type="submit" disabled={state === 'sending'} className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Consultar</button>
       </div>
     </form>

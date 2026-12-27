@@ -48,13 +48,13 @@ export function SortMenu({ value, base, q }: { value: Sort; base: string; q: str
         onClick={() => setOpen(!open)} onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); } }}
         className="group inline-flex h-11 items-center gap-2 rounded-full border border-line-strong bg-white pr-3.5 pl-4.5 font-medium text-ink transition-colors duration-200 hover:border-ink/40 aria-expanded:border-ink"
       >
-        {OPTIONS[shown]}<IconChevronDown size={18} aria-hidden className="text-muted transition-transform duration-200 ease-out group-aria-expanded:rotate-180" />
+        {OPTIONS[shown]}<IconChevronDown size={20} aria-hidden className="text-muted transition-transform duration-200 ease-out group-aria-expanded:rotate-180" />
       </button>
       {open ? (
         <div role="menu" id={id} aria-label="Ordenar por" onKeyDown={keys} className="sort-menu absolute top-full right-0 z-20 mt-2 w-60 rounded-2xl border border-line bg-white p-1.5">
           {(Object.keys(OPTIONS) as Sort[]).map((sort) => (
             <button key={sort} type="button" role="menuitemradio" aria-checked={sort === shown} tabIndex={-1} onClick={() => pick(sort)} className="flex h-11 w-full items-center justify-between rounded-[0.625rem] px-3.5 text-left text-text transition-colors duration-100 outline-none hover:bg-ice focus-visible:bg-ice aria-checked:font-medium aria-checked:text-ink">
-              {OPTIONS[sort]}{sort === shown ? <IconCheck size={19} aria-hidden className="text-brand" /> : null}
+              {OPTIONS[sort]}{sort === shown ? <IconCheck size={20} aria-hidden className="text-brand" /> : null}
             </button>
           ))}
         </div>

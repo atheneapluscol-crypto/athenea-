@@ -1,12 +1,11 @@
 import type { ProductDetail } from '@athenea/contracts';
-import { IconChevronRight } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Ask } from '@/components/site/ask';
 import { Card, SHELF } from '@/components/site/card';
 import { Gallery } from '@/components/site/gallery';
-import { H2, Wrap } from '@/components/site/parts';
+import { Arrow, H2, headline, Trail, Wrap } from '@/components/site/parts';
 import { Prose } from '@/components/site/prose';
 import { Share } from '@/components/site/share';
 import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
@@ -55,15 +54,12 @@ export default async function ProductPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured(product, full) }} />
       <div className="tile-night overflow-clip bg-night text-white">
         <Wrap className="pt-5 pb-8 md:pt-8 md:pb-16">
-          <div className="relative z-1 mb-5 flex items-center justify-between gap-4 md:mb-7"><nav aria-label="Ruta"><ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-mist">
-            <li className="flex items-center gap-1.5"><Link href="/catalogo" className="hover:text-white hover:underline">Catálogo</Link><IconChevronRight size={14} aria-hidden /></li>
-            <li><Link href={`/categoria/${product.category.slug}`} className="hover:text-white hover:underline">{category}</Link></li>
-          </ol></nav><Share title={full} /></div>
+          <div className="relative z-1 mb-5 flex items-center justify-between gap-4 md:mb-7"><Trail items={[{ href: '/catalogo', label: 'Catálogo' }, { href: `/categoria/${product.category.slug}`, label: category }]} /><Share title={full} /></div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-7 lg:grid-cols-[1.08fr_1fr] xl:gap-x-18">
             <Gallery images={product.imageUrls} name={full} category={product.category.name} />
             <div className="relative">
-              <h1 className={`font-display leading-[1.06] font-medium tracking-[-0.03em] text-balance text-white [overflow-wrap:anywhere] ${title.length > 48 ? 'text-[clamp(1.5rem,1.2rem+1.1vw,2.125rem)]' : 'text-[clamp(2rem,1.5rem+2vw,3.25rem)]'}`}>
-                {title}{detail ? <span className="mt-2 block font-sans text-lg leading-snug font-normal tracking-normal text-mist md:text-xl">{detail}</span> : null}
+              <h1 className={headline(title, 28)}>
+                {title}{detail ? <span className="mt-2 block font-sans text-lead font-normal tracking-normal text-mist">{detail}</span> : null}
               </h1>
               <div className="mt-6 rounded-3xl bg-white p-5 text-text sm:p-7 md:mt-8"><Ask variants={product.variants} optionName={product.optionName} fallback={whatsappLink(contact.whatsapp, `Hola ATHENEA+, me interesa ${product.name}.`)} /></div>
             </div>
@@ -74,7 +70,7 @@ export default async function ProductPage({ params }: Props) {
       {product.description ? (
         <section className="py-14 md:py-20" aria-labelledby="detalles">
           <Wrap className="grid gap-x-20 gap-y-8 lg:grid-cols-[1fr_1.9fr]">
-            <H2 id="detalles" className="self-start lg:sticky lg:top-24">Detalles</H2>
+            <H2 inner id="detalles" className="self-start lg:sticky lg:top-24">Detalles</H2>
             <Prose text={product.description} fold className="faq" />
           </Wrap>
         </section>
@@ -84,8 +80,8 @@ export default async function ProductPage({ params }: Props) {
         <section className={product.description ? 'bg-ice py-14 md:py-20' : 'py-14 md:py-20'} aria-labelledby="parecidos">
           <Wrap>
             <div className="mb-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 md:mb-10">
-              <H2 id="parecidos">Más en {category}</H2>
-              <Link href={`/categoria/${product.category.slug}`} className="font-medium text-brand underline-offset-4 hover:underline">Ver todo</Link>
+              <H2 inner id="parecidos">Más en {category}</H2>
+              <Link href={`/categoria/${product.category.slug}`} className="group inline-flex items-center gap-2 font-medium text-brand underline-offset-4 hover:underline">Ver todo<Arrow /></Link>
             </div>
             <ul className={`${SHELF} grid-cols-2 lg:grid-cols-4`}>{related.map((p) => <Card key={p.id} product={p} />)}</ul>
           </Wrap>

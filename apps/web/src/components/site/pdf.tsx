@@ -115,12 +115,12 @@ export function Reader({ guide, title, seed, onClose, children }: { guide: Guide
   return (
     <dialog ref={dialog} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={() => { if (dialog.current) onClose(); }} onKeyDown={(e) => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { e.preventDefault(); go(page + step); } }} className="reader bg-night text-white">
       <header className="flex h-16 items-center gap-1 border-b border-white/12 pr-2.5 pl-5 md:pr-5 md:pl-8">
-        <p className="mr-auto min-w-0 truncate font-display text-lg font-medium tracking-[-0.015em]">{title}</p>
+        <p className="mr-auto min-w-0 truncate font-display text-item">{title}</p>
         <p className="tnum mx-2 shrink-0 text-mist md:mx-4" aria-live="polite"><span className="sr-only">Página </span>{page} de {pages.length}</p>
-        <button type="button" onClick={() => setLevel(level - 1)} disabled={!level} aria-label="Reducir" className={`${TOOL} max-lg:hidden`}><IconMinus size={21} aria-hidden /></button>
-        <button type="button" onClick={() => setLevel(level + 1)} disabled={level === ZOOMS.length - 1} aria-label="Ampliar" className={`${TOOL} max-lg:hidden`}><IconPlus size={21} aria-hidden /></button>
-        <button type="button" onClick={download} aria-label="Descargar la guía" className={TOOL}><IconDownload size={21} aria-hidden /></button>
-        <button type="button" onClick={onClose} aria-label="Cerrar la guía" className={`${TOOL} bg-white/12 hover:bg-white/22 md:ml-2`}><IconX size={21} aria-hidden /></button>
+        <button type="button" onClick={() => setLevel(level - 1)} disabled={!level} aria-label="Reducir" className={`${TOOL} max-lg:hidden`}><IconMinus size={24} aria-hidden /></button>
+        <button type="button" onClick={() => setLevel(level + 1)} disabled={level === ZOOMS.length - 1} aria-label="Ampliar" className={`${TOOL} max-lg:hidden`}><IconPlus size={24} aria-hidden /></button>
+        <button type="button" onClick={download} aria-label="Descargar la guía" className={TOOL}><IconDownload size={24} aria-hidden /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar la guía" className={`${TOOL} bg-white/12 hover:bg-white/22 md:ml-2`}><IconX size={24} aria-hidden /></button>
       </header>
       <div className="flex min-h-0">
         {pages.length > 1 ? (

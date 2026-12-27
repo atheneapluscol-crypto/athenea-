@@ -29,9 +29,9 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
 1. *¿Qué quieres vender?* El mosaico.
-2. *La venta se cierra en WhatsApp.* Un titular de borde a borde y una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
-3. *Aprende a vender, gratis.* Un índice en letra grande y una sola figura enorme, la de la capacitación que se señala.
-4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras. Es la herramienta de quien ya vende: por eso está también en el menú.
+2. *La venta se cierra en WhatsApp.* Una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
+3. *Aprende a vender, gratis.* Un índice y una sola figura enorme, la de la capacitación que se señala.
+4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras; las columnas coinciden aunque la última fila no se llene. Es la herramienta de quien ya vende: por eso está también en el menú.
 5. *Preguntas frecuentes.* Solo texto. Seis a la vista y el resto al pedirlas.
 
 - **Líneas de negocio:** mosaico, con las piezas anchas de noche y las pequeñas en `ice`. Cada una lleva su figura facetada (`components/site/glyphs.tsx`), hecha con los colores del logo. No usa los pósters de las categorías: traen fechas y textos que ya no se leen a ese tamaño. Esas imágenes salen al compartir el enlace de la categoría.
@@ -43,7 +43,27 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Color** (en `globals.css`): `night` y `night-up`, fondos; `cyan`, la acción principal sobre noche; `mist`, texto secundario sobre noche; `ice`, fondo claro alterno. Sobre blanco la acción principal es `ink`.
 
-**Letra:** Space Grotesk en títulos, la misma del lema del logo. Geist en lo demás.
+**Letra:** Space Grotesk en títulos, la misma del lema del logo. Geist en lo demás. Una sola escala, en `globals.css`: cada escalón es 1,4 veces el anterior, para que la diferencia siempre se note.
+
+| Escalón | Computador / celular | Para qué |
+|---|---|---|
+| `text-title` | 56 / 34 | El título de la página y el de cada sección de la portada |
+| `text-part` | 40 / 28 | Una parte dentro de otra página, el precio de la ficha, un título largo (más de 48 letras; más de 28 en un producto) |
+| `text-piece` | 28 / 24 | El nombre de una ficha, un paso, una capacitación; un título larguísimo (más de 72) |
+| `text-item` | 20 / 18 | Una pregunta, una gestión, un precio en el catálogo |
+| `text-lead` | 20 / 18 | La frase que acompaña a un título, en Geist |
+| `text-base` | 16 | Leer, botones y menú |
+| `text-sm` | 14 | Lo que acompaña: ruta, detalle, plazos, notas |
+
+El lema de la portada es parte del dibujo del logo y se mide con él.
+
+**Iconos:** tres tamaños y un lugar para cada uno.
+- 20 junto a un texto, 24 cuando va solo en un botón, 16 junto a la letra de 14.
+- Lo que dice qué hace el botón (WhatsApp, reproducir, buscar, compartir) va antes del texto. La flecha que lleva a otro lado va siempre después (`Arrow`), inclinada si sale del sitio.
+- En una ficha o casilla: abajo a la izquierda, un dato y la flecha pegados (`Foot`). La figura queda a la derecha.
+- En una fila: al borde derecho, a la altura del primer renglón (`h-[1lh]`), para que todos formen una columna. Vale para la flecha y para el "+".
+
+`apps/web/test/scale.test.ts` falla si un componente usa otro tamaño de letra o de icono.
 
 **Portada** (`components/site/wordmark.tsx` y `app/(site)/hero.css`)
 - Cada pieza se escribe en su estado final; la animación solo dice de dónde viene. Sin animación, la portada aparece armada.

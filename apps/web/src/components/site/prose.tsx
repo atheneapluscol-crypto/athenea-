@@ -18,7 +18,7 @@ const Blocks = ({ blocks }: { blocks: Block[] }) => (
 
 const hasLink = (p: Passage) => p.blocks.some((b) => (b.type === 'text' ? [b] : b.items).some((line) => splitLinks(line.text).some((part) => part.href)));
 
-const HEAD = 'font-display text-xl leading-snug font-medium tracking-[-0.015em] text-balance text-ink';
+const HEAD = 'font-display text-item text-balance text-ink';
 
 /**
  * Texto que escribió el dueño, ordenado en títulos, listas y párrafos. Con muchos títulos se pliega,
@@ -33,7 +33,7 @@ export function Prose({ text, fold = false, className = '' }: { text: string; fo
     <div className={`max-w-[68ch] [overflow-wrap:anywhere] ${className}`}>
       {passages.map((p, i) => (folded && p.title && p.blocks.length ? (
         <details key={i} open={isOpen(p)} className="border-t border-line last:border-b">
-          <summary className="flex items-start justify-between gap-6 py-4.5 text-lg leading-snug font-medium text-ink transition-colors duration-200 hover:text-brand">{p.title}<IconPlus size={22} aria-hidden className="mt-0.5 shrink-0 text-muted" /></summary>
+          <summary className="flex items-start justify-between gap-6 py-4.5 font-display text-item text-ink transition-colors duration-200 hover:text-brand">{p.title}<IconPlus size={20} aria-hidden className="h-[1lh] shrink-0 text-muted" /></summary>
           <div className="pb-6"><Blocks blocks={p.blocks} /></div>
         </details>
       ) : (
@@ -51,17 +51,17 @@ const size = (p: Passage) => p.blocks.reduce((sum, b) => sum + (b.type === 'text
 /** Una guía escrita en el panel: la entrada en grande y cada título en su propio espacio. Los pasajes cortos van de a dos. */
 export function Steps({ text }: { text: string }) {
   const passages = readText(text), lead = passages[0]?.title ? null : passages[0], rest = lead ? passages.slice(1) : passages;
-  if (!rest.length) return <Prose text={text} className="text-lg" />;
+  if (!rest.length) return <Prose text={text} />;
   const short = rest.map((p) => size(p) < 420);
   return (
     <div className="[overflow-wrap:anywhere]">
-      {lead ? <div className="mb-10 max-w-[60ch] text-lg text-ink"><Blocks blocks={lead.blocks} /></div> : null}
+      {lead ? <div className="mb-10 max-w-[56ch] text-lead text-ink"><Blocks blocks={lead.blocks} /></div> : null}
       <div className="grid gap-4 md:grid-cols-2 md:gap-5">
         {rest.map((p, i) => {
           // Uno corto que quedaría solo en su fila ocupa todo el ancho
           let before = 0; for (let n = i - 1; n >= 0 && short[n]; n--) before++;
           const alone = before % 2 === 0 && !short[i + 1];
-          return <section key={i} className={`rounded-3xl bg-ice p-6 md:p-8 ${!short[i] || alone ? 'md:col-span-2' : ''}`}><h2 className="font-display text-2xl leading-tight font-medium tracking-[-0.02em] text-balance text-ink">{p.title}</h2>{p.blocks.length ? <div className="mt-5 max-w-[68ch]"><Blocks blocks={p.blocks} /></div> : null}</section>;
+          return <section key={i} className={`rounded-3xl bg-ice p-6 md:p-8 ${!short[i] || alone ? 'md:col-span-2' : ''}`}><h2 className="font-display text-piece text-balance text-ink">{p.title}</h2>{p.blocks.length ? <div className="mt-5 max-w-[68ch]"><Blocks blocks={p.blocks} /></div> : null}</section>;
         })}
       </div>
     </div>

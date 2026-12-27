@@ -1,6 +1,6 @@
 import type { CategoryNode } from '@athenea/contracts';
 import { ProductSort } from '@athenea/contracts';
-import { IconArrowLeft, IconArrowRight, IconSearch, IconX } from '@tabler/icons-react';
+import { IconArrowLeft, IconArrowRight, IconBrandWhatsapp, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sentenceCase, whatsappLink } from '@/lib/copy';
@@ -8,7 +8,7 @@ import { plural } from '@/lib/format';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
 import { Card, SHELF } from './card';
 import { Glyph } from './glyphs';
-import { PageHead, siteButton, Wrap } from './parts';
+import { PageHead, Search as SearchBox, siteButton, Wrap } from './parts';
 import { SortMenu } from './sort-menu';
 
 export type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -24,7 +24,7 @@ function Tree({ nodes, path, depth = 0 }: { nodes: CategoryNode[]; path: Categor
     <ul className={depth ? 'my-1 ml-3 border-l border-line pl-2' : 'mt-0.5'}>
       {filled(nodes).map((c) => (
         <li key={c.id}>
-          <Link href={`/categoria/${c.slug}`} aria-current={path.at(-1)?.id === c.id ? 'page' : undefined} className={`${ROW} ${depth ? 'text-[0.9375rem]' : ''}`}>
+          <Link href={`/categoria/${c.slug}`} aria-current={path.at(-1)?.id === c.id ? 'page' : undefined} className={ROW}>
             {sentenceCase(c.name)}<span className="tnum text-sm text-muted">{c.productCount}</span>
           </Link>
           {path[depth]?.id === c.id && filled(c.children).length ? <Tree nodes={c.children} path={path} depth={depth + 1} /> : null}
@@ -72,11 +72,9 @@ export async function Catalog({ search, path = [] }: { search: Search; path?: Ca
   return (
     <>
       <PageHead title={title} description={category?.description} trail={trail} aside={path[0] ? <Glyph name={path[0].name} className="w-40 lg:w-48" /> : null}>
-        <form action={base} role="search" className="relative mt-7 w-full max-w-xl">
-          <IconSearch size={22} aria-hidden className="pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-mist" />
-          <input key={q} type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" aria-label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'} className="h-14 w-full rounded-full border border-white/20 bg-white/8 pr-6 pl-14 text-base text-white transition-colors duration-200 outline-none placeholder:text-mist hover:border-white/45 focus-visible:border-cyan focus-visible:bg-white/12 [&::-webkit-search-cancel-button]:invert" />
+        <SearchBox key={q} action={base} look="dark" className="mt-7 max-w-xl" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
           {sort !== 'default' ? <input type="hidden" name="sort" value={sort} /> : null}
-        </form>
+        </SearchBox>
       </PageHead>
 
       <Wrap className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 py-6 md:py-10 lg:grid-cols-[14rem_minmax(0,1fr)]">
@@ -101,10 +99,10 @@ export async function Catalog({ search, path = [] }: { search: Search; path?: Ca
             <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
-              <p className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">{q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>
+              <p className="font-display text-piece text-ink">{q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>
               <p className="mx-auto mt-2 max-w-[44ch] text-text">Pregúntanos por WhatsApp: puede que lo tengamos y todavía no esté publicado.</p>
               <div className="mt-7 flex flex-wrap justify-center gap-3">
-                <a href={whatsappLink(contact.whatsapp, q ? `Hola ATHENEA+, busco "${q}" y no lo vi en la página.` : undefined)} target="_blank" rel="noopener" className={siteButton('ink')}>Preguntar por WhatsApp</a>
+                <a href={whatsappLink(contact.whatsapp, q ? `Hola ATHENEA+, busco "${q}" y no lo vi en la página.` : undefined)} target="_blank" rel="noopener" className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar por WhatsApp</a>
                 {category && q ? <Link href={`/catalogo?q=${encodeURIComponent(q)}`} className={siteButton('outline')}>Buscar en todo el catálogo</Link> : null}
               </div>
             </div>
@@ -112,9 +110,9 @@ export async function Catalog({ search, path = [] }: { search: Search; path?: Ca
 
           {pages > 1 ? (
             <nav aria-label="Páginas" className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
-              {page > 1 ? <Link href={link(page - 1)} rel="prev" className={siteButton('outline', 'max-sm:px-4')}><IconArrowLeft size={18} aria-hidden />Anterior</Link> : <span className="w-28" />}
+              {page > 1 ? <Link href={link(page - 1)} rel="prev" className={siteButton('outline', 'max-sm:px-4')}><IconArrowLeft size={20} aria-hidden />Anterior</Link> : <span className="w-28" />}
               <p className="tnum text-muted">Página {page} de {pages}</p>
-              {page < pages ? <Link href={link(page + 1)} rel="next" className={siteButton('outline', 'max-sm:px-4')}>Siguiente<IconArrowRight size={18} aria-hidden /></Link> : <span className="w-28" />}
+              {page < pages ? <Link href={link(page + 1)} rel="next" className={siteButton('outline', 'max-sm:px-4')}>Siguiente<IconArrowRight size={20} aria-hidden /></Link> : <span className="w-28" />}
             </nav>
           ) : null}
         </div>

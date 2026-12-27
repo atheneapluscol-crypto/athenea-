@@ -43,6 +43,25 @@
   --text-xl--line-height: 1.75rem;
   --text-2xl: 1.625rem;
   --text-2xl--line-height: 2rem;
+  /* Página pública: cada escalón es 1,4 veces el anterior (20, 28, 40, 56). Se lee en 16 y se acompaña en 14 */
+  --text-title: clamp(2rem, 1.5rem + 2.5vw, 3.5rem);
+  --text-title--line-height: 1.05;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 500;
+  --text-part: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  --text-part--line-height: 1.08;
+  --text-part--letter-spacing: -0.03em;
+  --text-part--font-weight: 500;
+  --text-piece: clamp(1.5rem, 1.4rem + 0.45vw, 1.75rem);
+  --text-piece--line-height: 1.12;
+  --text-piece--letter-spacing: -0.025em;
+  --text-piece--font-weight: 500;
+  --text-item: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+  --text-item--line-height: 1.3;
+  --text-item--letter-spacing: -0.015em;
+  --text-item--font-weight: 500;
+  --text-lead: var(--text-item);
+  --text-lead--line-height: 1.5;
   --shadow-sheet: 0 1px 2px oklch(0.24 0.045 262 / 0.05), 0 8px 24px -12px oklch(0.24 0.045 262 / 0.12);
   --shadow-button: 0 1px 2px oklch(0.24 0.045 262 / 0.08);
   --shadow-float: 0 4px 12px oklch(0.24 0.045 262 / 0.08), 0 20px 48px -16px oklch(0.24 0.045 262 / 0.28);

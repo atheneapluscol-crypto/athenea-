@@ -1,10 +1,10 @@
-import { IconArrowRight, IconBrandWhatsapp } from '@tabler/icons-react';
+import { IconBrandWhatsapp } from '@tabler/icons-react';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { mottoWords, plain, whatsappLink } from '@/lib/copy';
 import type { Site } from '@/lib/types';
 import { HeroStage } from './hero-stage';
-import { siteButton } from './parts';
+import { Arrow, siteButton } from './parts';
 import { Wordmark } from './wordmark';
 
 // Posiciones fijas: el servidor y el navegador deben dibujar lo mismo
@@ -50,12 +50,12 @@ export function Hero({ hero, whatsapp }: { hero: Site['hero']; whatsapp: string 
             <Wordmark className="block h-auto w-full" />
             <div className="hv-light"><i className="live hv-sheen" /></div><i className="live hv-glint" />
           </div>
-          <div className="mt-[max(1rem,4cqw)]">{words ? <Motto words={words} /> : hero.subtitle ? <p className="mx-auto max-w-[46ch] text-lg text-pretty text-mist">{plain(hero.subtitle)}</p> : null}</div>
+          <div className="mt-[max(1rem,4cqw)]">{words ? <Motto words={words} /> : hero.subtitle ? <p className="mx-auto max-w-[40ch] text-lead text-pretty text-mist">{plain(hero.subtitle)}</p> : null}</div>
         </div>
         <div className="hero-copy mt-12 flex flex-col items-center md:mt-14">
-          <h1 className={isBrand ? 'sr-only' : 'max-w-[24ch] font-display text-[clamp(1.5rem,1.1rem+1.6vw,2.375rem)] leading-[1.15] font-medium tracking-[-0.02em] text-white'}>{plain(hero.title)}</h1>
+          <h1 className={isBrand ? 'sr-only' : 'max-w-[24ch] font-display text-part text-white'}>{plain(hero.title)}</h1>
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row" style={{ '--i': 1 } as CSSProperties}>
-            <Link href="/catalogo" className={siteButton('cyan')}>Ver catálogo<IconArrowRight size={19} aria-hidden /></Link>
+            <Link href="/catalogo" className={siteButton('cyan', 'group')}>Ver catálogo<Arrow /></Link>
             <a href={whatsappLink(whatsapp)} target="_blank" rel="noopener" className={siteButton('outline-dark')}><IconBrandWhatsapp size={20} aria-hidden />Escribir por WhatsApp</a>
           </div>
         </div>

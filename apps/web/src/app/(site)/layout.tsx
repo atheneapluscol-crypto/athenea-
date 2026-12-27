@@ -23,7 +23,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   return (
     <div className={`site ${grotesk.variable} flex min-h-dvh flex-col`}>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-ink">Ir al contenido</a>
-      {announcement.enabled ? <p className="px-5 py-2 text-center text-xs text-balance [overflow-wrap:anywhere] sm:text-sm" style={{ background: announcement.background, color: announcement.color }}>{announcement.text}</p> : null}
+      {announcement.enabled ? <p className="px-5 py-2 text-center text-sm text-balance [overflow-wrap:anywhere]" style={{ background: announcement.background, color: announcement.color }}>{announcement.text}</p> : null}
       <Header links={links} logo={hero.logoUrl} whatsapp={whatsappLink(contact.whatsapp)} />
       <main id="contenido" className="flex-1">{children}</main>
       <Footer contact={contact} links={links.filter((l) => !l.href.startsWith('#'))} />

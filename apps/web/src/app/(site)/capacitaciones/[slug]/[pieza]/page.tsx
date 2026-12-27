@@ -1,8 +1,8 @@
-import { IconArrowUpRight, IconFileText } from '@tabler/icons-react';
+import { IconFileText } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { PdfLesson, TextLesson, VideoLesson } from '@/components/site/lesson';
-import { H2, siteButton, Wrap } from '@/components/site/parts';
+import { Arrow, H2, siteButton, Wrap } from '@/components/site/parts';
 import { CourseTile, FILL, LessonTile, WIDTH } from '@/components/site/pieces';
 import { Prose, Steps } from '@/components/site/prose';
 import { plain, spans } from '@/lib/copy';
@@ -45,8 +45,8 @@ export default async function LessonPage({ params }: Props) {
           {content.body ? video || content.documentUrl ? <Prose text={content.body} /> : <Steps text={content.body} /> : null}
           {support.length ? (
             <section aria-labelledby="apoyo" className={content.body ? 'mt-12' : ''}>
-              <h2 id="apoyo" className="font-display text-2xl font-medium tracking-[-0.02em]">Material de apoyo</h2>
-              <ul className="mt-5 flex flex-wrap gap-3">{support.map((r) => <li key={r.url} className="max-w-full"><a href={r.url} target="_blank" rel="noopener" className={siteButton('outline', 'max-w-full')}><IconFileText size={20} aria-hidden className="shrink-0 text-brand" /><span className="truncate">{r.title}</span><IconArrowUpRight size={18} aria-hidden className="shrink-0 text-muted" /></a></li>)}</ul>
+              <h2 id="apoyo" className="font-display text-piece">Material de apoyo</h2>
+              <ul className="mt-5 flex flex-wrap gap-3">{support.map((r) => <li key={r.url} className="max-w-full"><a href={r.url} target="_blank" rel="noopener" className={siteButton('outline', 'group max-w-full')}><IconFileText size={20} aria-hidden className="shrink-0 text-brand" /><span className="truncate">{r.title}</span><Arrow out className="text-muted" /></a></li>)}</ul>
             </section>
           ) : null}
         </Wrap>
@@ -54,7 +54,7 @@ export default async function LessonPage({ params }: Props) {
       {next.length ? (
         <Wrap className="py-16 md:py-24">
           <section aria-labelledby="sigue">
-            <H2 id="sigue" className="mb-8 md:mb-10">Sigue con</H2>
+            <H2 inner id="sigue" className="mb-8 md:mb-10">Sigue con</H2>
             <ul className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-6">
               {next.map((item, i) => ('lessons' in item
                 ? <li key={item.id} className={`${WIDTH[widths[i]!]} ${fills(widths, i) ? FILL : ''}`}><CourseTile course={item} width={widths[i]!} /></li>

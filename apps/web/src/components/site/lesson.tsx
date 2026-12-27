@@ -1,6 +1,6 @@
 'use client';
 import type { CourseCard, LessonCard, LessonContent } from '@athenea/contracts';
-import { IconArrowUpRight, IconPlayerPlayFilled } from '@tabler/icons-react';
+import { IconBook, IconPlayerPlayFilled } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
@@ -8,7 +8,7 @@ import { plain } from '@/lib/copy';
 import { morph } from '@/lib/morph';
 import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
 import { Glyph } from './glyphs';
-import { siteButton } from './parts';
+import { Arrow, siteButton } from './parts';
 import { Fan, Reader, usePdf } from './pdf';
 import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
@@ -37,7 +37,7 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   const play = () => { morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
   const wrong = playing && failed;
   return (
-    <Stage {...about(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'h-14 px-7 text-lg')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
+    <Stage {...about(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
       <div ref={box} className="stage-video scroll-mt-20">
         {playing && url ? <iframe src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
           <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
@@ -45,7 +45,7 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
               {wrong ? <span role="alert" className="absolute inset-0 grid place-content-center justify-items-center p-6 text-center"><span>No pudimos abrir este video.</span><button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }} className={siteButton('white', 'mt-4')}>Intentar de nuevo</button></span> : (
                 <>
                   {poster ? <img key={poster} ref={check} src={poster} alt="" onLoad={(e) => check(e.currentTarget)} onError={() => setSmall(true)} fetchPriority="high" className="absolute inset-0 -z-1 size-full object-cover" /> : <Glyph piece="screen" className="absolute inset-[12%] -z-1 size-[76%]" />}
-                  {playing ? <span role="status" className="absolute inset-0 grid place-items-center bg-night/60 text-lg">Abriendo el video…</span> : poster ? <Play className="absolute top-1/2 left-1/2 h-[26%] -translate-x-[45%] -translate-y-1/2 transition-transform duration-500 ease-out group-hover:scale-110" /> : null}
+                  {playing ? <span role="status" className="absolute inset-0 grid place-items-center bg-night/60">Abriendo el video…</span> : poster ? <Play className="absolute top-1/2 left-1/2 h-[26%] -translate-x-[45%] -translate-y-1/2 transition-transform duration-500 ease-out group-hover:scale-110" /> : null}
                 </>
               )}
             </Screen>
@@ -72,12 +72,12 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseCard; l
   const pages = guide && guide.doc.numPages > 1 ? `, ${guide.doc.numPages} páginas` : '';
   return (
     <>
-      <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'h-14 px-7 text-lg')}>{blocked ? <>Abrir la guía<IconArrowUpRight size={21} aria-hidden /></> : wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</a>}>
+      <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'group')}>{blocked ? <>Abrir la guía<Arrow out /></> : <><IconBook size={20} aria-hidden />{wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</>}</a>}>
         {blocked ? <Sheets className="stage-sheets" /> : <a href={url} target="_blank" rel="noopener" tabIndex={-1} aria-hidden onClick={read} className={`fan-stage ${reading ? '' : 'fan-idle'}`}><Fan guide={guide} front={front} /></a>}
       </Stage>
       {reading ? (
         <Reader guide={reading} title={lesson.title} seed={seed} onClose={() => morph(() => setWanted(false))}>
-          {next ? <><p className="max-w-[24ch] font-display text-2xl font-medium tracking-[-0.02em] text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan')}>Continuar</Link></> : null}
+          {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></> : null}
         </Reader>
       ) : null}
     </>

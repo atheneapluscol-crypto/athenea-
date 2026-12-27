@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const STEPS = [
   { title: 'Elige qué vas a ofrecer', text: 'Busca en el catálogo y escoge el plazo. No necesitas cuenta ni contraseña.' },
-  { title: 'Consulta por WhatsApp', text: 'Un botón abre el chat con el producto y un código. Así sabemos de qué hablas desde el primer mensaje.' },
+  { title: 'Consulta por WhatsApp', text: 'Se abre el chat con el producto y un código: así sabemos de qué hablas.' },
   { title: 'Cierra con tu cliente', text: 'Confirmamos precio y disponibilidad en el chat, y la venta queda lista ahí mismo.' },
 ];
 const OPTIONS = [['30 días', '$ 37.000'], ['60 días', '$ 65.000'], ['120 días', '$ 120.000']];
@@ -42,7 +42,7 @@ export function Sale() {
       <ol className="lg:pr-8">
         {STEPS.map((s, i) => (
           <li key={s.title} className="sale-step" data-on={i === step}>
-            <h3><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => { setAuto(false); setStep(i); }} className="w-full py-3 text-left font-display text-[1.625rem] leading-[1.12] font-medium tracking-[-0.025em] text-balance">{s.title}</button></h3>
+            <h3><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => { setAuto(false); setStep(i); }} className="w-full py-3 text-left font-display text-piece text-balance">{s.title}</button></h3>
             <div className="sale-text"><p className="max-w-[36ch] overflow-hidden text-pretty text-text">{s.text}</p></div>
           </li>
         ))}
@@ -50,15 +50,15 @@ export function Sale() {
       <figure className="lg:col-span-2">
         <div ref={scene} data-step={step} role="img" aria-label="Ejemplo de una venta: eliges el plazo de Game Pass Ultimate, la consulta llega a WhatsApp con su código y respondemos que está disponible." className="sale">
           <div className="sale-pick">
-            <p className="font-display text-[1.625rem] leading-tight font-medium tracking-[-0.025em] text-ink md:text-[2rem]">Game Pass Ultimate</p>
-            <div className="mt-6 grid gap-2.5 sm:grid-cols-3">{OPTIONS.map(([term, price], i) => <span key={term} className={`tnum flex justify-between gap-3 rounded-2xl border px-4 py-3 sm:block ${i ? 'border-line-strong' : 'border-brand bg-brand-wash text-ink'}`}><span className="block text-muted">{term}</span><span className="block font-medium text-ink sm:mt-0.5 sm:text-lg">{price}</span></span>)}</div>
-            <span className="sale-press mt-6 inline-flex h-13 items-center gap-2.5 rounded-full bg-ink px-6 font-medium text-white"><IconBrandWhatsapp size={21} aria-hidden />Consultar por WhatsApp</span>
+            <p className="font-display text-piece text-ink">Game Pass Ultimate</p>
+            <div className="mt-6 grid gap-2.5 sm:grid-cols-3">{OPTIONS.map(([term, price], i) => <span key={term} className={`tnum flex justify-between gap-3 rounded-2xl border px-4 py-3 sm:block ${i ? 'border-line-strong' : 'border-brand bg-brand-wash text-ink'}`}><span className="block text-muted">{term}</span><span className="block font-medium text-ink sm:mt-0.5">{price}</span></span>)}</div>
+            <span className="sale-press mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 font-medium text-white"><IconBrandWhatsapp size={20} aria-hidden />Consultar por WhatsApp</span>
           </div>
           <div className="sale-chat">
             <div className="say say-mine sale-ask">
               <p>Hola ATHENEA+. Me interesa esto (consulta <span className="font-semibold text-cyan">K7M2XQ4P</span>):</p>
-              <p className="tnum">• 1 x Game Pass Ultimate (30 días): $ 37.000</p>
-              <IconChecks size={21} aria-hidden className="sale-read mt-1 ml-auto" />
+              <p className="tnum">• 1 x Game Pass Ultimate (30 días): {'$\u00a037.000'}</p>
+              <IconChecks size={20} aria-hidden className="sale-read mt-1 ml-auto" />
             </div>
             <div className="say say-theirs sale-reply">
               <p>¡Hola! Ya veo tu consulta K7M2XQ4P. Está disponible, ¿te lo dejo listo?</p>
