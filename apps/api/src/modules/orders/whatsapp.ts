@@ -18,5 +18,3 @@ export function orderMessage(order: { code: string; customerName: string | null;
     ...(order.note ? [`Nota: ${order.note}`] : []),
   ].join('\n');
 }
-
-export const whatsappUrl = (phone: string, message: string) => `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;

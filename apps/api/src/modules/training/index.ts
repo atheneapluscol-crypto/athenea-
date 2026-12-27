@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Post, Put } from '@nestjs/common';
-import { CourseInput, LessonInput, ReorderInput } from '@athenea/contracts';
+import { CourseInput, LessonInput, LiveSessionCreate, LiveSessionInput, ReorderInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { MediaModule } from '../media/index.js';
+import { LiveService } from './live.service.js';
 import { TrainingService } from './training.service.js';
 
 @Controller('training')
@@ -28,6 +29,21 @@ class AdminTrainingController {
   @Delete('lessons/:id') @HttpCode(204) removeLesson(@Param('id', uuid) id: string) { return this.training.removeLesson(id); }
 }
 
-@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController], providers: [TrainingService], exports: [TrainingService] })
+@Controller('training/live') @Access('public')
+class LiveController {
+  constructor(private readonly live: LiveService) {}
+  @Get() @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE) list() { return this.live.listJson(); }
+}
+
+@Controller('admin/training/live') @Access('admin')
+class AdminLiveController {
+  constructor(private readonly live: LiveService) {}
+  @Get() list() { return this.live.adminList(); }
+  @Post() create(@Body(zod(LiveSessionCreate)) body: z.output<typeof LiveSessionCreate>) { return this.live.create(body); }
+  @Put(':id') update(@Param('id', uuid) id: string, @Body(zod(LiveSessionInput)) body: z.output<typeof LiveSessionInput>) { return this.live.update(id, body); }
+  @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.live.remove(id); }
+}
+
+@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController, LiveController, AdminLiveController], providers: [TrainingService, LiveService], exports: [TrainingService] })
 export class TrainingModule {}
 export { TrainingService };

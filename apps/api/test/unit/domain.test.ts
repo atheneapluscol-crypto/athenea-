@@ -3,7 +3,8 @@ import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contract
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
-import { orderMessage, whatsappUrl } from '../../src/modules/orders/whatsapp.js';
+import { orderMessage } from '../../src/modules/orders/whatsapp.js';
+import { whatsappUrl } from '../../src/platform/text.js';
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
 import { CacheService } from '../../src/platform/cache.service.js';
 import { loadConfig } from '../../src/platform/config.js';

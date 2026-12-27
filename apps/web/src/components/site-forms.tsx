@@ -104,8 +104,9 @@ function Tools({ site }: Props) {
         <Input aria-label={`Título ${i + 1}`} aria-invalid={errors[`${i}.title`] ? true : undefined} maxLength={120} placeholder="Título" className="font-medium" value={t.title} onChange={(e) => set({ title: e.target.value })} />
         <Textarea aria-label={`Descripción ${i + 1}`} maxLength={2000} placeholder="Para qué sirve (opcional)" className="min-h-16" value={t.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
         <div className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-          <Select aria-label={`Al pulsar ${i + 1}`} value={t.action.type} onChange={(e) => set({ action: e.target.value === 'url' ? { type: 'url', url: '' } : { type: 'whatsapp', message: '' } })}><option value="url">Abre un enlace</option><option value="whatsapp">Escribe por WhatsApp</option></Select>
+          <Select aria-label={`Al pulsar ${i + 1}`} value={t.action.type} onChange={(e) => set({ action: { url: { type: 'url' as const, url: '' }, whatsapp: { type: 'whatsapp' as const, message: '' }, referral: { type: 'referral' as const } }[e.target.value as typeof t.action.type] })}><option value="url">Abre un enlace</option><option value="whatsapp">Escribe por WhatsApp</option><option value="referral">Registro de referidos</option></Select>
           {t.action.type === 'url' ? <Input aria-label={`Enlace ${i + 1}`} aria-invalid={errors[`${i}.action.url`] ? true : undefined} type="url" placeholder="https://forms.gle/…" value={t.action.url} onChange={(e) => set({ action: { type: 'url', url: e.target.value } })} />
+            : t.action.type === 'referral' ? <p className="self-center text-muted">Lleva al formulario de la página. Los registros llegan a Referidos.</p>
             : <Input aria-label={`Mensaje ${i + 1}`} aria-invalid={errors[`${i}.action.message`] ? true : undefined} maxLength={500} placeholder="Hola, quiero agendar una capacitación" value={t.action.message} onChange={(e) => set({ action: { type: 'whatsapp', message: e.target.value } })} />}
         </div></>}
     </ListEditor>{bar}</>;

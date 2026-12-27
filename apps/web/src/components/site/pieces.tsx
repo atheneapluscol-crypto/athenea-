@@ -31,6 +31,19 @@ export const Sheets = ({ className }: { className?: string }) => (
   </svg>
 );
 
+/** El día de una sesión: una hoja de calendario tallada como las figuras. */
+export const DayLeaf = ({ day, weekday, month, className }: { day: number; weekday: string; month: string; className?: string }) => (
+  <svg viewBox="0 0 200 200" aria-hidden className={className} style={{ fontFamily: 'var(--font-grotesk), sans-serif', fontWeight: 500 }}>
+    <path d="M14 34H186L176 44H24z" fill="#1fe0f8" /><path d="M186 34V188L176 178V44z" fill="#0073e5" /><path d="M186 188H14L24 178H176z" fill="#0a4f9e" /><path d="M14 188V34L24 44V178z" fill="#14b4f4" />
+    <path d="M24 44H176V178H24z" fill="#fff" /><path d="M176 82V178H70z" fill="#e4f5fd" />
+    <path d="M24 44H176V84H24z" fill="#0a8fea" /><path d="M24 44H176L24 84z" fill="#0b7fdc" />
+    {[62, 126].map((x) => <g key={x}><path d={`M${x} 16H${x + 6}V56H${x}z`} fill="#6df1ff" /><path d={`M${x + 6} 16H${x + 12}V56H${x + 6}z`} fill="#0766bd" /></g>)}
+    <text x="100" y="73" textAnchor="middle" fontSize="22" fill="#fff">{month.slice(0, 3)}</text>
+    <text x="100" y="144" textAnchor="middle" fontSize="66" letterSpacing="-3" fill="#0b1a35">{day}</text>
+    <text x="100" y="168" textAnchor="middle" fontSize="19" fill="#2c4a75">{weekday}</text>
+  </svg>
+);
+
 type Width = 2 | 3 | 4 | 6;
 export const WIDTH = { 2: 'lg:col-span-2', 3: 'lg:col-span-3', 4: 'sm:max-lg:col-span-2 lg:col-span-4', 6: 'sm:max-lg:col-span-2 lg:col-span-6' };
 /** Ver `fills`. */

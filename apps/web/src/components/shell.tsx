@@ -1,6 +1,6 @@
 'use client';
 import {
-  IconActivity, IconBook2, IconBrandWhatsapp, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconUsers, IconWorld, IconX, type Icon,
+  IconActivity, IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconUserPlus, IconUsers, IconWorld, IconX, type Icon,
 } from '@tabler/icons-react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { SessionUser } from '@athenea/contracts';
@@ -41,12 +41,14 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     { label: 'Negocio', items: [
       { href: '/panel', label: 'Resumen', icon: IconHome },
       { href: '/panel/consultas', label: 'Consultas', icon: IconBrandWhatsapp, badge: data?.orders.NEW, badgeLabel: 'nuevas' },
+      { href: '/panel/referidos', label: 'Referidos', icon: IconUserPlus, badge: data?.referrals.NEW, badgeLabel: 'nuevos' },
       { href: '/panel/productos', label: 'Productos', icon: IconPackage, badge: data?.products.DRAFT, badgeLabel: 'por revisar' },
       { href: '/panel/categorias', label: 'Categorías', icon: IconCategory },
       { href: '/panel/carga', label: 'Carga masiva', icon: IconFileSpreadsheet },
     ] },
     { label: 'Contenido', items: [
       { href: '/panel/capacitaciones', label: 'Capacitaciones', icon: IconBook2 },
+      { href: '/panel/sesiones', label: 'Sesiones en línea', icon: IconCalendarEvent },
       { href: '/panel/sitio/portada', label: 'Página web', icon: IconWorld },
     ] },
     { label: 'Sistema', items: [

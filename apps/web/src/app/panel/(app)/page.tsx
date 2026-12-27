@@ -24,6 +24,7 @@ export default function Overview() {
     { label: 'Vendido en 30 días', value: data && cop(data.last30Days.soldTotal), note: 'Consultas marcadas como vendidas', href: '/panel/consultas?estado=COMPLETED' },
   ];
   const pending = p ? [
+    { n: data!.referrals.NEW, text: plural(data!.referrals.NEW, 'referido por contactar', 'referidos por contactar'), href: '/panel/referidos?estado=NEW' },
     { n: p.DRAFT, text: plural(p.DRAFT, 'producto espera tu revisión', 'productos esperan tu revisión'), href: '/panel/productos?estado=DRAFT' },
     { n: p.noImage, text: plural(p.noImage, 'producto no tiene imagen', 'productos no tienen imagen'), href: '/panel/productos?falta=no_image' },
     { n: p.noPrice, text: plural(p.noPrice, 'producto dice "Consultar" en vez de precio', 'productos dicen "Consultar" en vez de precio'), href: '/panel/productos?falta=no_price' },
@@ -69,7 +70,7 @@ export default function Overview() {
               <ul className="divide-y divide-line border-y border-line">
                 {pending.map((x) => <li key={x.href}><Link href={x.href} className="flex items-center justify-between gap-3 py-2.5 text-text hover:text-brand">{x.text}<IconChevronRight size={16} className="shrink-0 text-muted" aria-hidden /></Link></li>)}
               </ul>
-            ) : <p className="text-muted">{p ? 'Todo el catálogo está completo.' : ' '}</p>}
+            ) : <p className="text-muted">{p ? 'No hay nada pendiente.' : ' '}</p>}
           </section>
           {top.length ? (
             <section>

@@ -1,15 +1,12 @@
-import { randomInt } from 'node:crypto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderInput, OrderQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
+import { shortCode, whatsappUrl } from '../../platform/text.js';
 import { CatalogService } from '../catalog/index.js';
 import { SiteService } from '../site/index.js';
-import { orderMessage, orderTotal, whatsappUrl } from './whatsapp.js';
+import { orderMessage, orderTotal } from './whatsapp.js';
 
-// Sin 0/O ni 1/I/L: el código se dicta y se escribe a mano
-const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-export const orderCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 const WITH_ITEMS = { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' as const } } };
 const plain = <T extends { total: bigint }>(order: T) => ({ ...order, total: Number(order.total) });
 
@@ -32,7 +29,7 @@ export class OrdersService {
       const { customerName, customerPhone, note, idempotencyKey } = input;
       try {
         order = await this.db.order.create({
-          data: { code: orderCode(), idempotencyKey, customerName, customerPhone, note, total: orderTotal(items), items: { create: items } },
+          data: { code: shortCode(), idempotencyKey, customerName, customerPhone, note, total: orderTotal(items), items: { create: items } },
           include: WITH_ITEMS,
         });
       } catch (error) {

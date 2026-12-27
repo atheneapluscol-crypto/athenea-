@@ -357,6 +357,66 @@ describe('capacitaciones', () => {
   });
 });
 
+describe('sesiones en línea', () => {
+  const session = { title: 'Cómo vender streaming', startsAt: '2099-01-07T19:00:00-05:00', minutes: 60, joinUrl: 'https://meet.google.com/abc-defg-hij' };
+
+  it('el dueño la programa y aparece sin cuenta; repetirla crea una por semana a la misma hora', async () => {
+    const { cookie } = await h.admin();
+    expect((await h.call('GET', '/training/live')).body).toEqual([]);
+    expect((await h.call('POST', '/admin/training/live', { cookie, body: { ...session, weeks: 3 } })).body).toHaveLength(3);
+    const list = (await h.call('GET', '/training/live')).body;
+    expect(list.map((s: { startsAt: string }) => s.startsAt)).toEqual(['2099-01-08T00:00:00.000Z', '2099-01-15T00:00:00.000Z', '2099-01-22T00:00:00.000Z']);
+    expect(list[0]).toMatchObject({ title: session.title, minutes: 60, joinUrl: session.joinUrl, host: null });
+    expect((await h.call('PUT', `/admin/training/live/${list[0].id}`, { cookie, body: { ...session, title: 'Nuevo título' } })).status).toBe(200);
+    expect((await h.call('DELETE', `/admin/training/live/${list[1].id}`, { cookie })).status).toBe(204);
+    expect((await h.call('GET', '/training/live')).body.map((s: { title: string }) => s.title)).toEqual(['Nuevo título', session.title]);
+  });
+
+  it('lo muy viejo sale de la página pero no del panel, y valida la fecha y el enlace', async () => {
+    const { cookie } = await h.admin(), day = 86_400_000, at = (days: number) => new Date(Date.now() + days * day).toISOString();
+    for (const [title, days] of [['ayer', -2], ['vieja', -60], ['luego', 9], ['pronto', 1]] as const) await h.call('POST', '/admin/training/live', { cookie, body: { ...session, title, startsAt: at(days) } });
+    const names = (rows: { title: string }[]) => rows.map((s) => s.title);
+    expect(names((await h.call('GET', '/training/live')).body)).toEqual(['ayer', 'pronto', 'luego']);
+    expect(names((await h.call('GET', '/admin/training/live', { cookie })).body)).toEqual(['pronto', 'luego', 'ayer', 'vieja']);
+    for (const bad of [{ startsAt: 'mañana' }, { startsAt: '2099-01-07T19:00' }, { joinUrl: 'javascript:alert(1)' }, { minutes: 0 }, { weeks: 99 }]) expect((await h.call('POST', '/admin/training/live', { cookie, body: { ...session, ...bad } })).status).toBe(400);
+  });
+});
+
+describe('referidos', () => {
+  const referral = { referrerName: 'Ana', referrerPhone: '300 111 2233', name: 'Luis', phone: '+57 310 222 3344', city: 'Cali', consent: true };
+
+  it('se registra sin cuenta, y repetirlo a la vez no crea otro', async () => {
+    const sent = await Promise.all(Array.from({ length: 8 }, () => h.call('POST', '/referrals', { body: referral })));
+    expect(new Set(sent.map((r) => r.status))).toEqual(new Set([201]));
+    expect(new Set(sent.map((r) => r.body.code)).size).toBe(1);
+    expect(sent.filter((r) => !r.body.already)).toHaveLength(1);
+    expect(new URL(sent[0]!.body.whatsappUrl).searchParams.get('text')).toBe(`Hola ATHENEA+, soy Ana. Registré a Luis como referido (código ${sent[0]!.body.code}).`);
+    expect(await h.db.referral.count()).toBe(1);
+  });
+
+  it('exige permiso y teléfonos válidos y distintos', async () => {
+    for (const bad of [{ consent: false }, { consent: undefined }, { phone: '123' }, { phone: referral.referrerPhone }, { name: ' ' }]) expect((await h.call('POST', '/referrals', { body: { ...referral, ...bad } })).status).toBe(400);
+    expect(await h.db.referral.count()).toBe(0);
+  });
+
+  it('el dueño ve quién registró primero a la misma persona, la busca, la avanza y la borra', async () => {
+    const { cookie } = await h.admin();
+    const first = (await h.call('POST', '/referrals', { body: referral })).body;
+    const second = (await h.call('POST', '/referrals', { body: { ...referral, referrerName: 'Beto', referrerPhone: '3009998877' } })).body;
+    // A quien registra no se le cuenta que ya estaba: es un dato de otra persona
+    expect(second.already).toBe(false);
+    const list = (await h.call('GET', '/admin/referrals', { cookie })).body;
+    expect(list.items.map((r: { code: string; first: { referrerName: string } | null }) => [r.code, r.first?.referrerName ?? null])).toEqual([[second.code, 'Ana'], [first.code, null]]);
+    expect((await h.call('GET', `/admin/referrals?q=${encodeURIComponent('310 222')}`, { cookie })).body.total).toBe(2);
+    expect((await h.call('GET', '/admin/referrals?q=beto', { cookie })).body.total).toBe(1);
+    expect((await h.call('PATCH', `/admin/referrals/${list.items[0].id}`, { cookie, body: { status: 'JOINED' } })).status).toBe(200);
+    expect((await h.call('GET', '/admin/referrals?status=JOINED', { cookie })).body).toMatchObject({ total: 1, counts: { NEW: 1, JOINED: 1 } });
+    expect((await h.call('GET', '/admin/dashboard', { cookie })).body.referrals.NEW).toBe(1);
+    expect((await h.call('DELETE', `/admin/referrals/${list.items[1].id}`, { cookie })).status).toBe(204);
+    expect(await h.db.referral.count()).toBe(1);
+  });
+});
+
 describe('panel', () => {
   it('edita el sitio, valida y deja rastro sin guardar valores', async () => {
     const { cookie } = await h.admin();

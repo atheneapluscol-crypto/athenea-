@@ -35,11 +35,12 @@ class BackofficeController {
   @Get('dashboard')
   async dashboard() {
     const since = new Date(Date.now() - 30 * 86_400_000);
-    const [products, noPrice, noImage, orders, last30, sales, top] = await Promise.all([
+    const [products, noPrice, noImage, orders, referrals, last30, sales, top] = await Promise.all([
       this.db.product.groupBy({ by: ['status'], _count: true }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, variants: { some: { price: null } } } }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, imageUrls: { isEmpty: true } } }),
       this.db.order.groupBy({ by: ['status'], _count: true }),
+      this.db.referral.groupBy({ by: ['status'], _count: true }),
       this.db.order.count({ where: { createdAt: { gte: since } } }),
       this.db.order.aggregate({ where: { status: 'COMPLETED', createdAt: { gte: since } }, _sum: { total: true }, _count: true }),
       this.db.$queryRaw<{ name: string; count: number }[]>`
@@ -50,6 +51,7 @@ class BackofficeController {
     return {
       products: { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0, ...counts(products), noPrice, noImage },
       orders: { NEW: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0, ...counts(orders) },
+      referrals: { NEW: 0, CONTACTED: 0, JOINED: 0, DISCARDED: 0, ...counts(referrals) },
       last30Days: { orders: last30, sold: sales._count, soldTotal: Number(sales._sum.total ?? 0), topProducts: top },
     };
   }

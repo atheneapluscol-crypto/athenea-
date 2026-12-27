@@ -33,6 +33,13 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ReferralStatus {
+  NEW
+  CONTACTED
+  JOINED
+  DISCARDED
+}
+
 model User {
   id           String          @id @default(uuid(7)) @db.Uuid
   email        String          @unique
@@ -177,6 +184,39 @@ model Lesson {
 
   @@index([courseId, position])
   @@map("lessons")
+}
+
+model LiveSession {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  title       String
+  description String?
+  host        String?
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  minutes     Int
+  joinUrl     String?  @map("join_url")
+
+  @@index([startsAt])
+  @@map("live_sessions")
+}
+
+model Referral {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  code          String         @unique
+  referrerName  String         @map("referrer_name")
+  referrerPhone String         @map("referrer_phone")
+  name          String
+  phone         String
+  city          String?
+  note          String?
+  status        ReferralStatus @default(NEW)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // El mismo distribuidor no registra dos veces a la misma persona. Dos distintos sí pueden: el dueño ve quién fue primero
+  @@unique([referrerPhone, phone])
+  @@index([phone, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("referrals")
 }
 
 model Order {

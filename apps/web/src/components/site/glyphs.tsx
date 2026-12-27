@@ -11,7 +11,7 @@ const NAMES: [RegExp, Piece][] = [
   [/tienda|celular|comput|hogar|producto|sonido|video|conectividad|foto|electro|ilumina|auto|deporte/, 'parcel'],
   [/referid|equipo|distribuidor/, 'network'],
   [/digital|stream|licenc|combo|musica|diseno|inteligencia|antivirus|apk/, 'screen'],
-  [/especial/, 'stars'],
+  [/especial/, 'diamond'],
   [/whatsapp|client|vend|venta/, 'bubble'],
 ];
 /** La figura que corresponde a un nombre. Lo que no reconoce lleva la que se pida; si no, la estrella del logo. */

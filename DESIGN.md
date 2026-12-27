@@ -38,6 +38,8 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - **Catálogo:** árbol de categorías a la izquierda en computador, dos filas de pastillas en celular. La tarjeta enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña.
 - **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y WhatsApp. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
 - **Capacitaciones** (`pieces.tsx`, `library.tsx`): cada una es un mosaico con su ficha en azul y, alrededor, los videos de noche y las guías en claro. El video es una pantalla con el bisel de las figuras; la guía, unas hojas.
+- **Sesiones en línea** (`live.tsx`): el mes a la izquierda y, a la derecha, la sesión señalada de noche con su hoja de calendario (`DayLeaf`), y debajo las que siguen. Elegir en el mes o en la lista cambia la ficha; en celular, además, lleva hasta ella. Siempre en hora de Colombia, y lo dice. La portada muestra solo la próxima. Sin sesiones, no hay calendario.
+- **Referidos** (`referral.tsx`): un formulario en dos partes, tú y la persona que presentas. Sin cuenta: los datos de quien registra quedan en su navegador. Al terminar, el mismo sitio muestra el código.
 - **Una pieza por dentro** (`stage.tsx`, `lesson.tsx`): cada video o guía tiene su propia dirección, para compartirla por WhatsApp. A la izquierda qué es y un botón; a la derecha la pieza en grande. El video crece al reproducirlo. La guía en PDF muestra sus propias hojas en abanico y se lee a pantalla completa (`pdf.tsx`), nunca en el visor gris del navegador ni como una hoja larga metida en la página. La guía escrita se lee enseguida, con un espacio por título.
 - **Textos y preguntas:** líneas finas, no tarjetas ni figuras. Una descripción larga se pliega por títulos; quedan abiertos el primero y los que llevan a un formulario.
 
@@ -69,6 +71,7 @@ El lema de la portada es parte del dibujo del logo y se mide con él.
 - Cada pieza se escribe en su estado final; la animación solo dice de dónde viene. Sin animación, la portada aparece armada.
 - La entrada (`hw-*`) dura unos 5 s, corre una vez por carga y no se repite al volver desde otra página.
 - Después la portada sigue viva (`hv-*`, en elementos con clase `live`): la luz va de la estrella al "+", las señales corren por la cuadrícula y el fondo respira. Es sutil y lenta, nunca un video ni la entrada repetida.
+- Alrededor del logo, las seis primeras líneas de negocio con su figura (`NODES`). En computador caen en cruces de la cuadrícula y muestran su nombre al señalarlas; en celular forman un arco sobre el logo. Son un atajo al catálogo, no botones: sin caja ni borde. Ninguna usa la estrella, que es del logo.
 - Esa vida va en capas propias, solo con `transform` y `opacity`, fuera del SVG del logo: animar dentro del SVG costaba casi el triple. Se detiene al salir de la vista y no existe con movimiento reducido.
 - `public/brand/wordmark.svg` es el mismo logo sin animación. Si cambia uno, cambia el otro.
 

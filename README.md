@@ -13,6 +13,7 @@ El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 
 - **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. No tiene cuenta ni inicia sesión, tampoco para las capacitaciones.
 - Ve el servicio que quiere vender y lo consulta por WhatsApp. **La venta se cierra en WhatsApp**, no en la página.
+- **Referido** = alguien que quiere vender y llega presentado por un distribuidor (`/referidos`). El mismo distribuidor no puede presentar dos veces a la misma persona; si lo hacen dos distintos, el panel dice quién fue el primero.
 - El equipo de desarrollo sube los productos de forma masiva; el dueño los revisa uno por uno y edita lo que haga falta.
 
 ## Arrancar
@@ -116,7 +117,8 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | `identity` | Sesiones y cuentas del panel |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
-| `training` | Capacitaciones: videos (YouTube o Bunny) y guías (PDF o texto) |
+| `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto) y sesiones en línea |
+| `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Pedido y mensaje de WhatsApp |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |

@@ -2,6 +2,7 @@ import { IconPlus } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Hero } from '@/components/site/hero';
+import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
 import { Arrow, Foot, H2, Search, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure } from '@/components/site/pieces';
@@ -9,7 +10,7 @@ import { Sale } from '@/components/site/sale';
 import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
-import { getCategories, getCourses, getSite, sellable } from '@/lib/public-api';
+import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
 import { courseMeta } from '@/lib/training';
 
 // La portada se sirve ya hecha y se rehace, como mucho, cada 5 minutos: si el dueño guarda algo, la API avisa y es al instante
@@ -25,6 +26,8 @@ const SECTION = 'py-24 md:py-32';
 /** Del título a lo suyo, la misma distancia en todas. */
 const BODY = 'mt-10 md:mt-14';
 
+const TOOL = 'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-current';
+
 const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
   <details name="preguntas" className="border-t border-line">
     <summary className="flex items-start justify-between gap-6 py-5.5 font-display text-item text-ink transition-colors duration-200 hover:text-brand md:py-6">{plain(faq.question)}<IconPlus size={20} aria-hidden className="h-[1lh] shrink-0 text-muted" /></summary>
@@ -33,7 +36,7 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 );
 
 export default async function Home() {
-  const [site, categories, courses] = await Promise.all([getSite(), getCategories(), getCourses()]);
+  const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
   const { hero, contact, faqs, tools } = site;
   const featured = courses.filter((c) => c.lessons.length).slice(0, 4);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
@@ -43,7 +46,7 @@ export default async function Home() {
 
   return (
     <>
-      <Hero hero={hero} whatsapp={contact.whatsapp} />
+      <Hero hero={hero} whatsapp={contact.whatsapp} lines={lines} />
 
       {hero.bannerUrl ? (
         <Wrap className="pt-10 md:pt-16">
@@ -77,7 +80,8 @@ export default async function Home() {
         <section className="learn relative isolate overflow-hidden bg-azure pt-24 text-white lg:pb-32 md:pt-32" aria-labelledby="capacitaciones">
           <Wrap>
             <H2 id="capacitaciones" className="text-white">Aprende a vender, gratis</H2>
-            <p className="mt-4 max-w-[52ch] text-lead text-pretty text-white/85 md:mt-5">Videos y guías abiertos para todos los distribuidores, sin registro.</p>
+            <p className="mt-4 max-w-[52ch] text-lead text-pretty text-white/85 md:mt-5">Sesiones en línea, videos y guías abiertos para todos los distribuidores, sin registro.</p>
+            <NextLive sessions={sessions} made={Date.now()} />
             <ul className={`learn-list ${BODY} border-b border-white/20 lg:w-[calc(66.666%-1.75rem)]`}>
               {featured.map((course) => (
                 <li key={course.id} className="border-t border-white/20">
@@ -88,7 +92,7 @@ export default async function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/capacitaciones" className={siteButton('white', 'group mt-9')}>Ver todos los videos y guías<Arrow /></Link>
+            <Link href="/capacitaciones" className={siteButton('white', 'group mt-9')}>Ver todas las capacitaciones<Arrow /></Link>
           </Wrap>
           <div aria-hidden className="learn-figures">{featured.map((course) => <CourseFigure key={course.id} course={course} className="learn-figure" />)}</div>
         </section>
@@ -102,9 +106,11 @@ export default async function Home() {
             <ul className={`board ${BODY}`}>
               {tools.map((tool, i) => (
                 <li key={i} className="group relative flex min-h-44 flex-col p-6 lg:min-h-72 lg:p-8">
-                  <h3 className="max-w-[20ch] font-display text-item text-balance"><a href={tool.action.type === 'url' ? tool.action.url : whatsappLink(contact.whatsapp, tool.action.message)} target="_blank" rel="noopener" className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-current">{sentenceCase(plain(tool.title))}</a></h3>
+                  <h3 className="max-w-[20ch] font-display text-item text-balance">{tool.action.type === 'referral'
+                    ? <Link href="/referidos" className={TOOL}>{sentenceCase(plain(tool.title))}</Link>
+                    : <a href={tool.action.type === 'url' ? tool.action.url : whatsappLink(contact.whatsapp, tool.action.message)} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
                   {tool.description ? <p className="mt-3 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
-                  <Foot out>{tool.action.type === 'url' ? 'Abrir' : 'Pedir por WhatsApp'}</Foot>
+                  <Foot out={tool.action.type !== 'referral'}>{{ url: 'Abrir', whatsapp: 'Pedir por WhatsApp', referral: 'Registrar' }[tool.action.type]}</Foot>
                 </li>
               ))}
             </ul>

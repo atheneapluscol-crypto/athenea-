@@ -73,6 +73,13 @@ const board = (): Face[] => {
   const sheet = box(46, 48, 154, 172), row = (y: number, end: number) => face(box(82, y, end, y + 9), '#8fc6ee');
   return [...slab(box(26, 28, 174, 192), 11, '#0766bd'), face(sheet, '#eefaff'), face([[154, 48], [154, 172], [46, 172]], '#d9f1fc'), ...[70, 102, 134].flatMap((y) => gem(65, y + 5, 10, 8, 0.6)), row(70, 140), row(102, 128), row(134, 140), ...slab([[72, 14], [128, 14], [138, 44], [62, 44]], 8)];
 };
+const diamond = (): Face[] => {
+  const tl: Point = [54, 34], tm: Point = [100, 34], tr: Point = [146, 34], l: Point = [10, 84], a: Point = [64, 84], b: Point = [136, 84], r: Point = [190, 84], tip: Point = [100, 180];
+  return [
+    face([tl, a, l], '#6df1ff'), face([tl, tm, a], '#1fe0f8'), face([tm, b, a], '#b9f6ff'), face([tm, tr, b], '#14a5ef'), face([tr, r, b], '#0a8fea'),
+    face([l, a, tip], '#14b4f4'), face([a, b, tip], '#0a8fea'), face([b, r, tip], '#0766bd'),
+  ];
+};
 const cap = (): Face[] => {
   const back: Point = [100, 26], right: Point = [192, 70], front: Point = [100, 114], left: Point = [8, 70], top: Point = [100, 66];
   return [
@@ -83,7 +90,7 @@ const cap = (): Face[] => {
 };
 const PIECES = {
   signal: { faces: signal() }, coin: { faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
-  pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, stars: { faces: [...star(88, 108, 86), ...star(166, 38, 32)] }, star: { faces: star(100, 100, 92) },
+  pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, diamond: { faces: diamond() }, star: { faces: star(100, 100, 92) },
   bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() },
 } satisfies Record<string, { faces: Face[]; mark?: string }>;
 export type Piece = keyof typeof PIECES;

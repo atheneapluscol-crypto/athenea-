@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!result?.items.length || products.length >= result.total) break;
   }
   return [
-    '', '/catalogo', ...(courses.length ? ['/capacitaciones'] : []),
+    '', '/catalogo', ...(courses.length ? ['/capacitaciones'] : []), '/referidos',
     ...flat(categories).filter((c) => c.productCount > 0).map((c) => `/categoria/${c.slug}`),
     ...courses.flatMap((c) => [`/capacitaciones/${c.slug}`, ...c.lessons.map((l) => lessonPath(c, l))]), ...products.map((p) => `/producto/${p.slug}`),
   ].map((path) => ({ url: SITE_URL + path }));

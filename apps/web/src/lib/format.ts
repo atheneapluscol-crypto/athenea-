@@ -35,8 +35,10 @@ export function describeAudit(method: string, path: string): string {
   }
   if (area === 'imports') return id === 'confirm' ? 'Aplicó una carga masiva' : 'Subió un archivo de productos';
   if (area === 'orders') return 'Cambió el estado de una consulta';
+  if (area === 'referrals') return method === 'DELETE' ? 'Eliminó un referido' : 'Cambió el estado de un referido';
   if (area === 'site') return `Editó ${SECTIONS[section ?? ''] ?? 'el sitio'}`;
   if (area === 'training') {
+    if (section === 'live') return `${method === 'POST' ? 'Programó' : verb} una sesión en línea`;
     if (last === 'order') return 'Reordenó los videos y las guías';
     return `${verb} ${section === 'lessons' || extra === 'lessons' ? 'un video o una guía' : 'una capacitación'}`;
   }

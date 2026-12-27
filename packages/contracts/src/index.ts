@@ -110,6 +110,30 @@ export const LessonInput = z.object({
 });
 export const ReorderInput = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
 
+/** Una sesión en línea: fecha, cuánto dura y el enlace para entrar, si ya se tiene. */
+export const LiveSessionInput = z.object({
+  title: text(160), description: optionalText(2000), host: optionalText(120),
+  startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
+  minutes: z.number().int().min(5).max(600), joinUrl: optionalUrl,
+});
+/** `weeks`: la misma sesión, a la misma hora, tantas semanas seguidas. */
+export const LiveSessionCreate = LiveSessionInput.extend({ weeks: z.number().int().min(1).max(26).default(1) });
+export interface LiveSession { id: string; title: string; description: string | null; host: string | null; startsAt: string; minutes: number; joinUrl: string | null }
+
+// ---------- Referidos ----------
+/** Un distribuidor presenta a alguien que quiere vender. Ninguno de los dos necesita cuenta. */
+export const ReferralInput = z.object({
+  referrerName: text(120), referrerPhone: Phone, name: text(120), phone: Phone,
+  city: optionalText(80), note: optionalText(500),
+  /** Ley 1581: los datos de otra persona solo se entregan con su permiso. */
+  consent: z.literal(true, 'Confirma que esa persona está de acuerdo'),
+}).refine((v) => v.phone !== v.referrerPhone, { path: ['phone'], message: 'Es el mismo número que el tuyo' });
+export const ReferralStatus = z.enum(['NEW', 'CONTACTED', 'JOINED', 'DISCARDED']);
+export const ReferralQuery = Paging.extend({ status: ReferralStatus.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
+export const ReferralPatch = z.object({ status: ReferralStatus });
+/** `already`: ese distribuidor ya había registrado a esa persona; el código es el mismo de antes. */
+export interface ReferralReceipt { code: string; already: boolean; whatsappUrl: string }
+
 // ---------- Pedidos ----------
 export const OrderInput = z.object({
   customerName: optionalText(120), customerPhone: Phone.optional(), note: optionalText(500),
@@ -133,12 +157,13 @@ export const SiteSettings = {
   }),
   faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
   legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),
-  /** Centro de gestiones: formularios y trámites, por enlace o por WhatsApp. */
+  /** Centro de gestiones: formularios y trámites, por enlace, por WhatsApp o en el registro de referidos de la página. */
   tools: z.array(z.object({
     title: text(120), description: optionalText(2000),
     action: z.discriminatedUnion('type', [
       z.object({ type: z.literal('url'), url: HttpUrl }),
       z.object({ type: z.literal('whatsapp'), message: text(500) }),
+      z.object({ type: z.literal('referral') }),
     ]),
   })).max(50),
 } as const;
