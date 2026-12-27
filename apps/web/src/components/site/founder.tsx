@@ -28,7 +28,7 @@ export function Founder() {
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible"><path d={EDGE} pathLength={1} fill="none" stroke="url(#marco-luz)" strokeWidth="7" className="founder-edge" /></svg>
         </div>
         <div>
-          <H2 id="titulo-nosotros" className="max-w-[17ch] text-balance text-white">Quién está detrás de ATHENEA+</H2>
+          <H2 id="titulo-nosotros" className="max-w-[17ch] text-balance text-white">Una visión que se convierte en oportunidades</H2>
           <blockquote className="mt-8 max-w-[38ch] font-display text-piece text-balance text-white md:mt-10">
             <p className="-indent-[0.45em]">“Mi compromiso es liderar el crecimiento de la compañía, construir alianzas estratégicas y trabajar continuamente en nuevas oportunidades que generen valor para nuestros clientes y aliados.”</p>
           </blockquote>
