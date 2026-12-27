@@ -68,10 +68,12 @@ export function PageHead({ title, description, trail = [], figure, children }: {
     <Wrap className="pt-7 md:pt-12">
       {trail.length ? <Trail items={trail} look="light" className="mb-3 md:mb-4" /> : null}
       <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
-        <div className="flex min-w-0 items-center gap-4 md:gap-5">{figure}<h1 className={`max-w-[22ch] ${headline(title, 48, 'text-ink')}`}>{title}</h1></div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-4 md:gap-5">{figure}<h1 className={`max-w-[22ch] ${headline(title, 48, 'text-ink')}`}>{title}</h1></div>
+          {description ? <p className="mt-3 max-w-[60ch] whitespace-pre-line text-lead text-pretty text-text md:mt-4">{plain(description)}</p> : null}
+        </div>
         {children}
       </div>
-      {description ? <p className="mt-4 max-w-[60ch] whitespace-pre-line text-lead text-pretty text-text">{plain(description)}</p> : null}
     </Wrap>
   );
 }

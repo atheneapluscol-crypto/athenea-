@@ -63,7 +63,7 @@ export function Hero({ hero, whatsapp, lines }: { hero: Site['hero']; whatsapp: 
       <div className="hero-grid" />
       <div className="hero-pulses">{PULSES.map(([axis, line, seconds, start]) => <i key={`${axis}${line}`} className={`live hv-pulse hv-pulse-${axis}`} style={{ '--line': line, '--for': `${seconds}s`, '--at': `${start}s` } as CSSProperties} />)}</div>
       <div className="hero-dust">{DUST.map((layer, n) => <svg key={n} className={`live hv-dust hv-dust-${n + 1}`} viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden>{layer.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.fill} opacity={d.o} />)}</svg>)}</div>
-      <div className="mx-auto flex min-h-[min(calc(100svh-2.5rem),58rem)] w-full max-w-[78rem] flex-col items-center justify-center px-6 pt-24 pb-16 text-center md:px-10">
+      <div className="mx-auto flex min-h-[min(calc(100svh-7.5rem),54rem)] w-full max-w-[78rem] flex-col items-center justify-center px-6 pt-22 pb-14 text-center md:px-10">
         {lines.length ? <Nodes lines={lines} /> : null}
         <div className="hero-stage w-full max-w-[min(64rem,128svh)]">
           <div className="hero-flash" /><i className="hero-corner" /><i className="hero-corner" /><i className="hero-corner" /><i className="hero-corner" />

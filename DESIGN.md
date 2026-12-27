@@ -27,7 +27,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Composición:** noche en la portada, la ficha del producto, cada pieza de capacitación, los referidos y el cierre; blanco en lo demás. El azul pleno (`azure`) es solo de las capacitaciones.
 
-**Cómo empieza una página** (`PageHead`): su nombre sobre blanco y enseguida el contenido, que es lo que se vino a ver. Sin franja oscura, sin figura de adorno y sin repetir un mismo encabezado. En una categoría, su figura va pequeña junto al nombre, y el buscador a la derecha.
+**Cómo empieza una página** (`PageHead`): su nombre sobre blanco y enseguida el contenido, que es lo que se vino a ver. Sin franja oscura, sin figura de adorno y sin repetir un mismo encabezado. En una categoría, su figura va pequeña junto al nombre, y el buscador a la derecha. Un título y una frase, nunca dos títulos seguidos: en Capacitaciones el calendario va justo debajo.
 
 **Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
 1. *¿Qué quieres vender?* El mosaico.

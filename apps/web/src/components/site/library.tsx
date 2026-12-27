@@ -14,7 +14,7 @@ export function Library({ courses }: { courses: CourseCard[] }) {
   const count = (k: typeof kind) => (k === 'all' ? all.length : all.filter((l) => l.kind === k).length);
   const shown = courses.map((course) => ({ course, lessons: course.lessons.filter((l) => kind === 'all' || l.kind === kind) })).filter((c) => c.lessons.length);
   return (
-    <section aria-labelledby="titulo-videos">
+    <section id="videos" aria-labelledby="titulo-videos">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-6 md:mb-10">
         <H2 inner id="titulo-videos">Videos y guías</H2>
         {count('video') && count('guide') ? (

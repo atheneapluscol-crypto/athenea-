@@ -2,11 +2,11 @@
 import type { LiveSession } from '@athenea/contracts';
 import { IconCalendarPlus, IconChevronLeft, IconChevronRight, IconVideo } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { plain } from '@/lib/copy';
 import { canJoin, countdown, dateParts, dayKey, googleCalendar, isLive, longDate, monthGrid, monthName, monthOf, shiftMonth, timeRange, upcoming } from '@/lib/live';
 import { DayLeaf } from './pieces';
-import { Arrow, H2, siteButton } from './parts';
+import { Arrow, siteButton } from './parts';
 
 const ROWS = 5;
 const WEEK = [['L', 'Lunes'], ['M', 'Martes'], ['M', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']] as const;
@@ -24,8 +24,8 @@ function useNow(made: number) {
   return now;
 }
 
-const Status = ({ session, now }: { session: LiveSession; now: number }) => (
-  <p className="flex items-center gap-2.5 font-medium text-cyan"><span aria-hidden className={`size-2 rounded-full bg-cyan ${isLive(session, now) ? 'on-air' : ''}`} />{countdown(session, now)}</p>
+const Status = ({ session, now, lead }: { session: LiveSession; now: number; lead?: ReactNode }) => (
+  <p className="flex items-center gap-2.5 font-medium text-cyan"><span aria-hidden className={`size-2 rounded-full bg-cyan ${isLive(session, now) ? 'on-air' : ''}`} />{lead}{countdown(session, now)}</p>
 );
 
 function Month({ sessions, now, chosen, choose }: { sessions: LiveSession[]; now: number; chosen: LiveSession; choose: (id: string) => void }) {
@@ -70,7 +70,7 @@ function Chosen({ session, now, node }: { session: LiveSession; now: number; nod
   return (
     <article ref={node} aria-live="polite" className="tile-night relative scroll-mt-24 isolate overflow-hidden rounded-3xl bg-night p-6 text-mist lg:p-8">
       <div className="sm:pr-44 lg:pr-60">
-        <Status session={session} now={now} />
+        <Status session={session} now={now} lead={<span className="text-mist">Sesión en línea</span>} />
         <h3 className="mt-4 max-w-[22ch] font-display text-part text-balance [overflow-wrap:anywhere] text-white">{plain(session.title)}</h3>
         <p className="tnum mt-4 text-lead text-white">{longDate(session.startsAt)}, <span className="whitespace-nowrap">{timeRange(session)}</span></p>
         {session.host ? <p className="mt-1">Con {session.host}</p> : null}
@@ -108,9 +108,8 @@ export function Live({ sessions, made }: { sessions: LiveSession[]; made: number
   const rows = all ? next : next.slice(0, ROWS);
   return (
     <section id="sesiones" aria-labelledby="titulo-sesiones" className="mb-20 md:mb-28">
-      <H2 inner id="titulo-sesiones">Sesiones en línea</H2>
-      <p className="mt-2 max-w-[60ch] text-pretty text-text">En vivo, con el equipo de ATHENEA+. Entras desde el celular o el computador y preguntas lo que quieras.</p>
-      <div className="mt-6 grid gap-5 md:mt-8 lg:grid-cols-3">
+      <h2 id="titulo-sesiones" className="sr-only">Sesiones en línea</h2>
+      <div className="grid gap-5 lg:grid-cols-3">
         <Month sessions={next} now={now} chosen={chosen} choose={choose} />
         <div className="min-w-0 lg:col-span-2">
           <Chosen session={chosen} now={now} node={tile} />

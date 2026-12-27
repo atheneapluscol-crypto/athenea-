@@ -58,7 +58,8 @@ export default async function Home() {
       ) : null}
 
       {lines.length ? (
-        <section className={SECTION} aria-labelledby="lineas">
+        // Pegada a la portada: su fondo ya separa, y así el título asoma desde el primer vistazo
+        <section className="pt-12 pb-24 md:pt-16 md:pb-32" aria-labelledby="lineas">
           <Wrap>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
