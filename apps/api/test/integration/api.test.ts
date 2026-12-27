@@ -254,7 +254,7 @@ describe('pedidos', () => {
     const { product } = await catalog();
     const res = await h.call('POST', '/orders', { body: { customerName: 'Ana', idempotencyKey: randomUUID(), total: 1, items: [{ variantId: product.variants[0].id, quantity: 3, unitPrice: 1 }] } });
     expect([res.status, res.body.total]).toEqual([201, 24000]);
-    expect(new URL(res.body.whatsappUrl).searchParams.get('text')).toContain('Total: $ 24.000');
+    expect(res.body.message).toContain('Total: $ 24.000');
   });
   it('un doble clic (10 envíos a la vez) crea un solo pedido', async () => {
     const { product } = await catalog();
@@ -278,7 +278,7 @@ describe('pedidos', () => {
     const { product, admin } = await catalog();
     const res = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items: [{ variantId: product.variants[0].id, quantity: 1 }] } });
     expect(res.status).toBe(201);
-    expect(new URL(res.body.whatsappUrl).searchParams.get('text')).toMatch(/^Hola ATHENEA\+\. Me interesa/);
+    expect(res.body.message).toMatch(/^Hola ATHENEA\+\. Me interesa/);
     // Otra de hace 10 días: cuenta en el mes, no en la semana
     const old = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items: [{ variantId: product.variants[0].id, quantity: 1 }] } });
     await h.db.order.update({ where: { code: old.body.code }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
@@ -580,7 +580,7 @@ describe('referidos', () => {
     expect(new Set(sent.map((r) => r.status))).toEqual(new Set([201]));
     expect(new Set(sent.map((r) => r.body.code)).size).toBe(1);
     expect(sent.filter((r) => !r.body.already)).toHaveLength(1);
-    expect(new URL(sent[0]!.body.whatsappUrl).searchParams.get('text')).toBe(`Hola ATHENEA+, soy Ana. Registré a Luis como referido (código ${sent[0]!.body.code}).`);
+    expect(sent[0]!.body.message).toBe(`Hola ATHENEA+, soy Ana. Registré a Luis como referido (código ${sent[0]!.body.code}).`);
     expect(await h.db.referral.count()).toBe(1);
   });
 
@@ -611,14 +611,24 @@ describe('panel', () => {
   it('edita el sitio, valida y deja rastro sin guardar valores', async () => {
     const { cookie } = await h.admin();
     const put = (key: string, body: unknown) => h.call('PUT', `/admin/site/${key}`, { cookie, body });
-    expect((await put('announcement', { enabled: true, text: 'Feliz 2027', background: '#000000', color: '#ffffff' })).status).toBe(200);
-    expect((await h.call('GET', '/site')).body.announcement.text).toBe('Feliz 2027');
-    expect((await put('announcement', { text: '' })).status).toBe(400);
+    const hero = { title: 'Feliz 2027', subtitle: null, bannerUrl: null, bannerMobileUrl: null, logoUrl: null };
+    expect((await put('hero', hero)).status).toBe(200);
+    expect((await h.call('GET', '/site')).body.hero.title).toBe('Feliz 2027');
+    expect((await put('hero', { title: '' })).status).toBe(400);
     expect((await put('__proto__', {})).status).toBe(400);
     const items = await h.db.auditLog.findMany();
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ method: 'PUT', path: '/admin/site/announcement', fields: ['enabled', 'text', 'background', 'color'] });
+    expect(items[0]).toMatchObject({ method: 'PUT', path: '/admin/site/hero', fields: Object.keys(hero) });
     expect(JSON.stringify(items)).not.toContain('Feliz');
+  });
+  it('las líneas de contacto: siempre hay una, y cada enlace es de su app', async () => {
+    const { cookie } = await h.admin();
+    const put = async (body: unknown) => (await h.call('PUT', '/admin/site/channels', { cookie, body })).status;
+    expect((await h.call('GET', '/site')).body.channels).toEqual([{ app: 'whatsapp', name: 'Soporte principal', phone: '573028219763' }]);
+    const telegram = { app: 'telegram', name: 'Soporte 1', url: 'https://t.me/soporte_uno' }, discord = { app: 'discord', name: 'Comunidad', url: 'https://discord.gg/abc-123' };
+    expect(await put([{ app: 'whatsapp', name: 'Soporte secundario', phone: '300 111 2233' }, telegram, discord])).toBe(200);
+    expect((await h.call('GET', '/site')).body.channels).toEqual([{ app: 'whatsapp', name: 'Soporte secundario', phone: '573001112233' }, telegram, discord]);
+    for (const bad of [[], [{ ...telegram, url: 'https://t.me.otro.co/soporte' }], [{ ...discord, url: 'https://t.me/soporte' }], [{ ...telegram, url: 'http://t.me/soporte' }], [{ ...telegram, app: 'signal' }]]) expect(await put(bad)).toBe(400);
   });
   it('resume el negocio y firma subidas', async () => {
     const { admin } = await catalog();

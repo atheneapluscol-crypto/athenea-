@@ -4,7 +4,6 @@ import { OrderInput, OrderQuery, TrendQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, zod } from '../../platform/http.js';
 import { CatalogModule } from '../catalog/index.js';
-import { SiteModule } from '../site/index.js';
 import { OrdersService } from './orders.service.js';
 
 export { OrdersService };
@@ -23,5 +22,5 @@ class AdminOrdersController {
   @Get('trend') trend(@Query(zod(TrendQuery)) { by }: z.output<typeof TrendQuery>) { return this.orders.trend(by); }
 }
 
-@Module({ imports: [CatalogModule, SiteModule], controllers: [OrdersController, AdminOrdersController], providers: [OrdersService], exports: [OrdersService] })
+@Module({ imports: [CatalogModule], controllers: [OrdersController, AdminOrdersController], providers: [OrdersService], exports: [OrdersService] })
 export class OrdersModule {}

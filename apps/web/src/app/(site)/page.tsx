@@ -1,13 +1,14 @@
 import { IconPlus } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Contact } from '@/components/site/channels';
 import { Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
 import { Arrow, Foot, H2, Search, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure } from '@/components/site/pieces';
 import { Sale } from '@/components/site/sale';
-import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
+import { plain, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
 import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
@@ -17,7 +18,7 @@ import { courseMeta } from '@/lib/training';
 export const revalidate = 300;
 export const metadata: Metadata = {
   title: { absolute: 'ATHENEA+ Distribuidores' }, alternates: { canonical: '/' },
-  description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por WhatsApp y capacítate gratis.',
+  description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por chat y capacítate gratis.',
 };
 
 /** Las demás preguntas se piden: quince seguidas hacen sentir que no se acaba. */
@@ -37,7 +38,7 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 
 export default async function Home() {
   const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
-  const { hero, contact, faqs, tools } = site;
+  const { hero, faqs, tools } = site;
   const featured = courses.filter((c) => c.lessons.length).slice(0, 4);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
@@ -46,7 +47,7 @@ export default async function Home() {
 
   return (
     <>
-      <Hero hero={hero} whatsapp={contact.whatsapp} lines={lines} />
+      <Hero hero={hero} lines={lines} />
 
       {hero.bannerUrl ? (
         <Wrap className="pt-10 md:pt-16">
@@ -72,7 +73,7 @@ export default async function Home() {
 
       <section className={`sale-room bg-ice ${SECTION}`} aria-labelledby="como">
         <Wrap>
-          <H2 id="como">La venta se cierra en WhatsApp</H2>
+          <H2 id="como">La venta se cierra por chat</H2>
           <div className={BODY}><Sale /></div>
         </Wrap>
       </section>
@@ -109,9 +110,11 @@ export default async function Home() {
                 <li key={i} className="group relative flex min-h-44 flex-col p-6 lg:min-h-72 lg:p-8">
                   <h3 className="max-w-[20ch] font-display text-item text-balance">{tool.action.type === 'referral'
                     ? <Link href="/referidos" className={TOOL}>{sentenceCase(plain(tool.title))}</Link>
-                    : <a href={tool.action.type === 'url' ? tool.action.url : whatsappLink(contact.whatsapp, tool.action.message)} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
+                    : tool.action.type === 'whatsapp'
+                      ? <Contact bare message={tool.action.message} className={TOOL}>{sentenceCase(plain(tool.title))}</Contact>
+                      : <a href={tool.action.url} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
                   {tool.description ? <p className="mt-3 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
-                  <Foot out={tool.action.type !== 'referral'}>{{ url: 'Abrir', whatsapp: 'Pedir por WhatsApp', referral: 'Registrar' }[tool.action.type]}</Foot>
+                  <Foot out={tool.action.type === 'url'}>{{ url: 'Abrir', whatsapp: 'Pedir por chat', referral: 'Registrar' }[tool.action.type]}</Foot>
                 </li>
               ))}
             </ul>

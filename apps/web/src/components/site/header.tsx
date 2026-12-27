@@ -1,13 +1,14 @@
 'use client';
-import { IconBrandWhatsapp, IconMenu2, IconX } from '@tabler/icons-react';
+import { IconMenu2, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Contact } from './channels';
 import { small } from '@/lib/picture';
 
 export interface NavLink { href: string; label: string }
 
-export function Header({ links, logo, whatsapp }: { links: NavLink[]; logo: string | null; whatsapp: string }) {
+export function Header({ links, logo }: { links: NavLink[]; logo: string | null }) {
   const pathname = usePathname();
   const home = pathname === '/';
   const [past, setPast] = useState(false);
@@ -34,8 +35,8 @@ export function Header({ links, logo, whatsapp }: { links: NavLink[]; logo: stri
       <div className="mx-auto flex h-16 w-full max-w-[78rem] items-center gap-6 px-5 md:px-10">
         <Link href="/" aria-label="ATHENEA+, inicio" className={`-ml-1 shrink-0 rounded p-1 transition-[opacity,transform] duration-300 ${solid ? '' : 'pointer-events-none -translate-y-1 opacity-0'}`} tabIndex={solid ? undefined : -1} aria-hidden={!solid}>{brand}</Link>
         <nav aria-label="Principal" className="ml-auto hidden items-center gap-1 lg:flex">
-          {links.map((l) => <Link key={l.href} href={l.href} aria-current={current(l.href)} className="rounded-full px-3.5 py-2 text-base text-mist transition-colors duration-200 hover:text-white aria-[current=page]:text-white">{l.label}</Link>)}
-          <a href={whatsapp} target="_blank" rel="noopener" className="ml-3 inline-flex h-10 items-center gap-2 rounded-full border border-white/25 px-4 text-base font-medium transition-colors duration-200 hover:border-white/60 hover:bg-white/8"><IconBrandWhatsapp size={20} aria-hidden />WhatsApp</a>
+          {links.map((l) => <Link key={l.href} href={l.href} aria-current={current(l.href)} className="rounded-full px-3 py-2 text-base xl:px-3.5 text-mist transition-colors duration-200 hover:text-white aria-[current=page]:text-white">{l.label}</Link>)}
+          <Contact className="ml-3 inline-flex h-10 items-center gap-2 rounded-full border border-white/25 px-4 text-base font-medium transition-colors duration-200 hover:border-white/60 hover:bg-white/8">Escríbenos</Contact>
         </nav>
         <button type="button" onClick={() => menu.current?.showModal()} aria-label="Abrir menú" className="-mr-2.5 ml-auto grid size-11 place-items-center rounded-full lg:hidden"><IconMenu2 size={24} aria-hidden /></button>
       </div>
@@ -49,7 +50,7 @@ export function Header({ links, logo, whatsapp }: { links: NavLink[]; logo: stri
           <nav aria-label="Menú" className="mt-8 flex flex-col">
             {links.map((l) => <Link key={l.href} href={l.href} onClick={close} aria-current={current(l.href)} className="border-t border-white/12 py-4 font-display text-piece last:border-b aria-[current=page]:text-cyan">{l.label}</Link>)}
           </nav>
-          <a href={whatsapp} target="_blank" rel="noopener" className="mt-auto inline-flex h-12 items-center justify-center gap-2 rounded-full bg-cyan font-medium text-night"><IconBrandWhatsapp size={20} aria-hidden />Escribir por WhatsApp</a>
+          <Contact className="mt-auto inline-flex h-12 items-center justify-center gap-2 rounded-full bg-cyan font-medium text-night">Escríbenos</Contact>
         </div>
       </dialog>
     </header>

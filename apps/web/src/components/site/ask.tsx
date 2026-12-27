@@ -1,11 +1,12 @@
 'use client';
-import type { ProductDetail } from '@athenea/contracts';
-import { IconBrandWhatsapp, IconCircleCheck, IconMinus, IconPlus } from '@tabler/icons-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { OrderReceipt, ProductDetail } from '@athenea/contracts';
+import { IconChevronDown, IconCircleCheck, IconMessageCircle, IconMinus, IconPlus } from '@tabler/icons-react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
 import { cop } from '@/lib/format';
 import { daysOf, monthly, optionLabel, splitOptions } from '@/lib/product';
+import { Contact, useChannels } from './channels';
 import { siteButton } from './parts';
 
 // randomUUID solo existe en https y localhost; así también funciona al probar desde un celular en la red local
@@ -17,12 +18,13 @@ const Legend = ({ children }: { children: string }) => <legend className="mb-2.5
 
 type Variant = ProductDetail['variants'][number];
 
-/** Precio según lo elegido, y la consulta que abre WhatsApp con el mensaje y el código ya escritos. */
-export function Ask({ variants, optionName, fallback }: { variants: Variant[]; optionName: string | null; fallback: string }) {
+/** Precio según lo elegido, y la consulta: se elige la línea y el chat se abre con el mensaje y el código. `about`: lo que se escribe sin consulta de por medio. */
+export function Ask({ variants, optionName, about }: { variants: Variant[]; optionName: string | null; about: string }) {
   const [chosen, setChosen] = useState(() => (variants.find((v) => v.available) ?? variants[0])?.id);
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<'idle' | 'sending' | { error: string }>('idle');
   const [bar, setBar] = useState(false);
+  const { ask } = useChannels();
   const key = useRef<string>(undefined);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -40,21 +42,26 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
     return () => watch.disconnect();
   }, [any]);
 
-  async function send() {
-    if (!variant?.available) return;
+  /** La consulta se registra al elegir la línea, no antes. Repetirla sin cambiar nada conserva el mismo código. */
+  async function prepare() {
     setState('sending');
     key.current ??= uuid();
     try {
-      const { whatsappUrl } = await api<{ whatsappUrl: string }>('/orders', { method: 'POST', body: { idempotencyKey: key.current, items: [{ variantId: variant.id, quantity }] } });
-      window.location.assign(whatsappUrl);
-      setTimeout(() => setState('idle'), 1500);
+      const { message } = await api<OrderReceipt>('/orders', { method: 'POST', body: { idempotencyKey: key.current, items: [{ variantId: chosen, quantity }] } });
+      setState('idle');
+      return message;
     } catch (error) {
       setState({ error: error instanceof ApiError ? error.message : 'No pudimos preparar la consulta.' });
+      throw error;
     }
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (state !== 'sending') ask(((e.nativeEvent as SubmitEvent).submitter ?? button.current)!, prepare);
   }
 
   if (!any || !variant) {
-    return <div><p className="font-display text-piece text-ink">Agotado por ahora</p><p className="mt-1 text-muted">Escríbenos y te avisamos cuando vuelva.</p><a href={fallback} target="_blank" rel="noopener" className={siteButton('ink', 'mt-5 w-full')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar cuándo vuelve</a></div>;
+    return <div><p className="font-display text-piece text-ink">Agotado por ahora</p><p className="mt-1 text-muted">Escríbenos y te avisamos cuando vuelva.</p><Contact message={about} className={siteButton('ink', 'mt-5 w-full')}>Preguntar cuándo vuelve</Contact></div>;
   }
 
   const several = variants.length > 1;
@@ -66,7 +73,7 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
   const cost = (v: Variant) => (!v.available ? 'Agotado' : v.price === null ? 'Consultar' : cop(v.price));
 
   return (
-    <form id={id} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+    <form id={id} onSubmit={submit}>
       <div className="flex items-start justify-between gap-4">
         <div aria-live="polite" className="min-w-0">
           <p key={variant.id} className={`price tnum font-display text-ink ${variant.price === null ? 'text-piece' : 'text-part'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
@@ -110,16 +117,16 @@ export function Ask({ variants, optionName, fallback }: { variants: Variant[]; o
           <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>
           <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={20} aria-hidden /></button>
         </div>
-        <button ref={button} type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconBrandWhatsapp size={20} aria-hidden />{state === 'sending' ? 'Abriendo WhatsApp…' : 'Consultar por WhatsApp'}</button>
+        <button ref={button} type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconMessageCircle size={20} aria-hidden />Consultar por chat<IconChevronDown size={20} aria-hidden className="-mr-1" /></button>
       </div>
       {variant.price && quantity > 1 ? <p className="tnum mt-3 text-text">Total por {quantity}: <span className="font-semibold text-ink">{cop(variant.price * quantity)}</span></p> : null}
       <p role="status" className="mt-3 text-sm text-muted">
-        {typeof state === 'object' ? <span className="text-bad">{state.error} También puedes <a href={fallback} target="_blank" rel="noopener" className="underline underline-offset-3">escribirnos directo</a>.</span> : 'El mensaje sale con un código para ubicar tu consulta. Aún no estás comprando.'}
+        {typeof state === 'object' ? <span className="text-bad">{state.error.replace(/\.?$/, '.')} También puedes <Contact bare message={about} className="underline underline-offset-3">escribirnos directo</Contact>.</span> : 'El mensaje sale con un código para ubicar tu consulta. Aún no estás comprando.'}
       </p>
 
       <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <p className="min-w-0 flex-1 leading-tight"><span className="tnum block font-display text-item text-ink">{variant.price === null ? 'A consultar' : cop(variant.price * quantity)}</span>{label ? <span className="block truncate text-sm text-muted">{quantity > 1 ? `${quantity} x ` : ''}{label}</span> : null}</p>
-        <button type="submit" disabled={state === 'sending'} className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Consultar</button>
+        <button type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink')}><IconMessageCircle size={20} aria-hidden />Consultar</button>
       </div>
     </form>
   );

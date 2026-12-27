@@ -77,7 +77,7 @@ try {
     ['catalogo', get(() => '/catalog/products'), (b) => b.total === 5000 && b.items[0].variantCount === 3],
     ['busqueda', get(() => '/catalog/products?q=netflix'), (b) => b.total === 1000],
     ['producto', get(() => '/catalog/products/producto-7'), (b) => b.variants.length === 3],
-    ['pedido', order, (b) => b.total > 0 && b.whatsappUrl],
+    ['pedido', order, (b) => b.total > 0 && b.message],
   ]) {
     const { path, ...init } = make({});
     const res = await fetch(URL_ + path, init);

@@ -4,8 +4,7 @@ import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
 import { since, trendRange } from '../../src/modules/orders/periods.js';
-import { orderMessage } from '../../src/modules/orders/whatsapp.js';
-import { whatsappUrl } from '../../src/platform/text.js';
+import { orderMessage } from '../../src/modules/orders/message.js';
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
 import { CacheService } from '../../src/platform/cache.service.js';
 import { loadConfig } from '../../src/platform/config.js';
@@ -31,15 +30,11 @@ describe('árbol de categorías', () => {
   });
 });
 
-describe('WhatsApp', () => {
+describe('mensaje de una consulta', () => {
   const order = { code: 'ABC', customerName: 'Ana & Luis', note: null, items: [
     { productName: 'Netflix', variantLabel: '30 DIAS', unitPrice: 8000, quantity: 2 }, { productName: 'Hotel', variantLabel: 'Único', unitPrice: null, quantity: 1 }] };
   it('marca el total como parcial si algo está por consultar', () => {
     expect(orderMessage(order)).toBe('Hola ATHENEA+, soy Ana & Luis. Me interesa esto (consulta ABC):\n• 2 x Netflix (30 DIAS): $ 16.000\n• 1 x Hotel: por consultar\nTotal parcial: $ 16.000');
-  });
-  it('codifica el mensaje completo', () => {
-    const url = new URL(whatsappUrl('573001234567', orderMessage(order)));
-    expect(url.searchParams.get('text')).toBe(orderMessage(order));
   });
 });
 

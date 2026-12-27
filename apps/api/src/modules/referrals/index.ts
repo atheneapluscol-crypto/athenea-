@@ -3,7 +3,6 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { ReferralInput, ReferralPatch, ReferralQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
-import { SiteModule } from '../site/index.js';
 import { ReferralsService } from './referrals.service.js';
 
 @Controller('referrals')
@@ -21,5 +20,5 @@ class AdminReferralsController {
   @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.referrals.remove(id); }
 }
 
-@Module({ imports: [SiteModule], controllers: [ReferralsController, AdminReferralsController], providers: [ReferralsService] })
+@Module({ controllers: [ReferralsController, AdminReferralsController], providers: [ReferralsService] })
 export class ReferralsModule {}

@@ -8,12 +8,12 @@ import { Gallery } from '@/components/site/gallery';
 import { Arrow, H2, headline, Trail, Wrap } from '@/components/site/parts';
 import { Prose } from '@/components/site/prose';
 import { Share } from '@/components/site/share';
-import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
+import { plain, sentenceCase } from '@/lib/copy';
 import { SITE_URL } from '@/lib/env';
 import { priceRange } from '@/lib/format';
 import { optionsLine, productName } from '@/lib/product';
 import { shared } from '@/lib/picture';
-import { getProduct, getProducts, getSite } from '@/lib/public-api';
+import { getProduct, getProducts } from '@/lib/public-api';
 
 export const revalidate = 300;
 /** Ninguno al compilar: cada ficha se genera en su primera visita y desde ahí se sirve ya hecha. */
@@ -22,7 +22,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 /** Lo primero que se lee en Google y al compartir: precio y plazos. */
 function summary(product: ProductDetail): string {
-  const cost = product.minPrice === null ? 'Consulta el precio por WhatsApp' : priceRange(product.minPrice, product.maxPrice);
+  const cost = product.minPrice === null ? 'Consulta el precio por chat' : priceRange(product.minPrice, product.maxPrice);
   return [cost, optionsLine(product.options), product.description && plain(product.description).replace(/\s+/g, ' ')].filter(Boolean).join('. ').slice(0, 160);
 }
 
@@ -46,7 +46,7 @@ function structured(product: ProductDetail, name: string) {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const [product, { contact }] = await Promise.all([getProduct(slug), getSite()]);
+  const product = await getProduct(slug);
   if (!product) notFound();
   const { title, detail, full } = productName(product.name), category = sentenceCase(product.category.name);
   const related = (await getProducts(new URLSearchParams({ category: product.category.slug, pageSize: '5', page: '1', sort: 'default' })))?.items.filter((p) => p.id !== product.id).slice(0, 4) ?? [];
@@ -62,7 +62,7 @@ export default async function ProductPage({ params }: Props) {
               <h1 className={headline(title, 28)}>
                 {title}{detail ? <span className="mt-2 block font-sans text-lead font-normal tracking-normal text-mist">{detail}</span> : null}
               </h1>
-              <div className="mt-6 rounded-3xl bg-white p-5 text-text sm:p-7 md:mt-8"><Ask variants={product.variants} optionName={product.optionName} fallback={whatsappLink(contact.whatsapp, `Hola ATHENEA+, me interesa ${product.name}.`)} /></div>
+              <div className="mt-6 rounded-3xl bg-white p-5 text-text sm:p-7 md:mt-8"><Ask variants={product.variants} optionName={product.optionName} about={`Hola ATHENEA+, me interesa ${product.name}.`} /></div>
             </div>
           </div>
         </Wrap>

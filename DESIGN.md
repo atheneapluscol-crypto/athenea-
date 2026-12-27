@@ -38,7 +38,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 ## Sitio público
 
-**Escena:** un revendedor en el celular, entre un cliente y otro, que busca algo puntual y escribe por WhatsApp. Por eso la portada impresiona y todo lo demás va directo.
+**Escena:** un revendedor en el celular, entre un cliente y otro, que busca algo puntual y escribe por chat. Por eso la portada impresiona y todo lo demás va directo.
 
 **Composición:** noche en la portada, la ficha del producto, cada pieza de capacitación, los referidos y el cierre; blanco en lo demás. El azul pleno (`azure`) es solo de las capacitaciones.
 
@@ -46,14 +46,15 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
 1. *¿Qué quieres vender?* El mosaico.
-2. *La venta se cierra en WhatsApp.* Una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
+2. *La venta se cierra por chat.* Una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
 3. *Aprende a vender, gratis.* Un índice y una sola figura enorme, la de la capacitación que se señala.
 4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras; las columnas coinciden aunque la última fila no se llene. Es la herramienta de quien ya vende: por eso está también en el menú.
 5. *Preguntas frecuentes.* Solo texto. Seis a la vista y el resto al pedirlas.
 
 - **Líneas de negocio:** mosaico, con las piezas anchas de noche y las pequeñas en `ice`. Cada una lleva su figura facetada (se dibuja en `apps/web/figures`, `npm run figures`), hecha con los colores del logo. No usa los pósters de las categorías: traen fechas y textos que ya no se leen a ese tamaño. Esas imágenes salen al compartir el enlace de la categoría.
 - **Catálogo:** árbol de categorías a la izquierda en computador, dos filas de pastillas en celular. La tarjeta enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña.
-- **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y WhatsApp. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
+- **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y la consulta por chat. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
+- **Escríbenos** (`channels.tsx`): todo botón de contacto abre el mismo menú, con las líneas juntas por app (WhatsApp, Telegram, Discord), su nombre y su número o usuario. Ningún botón nombra una sola app: si un día nos bloquean una, la gente ya conoce las demás. En computador sale junto al botón; en celular, desde abajo. El chat se abre con el mensaje escrito; Discord no lo permite, y ahí el menú muestra el mensaje y un botón para copiarlo y abrir. Con una sola línea, el botón va directo. En el pie están todas a la vista, sin abrir nada.
 - **Capacitaciones** (`pieces.tsx`, `library.tsx`): cada una es un mosaico con su ficha en azul y, alrededor, los videos de noche y las guías en claro. El video es una pantalla con el bisel de las figuras; la guía, unas hojas.
 - **Encuesta** (`survey.tsx`): aparece al terminar, sin ventana encima, una pregunta a la vez. Las estrellas van talladas como las figuras. Responder una pregunta pasa a la siguiente; enviar siempre es un botón.
 - **Sesiones en línea** (`live.tsx`): el mes a la izquierda y, a la derecha, la sesión señalada de noche con su hoja de calendario (`DayLeaf`), y debajo las que siguen. Elegir en el mes o en la lista cambia la ficha; en celular, además, lleva hasta ella. Siempre en hora de Colombia, y lo dice. La portada muestra solo la próxima. Sin sesiones, no hay calendario.
@@ -79,7 +80,7 @@ El lema de la portada es parte del dibujo del logo y se mide con él.
 
 **Iconos:** tres tamaños y un lugar para cada uno.
 - 20 junto a un texto, 24 cuando va solo en un botón, 16 junto a la letra de 14.
-- Lo que dice qué hace el botón (WhatsApp, reproducir, buscar, compartir) va antes del texto. La flecha que lleva a otro lado va siempre después (`Arrow`), inclinada si sale del sitio.
+- Lo que dice qué hace el botón (escribir, reproducir, buscar, compartir) va antes del texto. La flecha hacia abajo de lo que abre un menú va después. La flecha que lleva a otro lado va siempre después (`Arrow`), inclinada si sale del sitio.
 - En una ficha o casilla: abajo a la izquierda, un dato y la flecha pegados (`Foot`). La figura queda a la derecha.
 - En una fila: al borde derecho, a la altura del primer renglón (`h-[1lh]`), para que todos formen una columna. Vale para la flecha y para el "+".
 

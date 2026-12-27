@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attention, clock, duration, groupHours, mottoWords, plain, sentenceCase, spans, whatsappLink } from '@/lib/copy';
+import { attention, clock, duration, groupHours, mottoWords, plain, sentenceCase, spans } from '@/lib/copy';
 
 const week = { open: true, from: '08:00', to: '22:00' }, end = { open: true, from: '09:00', to: '22:00' };
 const hours = { monday: week, tuesday: week, wednesday: week, thursday: week, friday: week, saturday: end, sunday: end };
@@ -38,10 +38,9 @@ describe('textos del sitio', () => {
     expect(mottoWords('Vende más este mes')).toBeNull();
     expect(mottoWords(null)).toBeNull();
   });
-  it('duración, hora y enlace', () => {
+  it('duración y hora', () => {
     expect([duration(20), duration(1380), duration(3600), duration(4800)]).toEqual(['1 min', '23 min', '1 h', '1 h 20 min']);
     expect([clock('00:30'), clock('08:00'), clock('12:00'), clock('22:05')]).toEqual(['12:30 a. m.', '8 a. m.', '12 p. m.', '10:05 p. m.']);
-    expect(whatsappLink('573001234567', 'Hola & chao')).toBe('https://wa.me/573001234567?text=Hola%20%26%20chao');
   });
 });
 

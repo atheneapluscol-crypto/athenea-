@@ -61,7 +61,7 @@ export default function Overview() {
               ))}
             </ul>
           ) : recent.isPending ? <div className="space-y-4 p-4">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-8" />)}</div>
-            : <Empty title="Aún no hay consultas">Cuando alguien consulte un producto por WhatsApp desde la página, aparecerá aquí con su código.</Empty>}
+            : <Empty title="Aún no hay consultas">Cuando alguien consulte un producto desde la página, aparecerá aquí con su código.</Empty>}
         </Frame>
       </section>
     ),

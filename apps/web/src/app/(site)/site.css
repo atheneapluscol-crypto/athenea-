@@ -6,6 +6,19 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .site-menu[open] { animation: menu 260ms var(--ease-out); }
 @keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
 
+/* Por dónde escribirnos: una hoja que sube en celular; en computador, un menú junto al botón (la posición la pone channels.tsx) */
+.channels { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 1.5rem 1.5rem 0 0; transform: translateY(100%); transition: transform 240ms var(--ease-out), opacity 140ms, display 240ms allow-discrete, overlay 240ms allow-discrete; }
+.channels[open] { animation: none; transform: none; transition-duration: 340ms; }
+@starting-style { .channels[open] { transform: translateY(100%); } }
+@media (width < 40rem) { html:has(.channels[open]) { overflow: hidden; } }
+@media (width >= 40rem) {
+  .channels { inset: auto; width: 25rem; border: 1px solid var(--color-line); border-radius: 1rem; box-shadow: 0 2px 4px oklch(0.24 0.045 262 / 0.05), 0 18px 40px -16px oklch(0.24 0.045 262 / 0.3); transform-origin: 50% 0; opacity: 0; transform: translateY(-6px) scale(0.97); transition-duration: 120ms; }
+  .channels[data-up='true'] { transform-origin: 50% 100%; transform: translateY(6px) scale(0.97); }
+  .channels[open] { opacity: 1; transform: none; transition-duration: 160ms; }
+  @starting-style { .channels[open] { opacity: 0; transform: translateY(-6px) scale(0.97); } .channels[data-up='true'][open] { transform: translateY(6px) scale(0.97); } }
+  .channels::backdrop { background: transparent; }
+}
+
 /* Líneas de negocio: la pieza se asoma un poco más al acercarse */
 .tile-glyph { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
 @media (hover: hover) { .tile:hover .tile-glyph { transform: translate(-7%, -7%) rotate(-3deg) scale(1.04); } }
@@ -161,4 +174,4 @@ html:has(.reader[open]) { overflow: hidden; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] > summary svg { rotate: 45deg; }
 .faq-more[open] > summary { display: none; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels[open] { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }

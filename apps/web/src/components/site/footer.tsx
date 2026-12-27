@@ -1,25 +1,38 @@
-import { IconBrandFacebook, IconBrandInstagram, IconBrandTiktok, IconBrandWhatsapp } from '@tabler/icons-react';
+import { IconBrandFacebook, IconBrandInstagram, IconBrandTiktok } from '@tabler/icons-react';
 import Link from 'next/link';
-import { groupHours, whatsappLink } from '@/lib/copy';
+import { byApp, channelUrl, handle } from '@/lib/channels';
+import { groupHours } from '@/lib/copy';
 import type { Site } from '@/lib/types';
 import { Attention } from './attention';
+import { APP_ICONS } from './app-icons';
 import type { NavLink } from './header';
-import { H2, siteButton, Wrap } from './parts';
+import { H2, Wrap } from './parts';
 
-export function Footer({ contact, links }: { contact: Site['contact']; links: NavLink[] }) {
+export function Footer({ contact, channels, links }: { contact: Site['contact']; channels: Site['channels']; links: NavLink[] }) {
   const social = [
     { url: contact.instagram, label: 'Instagram', Icon: IconBrandInstagram },
     { url: contact.facebook, label: 'Facebook', Icon: IconBrandFacebook },
     { url: contact.tiktok, label: 'TikTok', Icon: IconBrandTiktok },
   ].filter((s) => s.url);
-  const phone = contact.whatsapp.replace(/^57(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
   return (
     <footer id="contacto" className="bg-night text-mist">
       <Wrap className="grid gap-x-16 gap-y-12 pt-20 pb-16 md:grid-cols-[1.3fr_1fr] md:pt-28">
         <div>
           <H2 className="max-w-[14ch] text-white">Pregunta antes de vender</H2>
-          <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Resolvemos dudas de precios, disponibilidad y comisiones por WhatsApp.</p>
-          <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noopener" className={siteButton('cyan', 'mt-8')}><IconBrandWhatsapp size={20} aria-hidden />Escribir al {phone}</a>
+          <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Resolvemos dudas de precios, disponibilidad y comisiones. Escríbenos por donde prefieras.</p>
+          <ul aria-label="Líneas de contacto" className="mt-9 grid gap-x-8 gap-y-7 sm:grid-cols-3">
+            {byApp(channels).map((group) => {
+              const Icon = APP_ICONS[group.app];
+              return (
+                <li key={group.app}>
+                  <p className="flex items-center gap-2.5 font-medium text-white"><Icon size={20} aria-hidden className="text-cyan" />{group.name}</p>
+                  <ul className="mt-2 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-5">{group.channels.map((channel, i) => (
+                    <li key={i}><a href={channelUrl(channel)} target="_blank" rel="noopener" className="block py-2 leading-snug transition-colors duration-200 hover:text-white">{channel.name}<span className="tnum block truncate text-sm">{handle(channel)}</span></a></li>
+                  ))}</ul>
+                </li>
+              );
+            })}
+          </ul>
         </div>
         <div className="md:justify-self-end">
           <Attention hours={contact.hours} />

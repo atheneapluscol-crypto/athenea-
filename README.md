@@ -12,7 +12,7 @@ El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 ## Cómo funciona el negocio
 
 - **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. No tiene cuenta ni inicia sesión, tampoco para las capacitaciones.
-- Ve el servicio que quiere vender y lo consulta por WhatsApp. **La venta se cierra en WhatsApp**, no en la página. Allá también se atiende: el panel solo guarda el registro de lo que preguntaron, sin estados ni nada que marcar.
+- Ve el servicio que quiere vender y lo consulta por chat, en la línea que elija (WhatsApp, Telegram o Discord). **La venta se cierra por chat**, no en la página. Allá también se atiende: el panel solo guarda el registro de lo que preguntaron, sin estados ni nada que marcar.
 - **Una persona** en las cifras de Capacitaciones es un navegador: cada uno guarda un número al azar, sin nombre ni ningún otro dato. Quien entra desde el celular y desde el computador cuenta dos veces. Entró = reprodujo el video o abrió la guía; terminó = llegó al 90 % del video habiendo visto al menos la mitad, a la última página o al final del texto. La encuesta aparece al terminar, una sola vez.
 - **Referido** = alguien que quiere vender y llega presentado por un distribuidor (`/referidos`). El mismo distribuidor no puede presentar dos veces a la misma persona; si lo hacen dos distintos, el panel dice quién fue el primero.
 - El equipo de desarrollo sube los productos de forma masiva; el dueño los revisa uno por uno y edita lo que haga falta.
@@ -39,7 +39,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 
 - Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
 - Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Con varias copias de la web, `WEB_URL` lleva todas, separadas por coma. Sin el aviso, un cambio puede tardar unos 5 minutos.
-- Los textos de la página (portada, anuncio, contacto, preguntas, gestiones y legales) no están en el panel: los cambia quien desarrolla con `deploy/contenido.mjs`, que los baja a un archivo JSON y sube solo lo que cambió. `PROBAR=1` dice qué cambiaría sin tocar nada.
+- Los textos de la página (portada, contacto, líneas de WhatsApp, Telegram y Discord, preguntas, gestiones y legales) no están en el panel: los cambia quien desarrolla con `deploy/contenido.mjs`, que los baja a un archivo JSON y sube solo lo que cambió. `PROBAR=1` dice qué cambiaría sin tocar nada.
 - Al publicar una versión, primero la API (con `prisma migrate deploy`) y luego la web, siempre con `npm run build`: así ninguna arranca con respuestas guardadas por la versión anterior.
 - Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
 - Una pestaña abierta se entera de que hay otra versión (`/version`) y se actualiza al volver a ella o en el siguiente enlace. En el panel, solo en el siguiente enlace y avisando si hay cambios sin guardar.
@@ -93,7 +93,7 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 |---|---|---|
 | Redis caído o trabado | Nada: la API responde de memoria y de la base | Solo |
 | Postgres caído o trabado | Todo lo ya visitado. Una página que nadie había abierto muestra la de espera | Solo |
-| API caída o trabada | Igual. Una búsqueda nueva ofrece WhatsApp | Hay dos copias. A la trabada la cierra su chequeo de salud en cerca de un minuto, y Docker la levanta |
+| API caída o trabada | Igual. Una búsqueda nueva ofrece escribir por chat | Hay dos copias. A la trabada la cierra su chequeo de salud en cerca de un minuto, y Docker la levanta |
 | Web caída o trabada | nginx sigue mostrando la última versión buena | Igual, con dos copias |
 | El sitio de donde venía una foto desaparece | Nada: la copia es nuestra | |
 | Una foto no llega al navegador | Se vuelve a pedir sola, 3 veces | También al volver el internet |
@@ -124,7 +124,7 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |
 | `tasks` | Pendientes en el calendario del panel; no salen en la página |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
-| `orders` | Consulta por WhatsApp: el mensaje, su código, el registro y cómo van en el tiempo |
+| `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |
 | `backoffice` | Resumen, salud y el rastro de cambios (`audit_logs`), que solo se consulta en la base |

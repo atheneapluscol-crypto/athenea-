@@ -1,8 +1,13 @@
-// Los textos y las imágenes de la página web: portada, anuncio, contacto, preguntas, gestiones y legales.
+// Los textos y las imágenes de la página web: portada, contacto, líneas, preguntas, gestiones y legales.
 // No están en el panel: se bajan a un archivo, se editan y se suben.
 //
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs bajar contenido.json
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs subir contenido.json
+//
+// Las líneas de contacto van en `channels`, en el orden en que se ofrecen:
+//   { "app": "whatsapp", "name": "Soporte principal", "phone": "300 123 4567" }
+//   { "app": "telegram", "name": "Soporte principal", "url": "https://t.me/usuario" }   con usuario, el mensaje llega escrito; con invitación a un grupo, no
+//   { "app": "discord",  "name": "Soporte principal", "url": "https://discord.gg/codigo" }   invitación que no venza
 //
 // Subir solo cambia las partes que son distintas a las que ya hay, y dice cuáles. Con PROBAR=1 las dice sin tocar nada.
 import { readFileSync, writeFileSync } from 'node:fs';

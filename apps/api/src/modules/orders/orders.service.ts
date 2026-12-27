@@ -1,23 +1,21 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { OrderInput, OrderQuery, Top, Trend, TrendBy } from '@athenea/contracts';
+import type { OrderInput, OrderQuery, OrderReceipt, Top, Trend, TrendBy } from '@athenea/contracts';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
-import { shortCode, whatsappUrl } from '../../platform/text.js';
+import { shortCode } from '../../platform/text.js';
 import { CatalogService } from '../catalog/index.js';
-import { SiteService } from '../site/index.js';
 import { since, TREND, trendRange } from './periods.js';
-import { orderMessage, orderTotal } from './whatsapp.js';
+import { orderMessage, orderTotal } from './message.js';
 
 const WITH_ITEMS = { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' as const } } };
 const plain = <T extends { total: bigint }>(order: T) => ({ ...order, total: Number(order.total) });
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly db: PrismaService, private readonly catalog: CatalogService, private readonly site: SiteService) {}
+  constructor(private readonly db: PrismaService, private readonly catalog: CatalogService) {}
 
   /** Los precios salen de la base; lo que envíe el navegador no cuenta. */
-  async create(input: z.output<typeof OrderInput>) {
-    const contact = await this.site.get('contact');
+  async create(input: z.output<typeof OrderInput>): Promise<OrderReceipt> {
     let order = await this.findByKey(input.idempotencyKey);
     if (!order) {
       const variants = new Map((await this.catalog.sellableVariants(input.items.map((i) => i.variantId))).map((v) => [v.id, v]));
@@ -39,7 +37,7 @@ export class OrdersService {
         if (!order) throw error;
       }
     }
-    return { code: order.code, total: Number(order.total), whatsappUrl: whatsappUrl(contact.whatsapp, orderMessage(order)) };
+    return { code: order.code, total: Number(order.total), message: orderMessage(order) };
   }
 
   /** Se busca por el código que llega en el mensaje de WhatsApp, por nombre o por producto. */

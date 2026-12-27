@@ -1,12 +1,13 @@
 import type { CategoryNode } from '@athenea/contracts';
-import { IconArrowLeft, IconArrowRight, IconBrandWhatsapp, IconX } from '@tabler/icons-react';
+import { IconArrowLeft, IconArrowRight, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { sentenceCase, whatsappLink } from '@/lib/copy';
+import { sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { listingUrl, type Sort, SORTS } from '@/lib/listing-url';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
 import { Card, SHELF } from './card';
+import { Contact } from './channels';
 import { Glyph } from './glyphs';
 import { PageHead, Search as SearchBox, siteButton, Wrap } from './parts';
 import { SortMenu } from './sort-menu';
@@ -50,7 +51,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   const here = { category: category?.slug, q, sort };
   const params = new URLSearchParams({ pageSize: String(PAGE_SIZE), page: String(page), sort, ...(category ? { category: category.slug } : {}), ...(q ? { q } : {}) });
   // Si la búsqueda falla, lo demás de la página sigue en pie. Sin búsqueda sí se lanza: así se conserva la última versión buena
-  const [found, { contact, tools }, tree] = await Promise.all([getProducts(params).catch((error) => { if (!q) throw error; return 'failed' as const; }), getSite(), getCategories()]);
+  const [found, { tools }, tree] = await Promise.all([getProducts(params).catch((error) => { if (!q) throw error; return 'failed' as const; }), getSite(), getCategories()]);
   const failed = found === 'failed', result = failed ? { items: [], total: 0 } : found;
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 0;
   if (!result || (page > pages && !failed)) notFound();
@@ -93,9 +94,9 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-piece text-ink">{failed ? 'No pudimos buscar en este momento' : q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>
-              <p className="mx-auto mt-2 max-w-[44ch] text-text">{failed ? 'Intenta de nuevo en unos segundos, o pregúntanos por WhatsApp.' : 'Pregúntanos por WhatsApp: puede que lo tengamos y todavía no esté publicado.'}</p>
+              <p className="mx-auto mt-2 max-w-[44ch] text-text">{failed ? 'Intenta de nuevo en unos segundos, o pregúntanos por chat.' : 'Pregúntanos por chat: puede que lo tengamos y todavía no esté publicado.'}</p>
               <div className="mt-7 flex flex-wrap justify-center gap-3">
-                <a href={whatsappLink(contact.whatsapp, q ? `Hola ATHENEA+, busco "${q}"${failed ? '.' : ' y no lo vi en la página.'}` : undefined)} target="_blank" rel="noopener" className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Preguntar por WhatsApp</a>
+                <Contact message={q ? `Hola ATHENEA+, busco "${q}"${failed ? '.' : ' y no lo vi en la página.'}` : undefined} className={siteButton('ink')}>Preguntar por chat</Contact>
                 {category && q ? <Link href={listingUrl({ q })} className={siteButton('outline')}>Buscar en todo el catálogo</Link> : null}
               </div>
             </div>

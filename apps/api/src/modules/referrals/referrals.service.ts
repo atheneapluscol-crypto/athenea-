@@ -2,19 +2,17 @@ import { Injectable } from '@nestjs/common';
 import type { ReferralInput, ReferralPatch, ReferralQuery, ReferralReceipt } from '@athenea/contracts';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
-import { shortCode, whatsappUrl } from '../../platform/text.js';
-import { SiteService } from '../site/index.js';
+import { shortCode } from '../../platform/text.js';
 
 @Injectable()
 export class ReferralsService {
-  constructor(private readonly db: PrismaService, private readonly site: SiteService) {}
+  constructor(private readonly db: PrismaService) {}
 
   /** Repetir el envío, por un doble clic o meses después, devuelve el mismo registro: nunca crea otro. */
   async create({ consent: _, ...data }: z.output<typeof ReferralInput>): Promise<ReferralReceipt> {
-    const contact = await this.site.get('contact');
     const pair = { referrerPhone_phone: { referrerPhone: data.referrerPhone, phone: data.phone } };
     const receipt = ({ code, referrerName, name }: { code: string; referrerName: string; name: string }, already: boolean) => ({
-      code, already, whatsappUrl: whatsappUrl(contact.whatsapp, `Hola ATHENEA+, soy ${referrerName}. Registré a ${name} como referido (código ${code}).`),
+      code, already, message: `Hola ATHENEA+, soy ${referrerName}. Registré a ${name} como referido (código ${code}).`,
     });
     try {
       return receipt(await this.db.referral.create({ data: { ...data, code: shortCode() } }), false);

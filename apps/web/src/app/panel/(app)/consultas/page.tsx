@@ -12,7 +12,7 @@ const PAGE_SIZE = 25;
 const PERIODS = [['', 'Todas'], ['TODAY', 'Hoy'], ['WEEK', '7 días'], ['MONTH', '30 días']] as const;
 const WHEN: Record<string, string> = { '': 'Desde el comienzo', TODAY: 'Hoy', WEEK: 'Últimos 7 días', MONTH: 'Últimos 30 días' };
 
-/** Un registro para saber qué preguntan. Atender y vender se hace en WhatsApp: aquí no hay nada que marcar. */
+/** Un registro para saber qué preguntan. Atender y vender se hace en el chat: aquí no hay nada que marcar. */
 export default function Orders() {
   const [params, set] = useUrlState();
   const period = params.get('periodo') ?? '', q = params.get('q') ?? '', page = Number(params.get('page')) || 1;
@@ -21,7 +21,7 @@ export default function Orders() {
   const days = [...Map.groupBy(data?.items ?? [], (o) => pastDay(o.createdAt))];
   return (
     <>
-      <PageHeader title="Consultas" description="Lo que preguntan desde la página. Cada mensaje de WhatsApp llega con un código: búscalo aquí para ver qué producto y qué precio vio esa persona." />
+      <PageHeader title="Consultas" description="Lo que preguntan desde la página. Cada mensaje llega al chat con un código: búscalo aquí para ver qué producto y qué precio vio esa persona." />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <Frame>
           <Tabs value={period} onChange={(periodo) => set({ periodo })} items={PERIODS.map(([value, label]) => ({ value, label, count: data?.counts[value || 'ALL'] }))} />

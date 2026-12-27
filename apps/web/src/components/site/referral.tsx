@@ -1,9 +1,10 @@
 'use client';
 import type { ReferralReceipt } from '@athenea/contracts';
-import { IconBrandWhatsapp, IconUserPlus } from '@tabler/icons-react';
+import { IconUserPlus } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { Contact } from './channels';
 import { siteButton } from './parts';
 
 const FIELD = 'block w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink transition-colors duration-150 hover:border-ink/45 aria-invalid:border-bad';
@@ -74,7 +75,7 @@ export function ReferralForm() {
         <p className="mt-8">Código</p>
         <p className="font-display text-part text-brand select-all">{done.code}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href={done.whatsappUrl} target="_blank" rel="noopener" className={siteButton('ink')}><IconBrandWhatsapp size={20} aria-hidden />Avisar por WhatsApp</a>
+          <Contact message={done.message} className={siteButton('ink')}>Avisar por chat</Contact>
           <button type="button" onClick={again} className={siteButton('outline')}><IconUserPlus size={20} aria-hidden />Registrar a otra persona</button>
         </div>
       </div>

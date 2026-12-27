@@ -200,7 +200,9 @@ export const ReferralStatus = z.enum(['NEW', 'CONTACTED', 'JOINED', 'DISCARDED']
 export const ReferralQuery = Paging.extend({ status: ReferralStatus.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
 export const ReferralPatch = z.object({ status: ReferralStatus });
 /** `already`: ese distribuidor ya había registrado a esa persona; el código es el mismo de antes. */
-export interface ReferralReceipt { code: string; already: boolean; whatsappUrl: string }
+/** `message`: lo que se escribe al avisar por chat, por la línea que la persona elija. */
+export interface ReferralReceipt { code: string; already: boolean; message: string }
+export interface OrderReceipt { code: string; total: number; message: string }
 
 // ---------- Pedidos ----------
 export const OrderInput = z.object({
@@ -229,18 +231,23 @@ export interface Trend {
 }
 
 // ---------- Contenido del sitio ----------
-const Color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const Hours = z.object({ open: z.boolean(), from: z.string().regex(/^\d\d:\d\d$/), to: z.string().regex(/^\d\d:\d\d$/) });
+const ChannelName = text(40);
 export const SiteSettings = {
-  announcement: z.object({ enabled: z.boolean(), text: text(200), background: Color, color: Color }),
   hero: z.object({ title: text(120), subtitle: optionalText(500), bannerUrl: optionalUrl, bannerMobileUrl: optionalUrl, logoUrl: optionalUrl }),
   contact: z.object({
-    whatsapp: Phone, instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl,
+    instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl,
     hours: z.object({ monday: Hours, tuesday: Hours, wednesday: Hours, thursday: Hours, friday: Hours, saturday: Hours, sunday: Hours }),
   }),
+  /** Las líneas de contacto, en el orden en que se ofrecen. Varias a propósito: si una app nos bloquea una, la gente ya conoce las demás. */
+  channels: z.array(z.discriminatedUnion('app', [
+    z.object({ app: z.literal('whatsapp'), name: ChannelName, phone: Phone }),
+    z.object({ app: z.literal('telegram'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/t\.me\/[\w+/]+$/, 'Debe ser un enlace https://t.me/…') }),
+    z.object({ app: z.literal('discord'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/(discord\.gg|discord\.com)\/[\w/-]+$/, 'Debe ser un enlace https://discord.gg/… o https://discord.com/…') }),
+  ])).min(1).max(12),
   faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
   legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),
-  /** Centro de gestiones: formularios y trámites, por enlace, por WhatsApp o en el registro de referidos de la página. */
+  /** Centro de gestiones: formularios y trámites, por enlace, por chat o en el registro de referidos de la página. `whatsapp` es el chat: la persona elige la línea. */
   tools: z.array(z.object({
     title: text(120), description: optionalText(2000),
     action: z.discriminatedUnion('type', [
@@ -252,6 +259,7 @@ export const SiteSettings = {
 } as const;
 export type SiteKey = keyof typeof SiteSettings;
 export type SiteValue<K extends SiteKey> = z.output<(typeof SiteSettings)[K]>;
+export type Channel = SiteValue<'channels'>[number];
 
 // ---------- Archivos ----------
 export const UploadInput = z.object({

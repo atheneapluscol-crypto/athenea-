@@ -1,8 +1,8 @@
-import { IconBrandWhatsapp } from '@tabler/icons-react';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { mottoWords, plain, whatsappLink } from '@/lib/copy';
+import { mottoWords, plain } from '@/lib/copy';
 import type { Site } from '@/lib/types';
+import { Contact } from './channels';
 import { Glyph } from './glyphs';
 import { HeroStage } from './hero-stage';
 import { Arrow, siteButton } from './parts';
@@ -53,7 +53,7 @@ function Motto({ words }: { words: string[] }) {
   );
 }
 
-export function Hero({ hero, whatsapp, lines }: { hero: Site['hero']; whatsapp: string; lines: { slug: string; name: string }[] }) {
+export function Hero({ hero, lines }: { hero: Site['hero']; lines: { slug: string; name: string }[] }) {
   const words = mottoWords(hero.subtitle);
   // Mientras el título sea solo la marca, el logo ya lo dice
   const isBrand = /^athenea\s*\+?$/i.test(hero.title.trim());
@@ -78,7 +78,7 @@ export function Hero({ hero, whatsapp, lines }: { hero: Site['hero']; whatsapp: 
           <h1 className={isBrand ? 'sr-only' : 'max-w-[24ch] font-display text-part text-white'}>{plain(hero.title)}</h1>
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row" style={{ '--i': 1 } as CSSProperties}>
             <Link href="/catalogo" className={siteButton('cyan', 'group')}>Ver catálogo<Arrow /></Link>
-            <a href={whatsappLink(whatsapp)} target="_blank" rel="noopener" className={siteButton('outline-dark')}><IconBrandWhatsapp size={20} aria-hidden />Escribir por WhatsApp</a>
+            <Contact className={siteButton('outline-dark')}>Escríbenos</Contact>
           </div>
         </div>
       </div>
