@@ -14,8 +14,8 @@ const EDGE = frame(), CLIP = frame(1 / W, 1 / H);
 export function Founder() {
   return (
     <section id="nosotros" className="tile-night founder-room scroll-mt-0 overflow-clip bg-night text-mist" aria-labelledby="titulo-nosotros">
-      <Wrap className="grid items-center gap-x-20 gap-y-14 pt-24 pb-6 md:pt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="founder relative mx-auto w-full max-w-[28rem] max-lg:max-w-[22rem]">
+      <Wrap className="grid gap-x-10 pt-24 pb-6 md:pt-32 lg:grid-cols-[minmax(0,10fr)_minmax(0,5fr)_minmax(0,8fr)]">
+        <div className="founder relative mx-auto w-full max-w-[22rem] lg:row-span-2 lg:mr-10 lg:w-auto lg:max-w-[28rem] lg:self-center">
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
             <defs>
               <clipPath id="marco" clipPathUnits="objectBoundingBox"><path d={CLIP} /></clipPath>
@@ -27,19 +27,18 @@ export function Founder() {
           <img src="/brand/fundador-saco-1040.webp" srcSet="/brand/fundador-saco-560.webp 560w, /brand/fundador-saco-1040.webp 1040w" sizes="(min-width: 64rem) 28rem, 22rem" width={W} height={H} alt="Harold Andrés Ruiz Silva" loading="lazy" decoding="async" className="relative h-auto w-full" style={{ clipPath: 'url(#marco)' }} />
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible"><path d={EDGE} pathLength={1} fill="none" stroke="url(#marco-luz)" strokeWidth="7" className="founder-edge" /></svg>
         </div>
-        <div>
+        {/* En el celular va pegado a su foto; en el computador, bajo la frase */}
+        <div className="mx-auto mt-8 w-full max-w-[22rem] lg:col-start-2 lg:row-start-2 lg:mt-6 lg:max-w-none">
+          <p className="font-display text-item text-balance text-white">Harold Andrés Ruiz Silva</p>
+          <p className="mt-1">Fundador y director</p>
+        </div>
+        <div className="border-b border-white/20 pb-10 max-lg:mt-14 md:pb-12 lg:col-span-2 lg:col-start-2 lg:row-start-1 lg:self-end">
           <H2 id="titulo-nosotros" className="max-w-[17ch] text-balance text-white">Una visión que se convierte en oportunidades</H2>
           <blockquote className="mt-8 max-w-[38ch] font-display text-piece text-balance text-white md:mt-10">
             <p className="-indent-[0.45em]">“Mi compromiso es liderar el crecimiento de la compañía, construir alianzas estratégicas y trabajar continuamente en nuevas oportunidades que generen valor para nuestros clientes y aliados.”</p>
           </blockquote>
-          <div className="mt-10 grid gap-x-10 gap-y-5 border-t border-white/20 pt-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:mt-12">
-            <div>
-              <p className="font-display text-item text-white">Harold Andrés Ruiz Silva</p>
-              <p className="mt-1">Fundador y director</p>
-            </div>
-            <p className="text-pretty">ATHENEA PLUS by HARS Group nace con la intención de construir soluciones empresariales, impulsar nuevas oportunidades y desarrollar proyectos que conecten tecnología, innovación y personas.</p>
-          </div>
         </div>
+        <p className="mt-6 text-pretty">ATHENEA PLUS by HARS Group nace con la intención de construir soluciones empresariales, impulsar nuevas oportunidades y desarrollar proyectos que conecten tecnología, innovación y personas.</p>
       </Wrap>
     </section>
   );
