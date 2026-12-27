@@ -7,11 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum UserRole {
-  ADMIN
-  DISTRIBUTOR
-}
-
 enum UserStatus {
   ACTIVE
   SUSPENDED
@@ -39,24 +34,15 @@ enum OrderStatus {
 }
 
 model User {
-  id             String           @id @default(uuid(7)) @db.Uuid
-  email          String           @unique
-  phone          String
-  name           String
-  city           String?
-  passwordHash   String           @map("password_hash")
-  role           UserRole         @default(DISTRIBUTOR)
-  status         UserStatus       @default(ACTIVE)
-  // Prueba de autorización de tratamiento de datos
-  consentAt      DateTime         @map("consent_at") @db.Timestamptz(3)
-  consentVersion String           @map("consent_version")
-  consentIp      String?          @map("consent_ip")
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions       Session[]
-  resets         PasswordReset[]
-  progress       LessonProgress[]
-  orders         Order[]
+  id           String          @id @default(uuid(7)) @db.Uuid
+  email        String          @unique
+  name         String
+  passwordHash String          @map("password_hash")
+  status       UserStatus      @default(ACTIVE)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions     Session[]
+  resets       PasswordReset[]
 
   @@index([createdAt])
   @@map("users")
@@ -176,52 +162,36 @@ model Course {
 }
 
 model Lesson {
-  id              String           @id @default(uuid(7)) @db.Uuid
-  courseId        String           @map("course_id") @db.Uuid
+  id              String  @id @default(uuid(7)) @db.Uuid
+  courseId        String  @map("course_id") @db.Uuid
   title           String
   summary         String?
   body            String?
-  videoId         String?          @map("video_id")
-  durationSeconds Int              @default(0) @map("duration_seconds")
-  resources       Json             @default("[]")
-  position        Int              @default(0)
-  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  progress        LessonProgress[]
+  videoId         String? @map("video_id")
+  durationSeconds Int     @default(0) @map("duration_seconds")
+  resources       Json    @default("[]")
+  position        Int     @default(0)
+  course          Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@index([courseId, position])
   @@map("lessons")
-}
-
-model LessonProgress {
-  userId      String   @map("user_id") @db.Uuid
-  lessonId    String   @map("lesson_id") @db.Uuid
-  completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz(3)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
-  @@id([userId, lessonId])
-  @@index([lessonId])
-  @@map("lesson_progress")
 }
 
 model Order {
   id             String      @id @default(uuid(7)) @db.Uuid
   code           String      @unique
   idempotencyKey String      @unique @map("idempotency_key") @db.Uuid
-  userId         String?     @map("user_id") @db.Uuid
-  customerName   String      @map("customer_name")
+  customerName   String?     @map("customer_name")
   customerPhone  String?     @map("customer_phone")
   note           String?
   status         OrderStatus @default(NEW)
   // Suma de lo que tiene precio; puede haber ítems "por consultar"
   total          BigInt
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   items          OrderItem[]
 
   @@index([status, createdAt])
   @@index([createdAt])
-  @@index([userId, createdAt])
   @@map("orders")
 }
 

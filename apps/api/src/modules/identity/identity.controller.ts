@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req as Request, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req as Request, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { ChangePasswordInput, LoginInput, RegisterInput, ResetPasswordInput, UserPatch, UserQuery, type SessionUser } from '@athenea/contracts';
+import { ChangePasswordInput, LoginInput, ResetPasswordInput, UserInput, UserPatch, type SessionUser } from '@athenea/contracts';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
@@ -8,19 +8,11 @@ import { Access, CurrentUser, uuid, zod, type Req } from '../../platform/http.js
 import { SESSION_COOKIE } from './access.guard.js';
 import { AuthService, SESSION_DAYS } from './auth.service.js';
 
-// Holgado a propósito: en redes móviles colombianas mucha gente comparte la misma IP
 const AUTH_LIMIT = { rateLimit: { max: 30, timeWindow: '1 minute' } };
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService, @Inject(CONFIG) private readonly config: ConfigValues) {}
-
-  @Post('register') @Access('public') @RouteConfig(AUTH_LIMIT)
-  async register(@Body(zod(RegisterInput)) body: z.output<typeof RegisterInput>, @Request() req: Req, @Res({ passthrough: true }) res: FastifyReply) {
-    const { user, token } = await this.auth.register(body, req.ip);
-    this.setCookie(res, token);
-    return user;
-  }
 
   @Post('login') @HttpCode(200) @Access('public') @RouteConfig(AUTH_LIMIT)
   async login(@Body(zod(LoginInput)) body: z.output<typeof LoginInput>, @Res({ passthrough: true }) res: FastifyReply) {
@@ -57,7 +49,8 @@ export class AuthController {
 @Controller('admin/users') @Access('admin')
 export class AdminUsersController {
   constructor(private readonly auth: AuthService) {}
-  @Get() list(@Query(zod(UserQuery)) query: z.output<typeof UserQuery>) { return this.auth.listUsers(query); }
+  @Get() list() { return this.auth.listUsers(); }
+  @Post() create(@Body(zod(UserInput)) body: z.output<typeof UserInput>) { return this.auth.createUser(body); }
   @Patch(':id') update(@CurrentUser() actor: SessionUser, @Param('id', uuid) id: string, @Body(zod(UserPatch)) body: z.output<typeof UserPatch>) {
     return this.auth.updateUser(actor.id, id, body);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OrderInput, Phone, ProductInput, RegisterInput, SiteSettings } from '@athenea/contracts';
+import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contracts';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
@@ -32,7 +32,7 @@ describe('WhatsApp', () => {
   const order = { code: 'ABC', customerName: 'Ana & Luis', note: null, items: [
     { productName: 'Netflix', variantLabel: '30 DIAS', unitPrice: 8000, quantity: 2 }, { productName: 'Hotel', variantLabel: 'Único', unitPrice: null, quantity: 1 }] };
   it('marca el total como parcial si algo está por consultar', () => {
-    expect(orderMessage(order)).toBe('Hola ATHENEA+, soy Ana & Luis. Quiero hacer el pedido ABC:\n• 2 x Netflix (30 DIAS): $ 16.000\n• 1 x Hotel: por consultar\nTotal parcial: $ 16.000');
+    expect(orderMessage(order)).toBe('Hola ATHENEA+, soy Ana & Luis. Me interesa esto (consulta ABC):\n• 2 x Netflix (30 DIAS): $ 16.000\n• 1 x Hotel: por consultar\nTotal parcial: $ 16.000');
   });
   it('codifica el mensaje completo', () => {
     const url = new URL(whatsappUrl('573001234567', orderMessage(order)));
@@ -99,9 +99,6 @@ describe('firmas', () => {
 describe('contratos', () => {
   it.each([['300 123 4567', '573001234567'], ['+57 300-123-4567', '573001234567'], ['+1 305 555 0100', '13055550100']])('teléfono %s', (raw, out) => expect(Phone.parse(raw)).toBe(out));
   it.each(['123', 'abc3001234567', '1'.repeat(16)])('rechaza teléfono %s', (raw) => expect(Phone.safeParse(raw).success).toBe(false));
-  it('sin aceptar la política de datos no hay registro', () => {
-    expect(RegisterInput.safeParse({ name: 'A', email: 'a@b.co', phone: '3001234567', password: '12345678', acceptTerms: false }).success).toBe(false);
-  });
   it('precios enteros, nunca negativos ni con decimales', () => {
     const product = (price: unknown) => ProductInput.safeParse({ name: 'A', categoryId: crypto.randomUUID(), variants: [{ label: 'x', price }] }).success;
     expect([product(1), product(null), product(-1), product(1.5), product('1')]).toEqual([true, true, false, false, false]);

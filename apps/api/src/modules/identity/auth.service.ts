@@ -1,13 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import type { ChangePasswordInput, LoginInput, RegisterInput, ResetPasswordInput, SessionUser, UserPatch, UserQuery } from '@athenea/contracts';
+import { ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import type { ChangePasswordInput, LoginInput, ResetPasswordInput, SessionUser, UserInput, UserPatch } from '@athenea/contracts';
 import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REDIS } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { sha256 } from '../../platform/text.js';
-import { SiteService } from '../site/index.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const SESSION_DAYS = 30;
@@ -16,31 +15,15 @@ const MAX_FAILURES = 10;
 const LOCK_SECONDS = 900;
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const newToken = () => randomBytes(32).toString('base64url');
-const PUBLIC_USER = { id: true, name: true, email: true, role: true } as const;
-const ADMIN_USER = { ...PUBLIC_USER, phone: true, city: true, status: true, createdAt: true } as const;
+const PUBLIC_USER = { id: true, name: true, email: true } as const;
+const ADMIN_USER = { ...PUBLIC_USER, status: true, createdAt: true } as const;
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly db: PrismaService,
-    private readonly site: SiteService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
-
-  async register(input: z.output<typeof RegisterInput>, ip: string) {
-    const { acceptTerms: _, password, ...data } = input;
-    const legal = await this.site.get('legal');
-    try {
-      const user = await this.db.user.create({
-        data: { ...data, passwordHash: await hashPassword(password), consentAt: new Date(), consentVersion: legal.version, consentIp: ip },
-        select: PUBLIC_USER,
-      });
-      return { user, token: await this.openSession(user.id) };
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2002') throw new ConflictException('Ese correo ya está registrado');
-      throw error;
-    }
-  }
 
   async login({ email, password }: z.output<typeof LoginInput>) {
     // Freno por cuenta, además del límite por IP: cubre ataques repartidos entre muchas IP
@@ -53,10 +36,10 @@ export class AuthService {
       await this.redis.multi().incr(lockKey).expire(lockKey, LOCK_SECONDS).exec().catch(() => undefined);
       throw new UnauthorizedException('Correo o contraseña incorrectos');
     }
-    if (user.status !== 'ACTIVE') throw new ForbiddenException('Cuenta suspendida. Escríbenos por WhatsApp.');
+    if (user.status !== 'ACTIVE') throw new ForbiddenException('Cuenta suspendida');
     await this.redis.del(lockKey).catch(() => undefined);
-    const { id, name, role } = user;
-    return { user: { id, name, email, role } satisfies SessionUser, token: await this.openSession(id) };
+    const { id, name } = user;
+    return { user: { id, name, email } satisfies SessionUser, token: await this.openSession(id) };
   }
 
   async resolve(token: string): Promise<SessionUser | undefined> {
@@ -90,20 +73,16 @@ export class AuthService {
   }
 
   // ---- Administración ----
-  async listUsers({ q, status, page, pageSize }: z.output<typeof UserQuery>) {
-    const where: Prisma.UserWhereInput = {
-      status,
-      ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q.toLowerCase() } }, { phone: { contains: q } }] } : {}),
-    };
-    const [items, total] = await Promise.all([
-      this.db.user.findMany({ where, select: ADMIN_USER, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
-      this.db.user.count({ where }),
-    ]);
-    return { items, total, page, pageSize };
+  listUsers() { return this.db.user.findMany({ select: ADMIN_USER, orderBy: { createdAt: 'asc' } }); }
+
+  /** La persona define su propia contraseña con el enlace; nadie más la conoce. */
+  async createUser(input: z.output<typeof UserInput>) {
+    const user = await this.db.user.create({ data: { ...input, passwordHash: await hashPassword(newToken()) }, select: ADMIN_USER });
+    return { user, ...(await this.createReset(user.id)) };
   }
 
   async updateUser(actorId: string, id: string, patch: z.output<typeof UserPatch>) {
-    if (actorId === id) throw new ForbiddenException('No puedes cambiar tu propio rol ni suspenderte');
+    if (actorId === id) throw new ForbiddenException('No puedes suspender tu propia cuenta');
     return this.db.$transaction(async (tx) => {
       const user = await tx.user.update({ where: { id }, data: patch, select: ADMIN_USER });
       if (user.status === 'SUSPENDED') await tx.session.deleteMany({ where: { userId: id } });
@@ -111,7 +90,7 @@ export class AuthService {
     });
   }
 
-  /** El administrador envía el enlace por WhatsApp, el canal que ya usan los distribuidores. */
+  /** Enlace de un solo uso para definir contraseña; se envía por WhatsApp. */
   async createReset(userId: string) {
     if (!(await this.db.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw new NotFoundException('No encontrado');
     const token = newToken();

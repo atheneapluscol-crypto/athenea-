@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CourseInput, LessonInput } from '@athenea/contracts';
 import type { z } from 'zod';
+import type { Lesson } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { slugify } from '../../platform/text.js';
@@ -26,7 +27,7 @@ export class TrainingService {
     });
   }
 
-  /** Temario público: títulos y resúmenes, nunca el contenido ni el video. */
+  /** Temario: títulos y resúmenes. El contenido se pide lección por lección. */
   courseJson(slug: string) {
     return this.cache.json('training', `course:${slug}`, async () => {
       const course = await this.db.course.findFirst({
@@ -41,35 +42,22 @@ export class TrainingService {
     });
   }
 
-  async lesson(userId: string, id: string) {
-    const lesson = await this.db.lesson.findFirst({
-      where: { id, course: { published: true } },
-      include: { progress: { where: { userId }, select: { completedAt: true } } },
+  /** Abierta a todos, como el resto del sitio. El enlace del video vence, por eso se firma en cada visita. */
+  async lesson(id: string) {
+    const json = await this.cache.json('training', `lesson:${id}`, async () => {
+      const lesson = await this.db.lesson.findFirst({ where: { id, course: { published: true } }, omit: { position: true } });
+      if (!lesson) throw new NotFoundException('Lección no encontrada');
+      return lesson;
     });
-    if (!lesson) throw new NotFoundException('Lección no encontrada');
-    const { videoId, progress, position: _, ...rest } = lesson;
-    return { ...rest, videoUrl: videoId ? this.media.playbackUrl(videoId) : null, completed: progress.length > 0 };
-  }
-
-  async setCompleted(userId: string, lessonId: string, completed: boolean) {
-    if (!completed) return void (await this.db.lessonProgress.deleteMany({ where: { userId, lessonId } }));
-    const visible = await this.db.lesson.count({ where: { id: lessonId, course: { published: true } } });
-    if (!visible) throw new NotFoundException('Lección no encontrada');
-    await this.db.lessonProgress.createMany({ data: { userId, lessonId }, skipDuplicates: true });
-  }
-
-  async progress(userId: string) {
-    const rows = await this.db.lessonProgress.findMany({
-      where: { userId, lesson: { course: { published: true } } }, select: { lessonId: true, lesson: { select: { courseId: true } } },
-    });
-    return [...Map.groupBy(rows, (r) => r.lesson.courseId)].map(([courseId, r]) => ({ courseId, lessonIds: r.map((x) => x.lessonId) }));
+    const { videoId, ...rest } = JSON.parse(json) as Lesson;
+    return { ...rest, videoUrl: videoId ? this.media.playbackUrl(videoId) : null };
   }
 
   // ---- Administración ----
   adminList() {
     return this.db.course.findMany({
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      include: { lessons: { orderBy: LESSON_ORDER, include: { _count: { select: { progress: true } } } } },
+      include: { lessons: { orderBy: LESSON_ORDER } },
     });
   }
   createCourse({ slug, ...data }: z.output<typeof CourseInput>) {

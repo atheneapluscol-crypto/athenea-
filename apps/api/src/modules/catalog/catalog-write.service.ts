@@ -25,16 +25,30 @@ export class CatalogWriteService {
   constructor(private readonly db: PrismaService, private readonly cache: CacheService) {}
 
   // ---- Productos ----
-  async list({ q, category, status, sort, page, pageSize }: z.output<typeof AdminProductQuery>) {
-    const where: Prisma.ProductWhereInput = { status, category: category ? { slug: category } : undefined, ...searchWhere(q) };
-    const [items, total] = await Promise.all([
+  /** `counts` alimenta las pestañas del panel con los mismos filtros que la lista. */
+  async list({ q, category, status, issue, sort, page, pageSize }: z.output<typeof AdminProductQuery>) {
+    const base: Prisma.ProductWhereInput = {
+      ...searchWhere(q),
+      ...(category ? { categoryId: { in: await this.branchIds(category) } } : {}),
+      ...(issue === 'no_price' ? { variants: { some: { price: null } } } : {}),
+      ...(issue === 'no_image' ? { imageUrls: { isEmpty: true } } : {}),
+    };
+    const [items, groups] = await Promise.all([
       this.db.product.findMany({
-        where, orderBy: ORDER_BY[sort], skip: (page - 1) * pageSize, take: pageSize,
+        where: { ...base, status }, orderBy: ORDER_BY[sort], skip: (page - 1) * pageSize, take: pageSize,
         omit: { searchText: true, description: true }, include: { category: { select: { id: true, name: true } } },
       }),
-      this.db.product.count({ where }),
+      this.db.product.groupBy({ by: ['status'], where: base, _count: true }),
     ]);
-    return { items, total, page, pageSize };
+    const counts = { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0, ...Object.fromEntries(groups.map((g) => [g.status, g._count])) };
+    const total = status ? counts[status] : counts.DRAFT + counts.ACTIVE + counts.ARCHIVED;
+    return { items, total, page, pageSize, counts };
+  }
+
+  private async branchIds(slug: string) {
+    const byParent = Map.groupBy(await this.db.category.findMany({ select: { id: true, slug: true, parentId: true } }), (c) => c.parentId);
+    const below = (id: string): string[] => [id, ...(byParent.get(id) ?? []).flatMap((c) => below(c.id))];
+    return [...byParent.values()].flat().filter((c) => c.slug === slug).flatMap((c) => below(c.id));
   }
 
   get(id: string) {

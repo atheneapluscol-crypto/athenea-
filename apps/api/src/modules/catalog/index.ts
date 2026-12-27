@@ -1,40 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req as Request, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { AdminProductQuery, BulkProductPatch, CategoryInput, ProductInput, ProductQuery } from '@athenea/contracts';
-import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
-import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod, type Req } from '../../platform/http.js';
-import { SiteModule, SiteService } from '../site/index.js';
+import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { CatalogWriteService } from './catalog-write.service.js';
 import { CatalogService } from './catalog.service.js';
 
-@Controller('catalog') @Access('optional')
+@Controller('catalog') @Access('public')
 class CatalogController {
-  constructor(private readonly catalog: CatalogService, private readonly site: SiteService) {}
-
-  @Get('categories')
-  async categories(@Request() req: Req, @Res({ passthrough: true }) res: FastifyReply) {
-    await this.allow(req, res);
-    return this.catalog.categoriesJson();
-  }
-  @Get('products')
-  async products(@Query(zod(ProductQuery)) query: z.output<typeof ProductQuery>, @Request() req: Req, @Res({ passthrough: true }) res: FastifyReply) {
-    await this.allow(req, res);
-    return this.catalog.productsJson(query);
-  }
-  @Get('products/:slug')
-  async product(@Param('slug', slugParam) slug: string, @Request() req: Req, @Res({ passthrough: true }) res: FastifyReply) {
-    await this.allow(req, res);
-    return this.catalog.productJson(slug);
-  }
-
-  /** El dueño decide desde el panel si el catálogo es público o solo para distribuidores. */
-  private async allow(req: Req, res: FastifyReply) {
-    const { mode } = await this.site.get('catalogAccess');
-    res.header('content-type', JSON_TYPE);
-    if (mode === 'public') return void res.header('cache-control', PUBLIC_CACHE);
-    res.header('cache-control', 'private, no-store');
-    if (!req.user) throw new UnauthorizedException('Inicia sesión para ver el catálogo');
-  }
+  constructor(private readonly catalog: CatalogService) {}
+  @Get('categories') @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE)
+  categories() { return this.catalog.categoriesJson(); }
+  @Get('products') @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE)
+  products(@Query(zod(ProductQuery)) query: z.output<typeof ProductQuery>) { return this.catalog.productsJson(query); }
+  @Get('products/:slug') @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE)
+  product(@Param('slug', slugParam) slug: string) { return this.catalog.productJson(slug); }
 }
 
 @Controller('admin/catalog') @Access('admin')
@@ -53,7 +32,6 @@ class AdminCatalogController {
 }
 
 @Module({
-  imports: [SiteModule],
   controllers: [CatalogController, AdminCatalogController],
   providers: [CatalogService, CatalogWriteService],
   exports: [CatalogService, CatalogWriteService],

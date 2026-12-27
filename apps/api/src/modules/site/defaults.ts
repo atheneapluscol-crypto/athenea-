@@ -15,5 +15,4 @@ export const SITE_DEFAULTS: { [K in SiteKey]: SiteValue<K> } = {
   faqs: [],
   legal: { version: 'sin-publicar', terms: 'Pendiente de publicar.', privacy: 'Pendiente de publicar.' },
   tools: [],
-  catalogAccess: { mode: 'public' },
 };

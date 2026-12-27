@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { OrderInput, OrderQuery, SessionUser } from '@athenea/contracts';
+import { ConflictException, Injectable } from '@nestjs/common';
+import type { OrderInput, OrderQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { CatalogService } from '../catalog/index.js';
@@ -18,10 +18,8 @@ export class OrdersService {
   constructor(private readonly db: PrismaService, private readonly catalog: CatalogService, private readonly site: SiteService) {}
 
   /** Los precios salen de la base; lo que envíe el navegador no cuenta. */
-  async create(input: z.output<typeof OrderInput>, user: SessionUser | undefined) {
-    const [{ mode }, contact] = await Promise.all([this.site.get('catalogAccess'), this.site.get('contact')]);
-    if (mode === 'distributors' && !user) throw new UnauthorizedException('Inicia sesión para hacer pedidos');
-
+  async create(input: z.output<typeof OrderInput>) {
+    const contact = await this.site.get('contact');
     let order = await this.findByKey(input.idempotencyKey);
     if (!order) {
       const variants = new Map((await this.catalog.sellableVariants(input.items.map((i) => i.variantId))).map((v) => [v.id, v]));
@@ -34,7 +32,7 @@ export class OrdersService {
       const { customerName, customerPhone, note, idempotencyKey } = input;
       try {
         order = await this.db.order.create({
-          data: { code: orderCode(), idempotencyKey, userId: user?.id, customerName, customerPhone, note, total: orderTotal(items), items: { create: items } },
+          data: { code: orderCode(), idempotencyKey, customerName, customerPhone, note, total: orderTotal(items), items: { create: items } },
           include: WITH_ITEMS,
         });
       } catch (error) {
@@ -47,13 +45,17 @@ export class OrdersService {
     return { code, status, total: Number(order.total), whatsappUrl: whatsappUrl(contact.whatsapp, orderMessage(order)) };
   }
 
-  async list({ status, page, pageSize }: z.output<typeof OrderQuery>, userId?: string) {
-    const where = { status, userId };
-    const [items, total] = await Promise.all([
-      this.db.order.findMany({ where, include: WITH_ITEMS, omit: { idempotencyKey: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
-      this.db.order.count({ where }),
+  /** Se busca por el código que llega en el mensaje de WhatsApp, por nombre o por producto. */
+  async list({ status, q, page, pageSize }: z.output<typeof OrderQuery>) {
+    const like = { contains: q, mode: 'insensitive' as const };
+    const base = q ? { OR: [{ code: like }, { customerName: like }, { items: { some: { productName: like } } }] } : {};
+    const [items, groups] = await Promise.all([
+      this.db.order.findMany({ where: { ...base, status }, include: WITH_ITEMS, omit: { idempotencyKey: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.db.order.groupBy({ by: ['status'], where: base, _count: true }),
     ]);
-    return { items: items.map(plain), total, page, pageSize };
+    const counts = { NEW: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0, ...Object.fromEntries(groups.map((g) => [g.status, g._count])) };
+    const total = status ? counts[status] : Object.values(counts).reduce((a, b) => a + b, 0);
+    return { items: items.map(plain), total, page, pageSize, counts };
   }
 
   async setStatus(id: string, status: z.output<typeof OrderQuery>['status']) {

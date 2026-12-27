@@ -4,7 +4,7 @@ Monolito modular: NestJS + Fastify, PostgreSQL (Prisma), Redis (caché y tareas 
 
 ## Cómo funciona el negocio
 
-- **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. Se registra y entra sin aprobación.
+- **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. No tiene cuenta ni inicia sesión, tampoco para las capacitaciones.
 - Ve el servicio que quiere vender y lo consulta por WhatsApp. **La venta se cierra en WhatsApp**, no en la página.
 - El equipo de desarrollo sube los productos de forma masiva; el dueño los revisa uno por uno y edita lo que haga falta.
 
@@ -34,19 +34,19 @@ npm run dev                               # API en :4000 y proceso de tareas
 
 | Módulo | Responsabilidad |
 |---|---|
-| `identity` | Registro, sesiones, permisos, usuarios |
+| `identity` | Sesiones y cuentas del panel |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
-| `training` | Capacitaciones, lecciones, progreso |
+| `training` | Capacitaciones, lecciones |
 | `orders` | Pedido y mensaje de WhatsApp |
-| `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones, acceso al catálogo |
+| `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |
 | `backoffice` | Resumen, auditoría, salud |
 
 ## Reglas
 
 - Un módulo usa a otro solo por su `index.ts`, sin ciclos (`test/unit/architecture.test.ts` lo exige).
-- Toda ruta exige sesión salvo que declare `@Access(...)`. Las de `/admin` exigen administrador.
+- Toda ruta exige sesión del panel salvo que declare `@Access('public')`.
 - Los precios son pesos enteros; `null` es "Consultar". El servidor nunca confía en precios del navegador.
 - Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché.
 - En una carga masiva, las filas de un SKU son la lista completa de sus variantes: las que no estén se eliminan.

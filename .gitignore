@@ -8,3 +8,7 @@ apps/api/src/generated/
 .impeccable/config.local.json
 # Skills de terceros: se reinstalan, ver README
 .claude/
+
+.next/
+next-env.d.ts
+*.tsbuildinfo

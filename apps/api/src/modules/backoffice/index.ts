@@ -16,7 +16,7 @@ class AuditInterceptor implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler) {
     const req = ctx.switchToHttp().getRequest<Req>();
     const path = req.url.split('?')[0]!;
-    if (req.method === 'GET' || req.user?.role !== 'ADMIN' || !path.startsWith('/admin/')) return next.handle();
+    if (req.method === 'GET' || !req.user || !path.startsWith('/admin/')) return next.handle();
     const body = req.body;
     const fields = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body).slice(0, 50) : [];
     const actorId = req.user.id;
@@ -35,16 +35,23 @@ class BackofficeController {
   @Get('dashboard')
   async dashboard() {
     const since = new Date(Date.now() - 30 * 86_400_000);
-    const [products, orders, distributors, newDistributors, lessonsCompleted, sales] = await Promise.all([
+    const [products, noPrice, noImage, orders, last30, sales, top] = await Promise.all([
       this.db.product.groupBy({ by: ['status'], _count: true }),
+      this.db.product.count({ where: { status: { not: 'ARCHIVED' }, variants: { some: { price: null } } } }),
+      this.db.product.count({ where: { status: { not: 'ARCHIVED' }, imageUrls: { isEmpty: true } } }),
       this.db.order.groupBy({ by: ['status'], _count: true }),
-      this.db.user.count({ where: { role: 'DISTRIBUTOR' } }),
-      this.db.user.count({ where: { role: 'DISTRIBUTOR', createdAt: { gte: since } } }),
-      this.db.lessonProgress.count({ where: { completedAt: { gte: since } } }),
-      this.db.order.aggregate({ where: { status: 'COMPLETED', createdAt: { gte: since } }, _sum: { total: true } }),
+      this.db.order.count({ where: { createdAt: { gte: since } } }),
+      this.db.order.aggregate({ where: { status: 'COMPLETED', createdAt: { gte: since } }, _sum: { total: true }, _count: true }),
+      this.db.$queryRaw<{ name: string; count: number }[]>`
+        SELECT i.product_name AS name, count(DISTINCT i.order_id)::int AS count FROM order_items i JOIN orders o ON o.id = i.order_id
+        WHERE o.created_at >= ${since} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 6`,
     ]);
     const counts = (rows: { status: string; _count: number }[]) => Object.fromEntries(rows.map((r) => [r.status, r._count]));
-    return { products: counts(products), orders: counts(orders), distributors, last30Days: { newDistributors, lessonsCompleted, completedSales: Number(sales._sum.total ?? 0) } };
+    return {
+      products: { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0, ...counts(products), noPrice, noImage },
+      orders: { NEW: 0, IN_PROGRESS: 0, COMPLETED: 0, CANCELLED: 0, ...counts(orders) },
+      last30Days: { orders: last30, sold: sales._count, soldTotal: Number(sales._sum.total ?? 0), topProducts: top },
+    };
   }
 
   @Get('audit')
@@ -52,7 +59,8 @@ class BackofficeController {
     const [items, total] = await Promise.all([
       this.db.auditLog.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }), this.db.auditLog.count(),
     ]);
-    return { items, total, page, pageSize };
+    const names = new Map((await this.db.user.findMany({ where: { id: { in: items.map((i) => i.actorId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    return { items: items.map((i) => ({ ...i, actorName: names.get(i.actorId) ?? 'Cuenta eliminada' })), total, page, pageSize };
   }
 }
 

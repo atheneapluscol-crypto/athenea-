@@ -12,7 +12,8 @@ const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(160);
 export const Paging = z.object({ page: intParam(1, 10_000), pageSize: intParam(24, 100) });
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
 
-// ---------- Cuentas ----------
+// ---------- Cuentas del panel ----------
+// Los distribuidores no tienen cuenta: navegan y consultan por WhatsApp.
 const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 /** Colombia: acepta "300 123 4567" o "+57 300..." y normaliza a 573001234567. */
 export const Phone = z.string().transform((v, ctx) => {
@@ -26,20 +27,13 @@ export const Phone = z.string().transform((v, ctx) => {
 });
 const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
 
-export const RegisterInput = z.object({
-  name: text(120), email: Email, phone: Phone, password: Password,
-  city: optionalText(80),
-  acceptTerms: z.literal(true, 'Debes aceptar los términos y la política de datos'),
-});
 export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
 export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
-export const UserRole = z.enum(['ADMIN', 'DISTRIBUTOR']);
 export const UserStatus = z.enum(['ACTIVE', 'SUSPENDED']);
-export const UserQuery = Paging.extend({ q: z.string().trim().max(100).optional(), status: UserStatus.optional() });
-export const UserPatch = z.object({ status: UserStatus, role: UserRole }).partial()
-  .refine((v) => Object.keys(v).length > 0, 'Nada que actualizar');
-export interface SessionUser { id: string; name: string; email: string; role: z.infer<typeof UserRole> }
+export const UserInput = z.object({ name: text(120), email: Email });
+export const UserPatch = z.object({ status: UserStatus });
+export interface SessionUser { id: string; name: string; email: string }
 
 // ---------- Catálogo ----------
 export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);
@@ -49,7 +43,10 @@ export const ProductQuery = Paging.extend({
   q: z.string().trim().max(80).optional().transform((v) => v || undefined),
   sort: ProductSort.default('default'),
 });
-export const AdminProductQuery = ProductQuery.extend({ status: ProductStatus.optional() });
+export const AdminProductQuery = ProductQuery.extend({
+  status: ProductStatus.optional(),
+  issue: z.enum(['no_price', 'no_image']).optional(),
+});
 export const VariantInput = z.object({ label: text(160), price: Price, available: z.boolean().default(true) });
 export const ProductInput = z.object({
   sku: text(80).regex(/^[A-Za-z0-9._-]+$/, 'Solo letras, números, punto, guion').optional(),
@@ -104,13 +101,13 @@ export const ReorderInput = z.object({ ids: z.array(z.uuid()).min(1).max(500) })
 
 // ---------- Pedidos ----------
 export const OrderInput = z.object({
-  customerName: text(120), customerPhone: Phone.optional(), note: optionalText(500),
+  customerName: optionalText(120), customerPhone: Phone.optional(), note: optionalText(500),
   idempotencyKey: z.uuid(),
   items: z.array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(99) })).min(1).max(50)
     .refine((v) => new Set(v.map((i) => i.variantId)).size === v.length, 'Productos repetidos'),
 });
 export const OrderStatus = z.enum(['NEW', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']);
-export const OrderQuery = Paging.extend({ status: OrderStatus.optional() });
+export const OrderQuery = Paging.extend({ status: OrderStatus.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
 export const OrderPatch = z.object({ status: OrderStatus });
 
 // ---------- Contenido del sitio ----------
@@ -133,7 +130,6 @@ export const SiteSettings = {
       z.object({ type: z.literal('whatsapp'), message: text(500) }),
     ]),
   })).max(50),
-  catalogAccess: z.object({ mode: z.enum(['public', 'distributors']) }),
 } as const;
 export type SiteKey = keyof typeof SiteSettings;
 export type SiteValue<K extends SiteKey> = z.output<(typeof SiteSettings)[K]>;

@@ -36,7 +36,7 @@ await db.query(`INSERT INTO products (id, sku, slug, name, description, image_ur
   SELECT gen_random_uuid(), 'P'||i, 'producto-'||i, 'PRODUCTO '||i, repeat('descripcion ', 40), ARRAY['https://a.co/'||i], (SELECT id FROM categories WHERE slug = 'cat-'||(1+i%48)), i*100, i*300, 3,
   (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,5000) i`);
 await db.query(`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), p.id, n||' DIAS', p.min_price*n, n FROM products p, generate_series(1,3) n`);
-const user = (await db.query(`INSERT INTO users (id, email, phone, name, password_hash, consent_at, consent_version, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', '573001112233', 'Carga', $1, now(), 't', now()) RETURNING id`, [await hash('clave-de-carga', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
+const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('clave-de-carga', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
 await db.query('ANALYZE');
 if (process.env.PROFILE) await db.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
 const variantIds = (await db.query('SELECT id FROM variants LIMIT 2000')).rows.map((r) => r.id);

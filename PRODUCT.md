@@ -1,0 +1,33 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+- **Dueño de ATHENEA+:** administra todo el negocio desde el panel. Revisa los productos uno por uno, corrige y publica. No es técnico.
+- **Distribuidor (revendedor):** entra al sitio sin cuenta, ve la cuenta o servicio que quiere vender y lo consulta por WhatsApp.
+
+## Product Purpose
+Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones gratuitas para revendedores y control total del negocio desde un panel.
+
+## Operating Context
+- La venta se cierra en WhatsApp. El mensaje lleva un código que el dueño busca en el panel.
+- El desarrollador sube los productos en masa (Excel/CSV); el dueño los revisa.
+- Atención de 8:00 a 22:00, todos los días.
+
+## Capabilities and Constraints
+- Unos 880 productos en 48 categorías. Precio en pesos enteros o "Consultar".
+- La portada no muestra productos.
+- Ventas, referidos y comisiones siguen en formularios externos.
+
+## Brand Commitments
+- Nombre: ATHENEA+. Lema: "Conectamos, escuchamos y vendemos".
+- Emblema circular azul marino con degradado cian a azul. El dueño quiere conservar el banner y el hero.
+
+## Product Principles
+1. El revendedor nunca encuentra una barrera entre él y WhatsApp.
+2. El dueño puede cambiar cualquier cosa visible sin llamar a nadie.
+3. Nada incompleto se publica sin que se note.

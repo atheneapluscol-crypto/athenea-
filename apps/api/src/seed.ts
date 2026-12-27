@@ -23,9 +23,9 @@ const { SEED_ADMIN_EMAIL: email, SEED_ADMIN_PASSWORD: password } = process.env;
 if (email && password) {
   if (password.length < 12) throw new Error('SEED_ADMIN_PASSWORD debe tener al menos 12 caracteres');
   await db.user.createMany({
-    data: { email: email.toLowerCase(), name: 'Administrador', phone: '573028219763', role: 'ADMIN', passwordHash: await hashPassword(password), consentAt: new Date(), consentVersion: 'interno' },
+    data: { email: email.toLowerCase(), name: 'Administrador', passwordHash: await hashPassword(password) },
     skipDuplicates: true,
   });
 }
-console.log(`Listo: ${await db.category.count()} categorías, ${await db.user.count({ where: { role: 'ADMIN' } })} administrador(es)`);
+console.log(`Listo: ${await db.category.count()} categorías, ${await db.user.count()} administrador(es)`);
 await db.$disconnect();

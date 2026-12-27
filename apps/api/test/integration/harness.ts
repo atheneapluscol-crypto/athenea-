@@ -33,8 +33,8 @@ export async function startApp() {
       await db.$executeRaw`TRUNCATE users, categories, import_jobs, courses, orders, site_settings, audit_logs CASCADE`;
       await redis.flushdb();
     },
-    async user(role: 'ADMIN' | 'DISTRIBUTOR', email = `${role.toLowerCase()}@test.co`) {
-      const user = await db.user.create({ data: { email, role, name: role, phone: '573001112233', passwordHash, consentAt: new Date(), consentVersion: 't' } });
+    async admin(email = 'admin@test.co') {
+      const user = await db.user.create({ data: { email, name: 'Admin', passwordHash } });
       const res = await call('POST', '/auth/login', { body: { email, password: PASSWORD } });
       return { id: user.id, email, cookie: cookieOf(res.headers) };
     },
