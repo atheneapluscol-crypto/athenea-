@@ -13,6 +13,8 @@
   --color-canvas: oklch(0.955 0.007 250);
   --color-sheet: oklch(0.998 0.001 250);
   --color-wash: oklch(0.977 0.004 250);
+  /* Lo elegido dentro de un control: siempre más claro que su fondo */
+  --color-lift: oklch(0.998 0.001 250);
   --color-line: oklch(0.915 0.008 250);
   --color-line-strong: oklch(0.85 0.012 250);
   /* Azul del aro */
@@ -120,6 +122,7 @@ html[data-theme='dark'] {
   --color-canvas: oklch(0.165 0.03 262);
   --color-sheet: oklch(0.21 0.034 262);
   --color-wash: oklch(0.186 0.032 262);
+  --color-lift: oklch(0.32 0.045 260);
   --color-line: oklch(0.305 0.034 262);
   --color-line-strong: oklch(0.4 0.036 262);
   --color-mark: oklch(0.74 0.13 245);
@@ -133,6 +136,14 @@ html[data-theme='dark'] {
   --shadow-button: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-float: 0 4px 12px oklch(0 0 0 / 0.35), 0 20px 48px -16px oklch(0 0 0 / 0.75), 0 0 0 1px oklch(0.4 0.036 262 / 0.6);
 }
+
+/* La ola del cambio de tema (lib/wave.ts). Entre la página de antes y la nueva se ve este fondo: es la cresta */
+@property --ola-r { syntax: '<length>'; inherits: true; initial-value: 0px; }
+html[data-ola] *, html[data-ola] ::before, html[data-ola] ::after { transition: none !important; }
+html[data-ola]::view-transition { pointer-events: none; }
+html[data-ola]::view-transition-group(root) { animation: none; background: radial-gradient(circle at var(--ola-x) var(--ola-y), oklch(0.95 0.05 210) calc(var(--ola-r) - var(--ola-w) * 1.1), oklch(0.8 0.13 220) calc(var(--ola-r) - var(--ola-w) * 0.75), oklch(0.6 0.17 248) calc(var(--ola-r) - var(--ola-w) * 0.2), oklch(0.4 0.15 260) calc(var(--ola-r) + var(--ola-w) * 0.35)); }
+html[data-ola]::view-transition-image-pair(root) { isolation: auto; }
+html[data-ola]::view-transition-old(root), html[data-ola]::view-transition-new(root) { animation: none; mix-blend-mode: normal; will-change: clip-path; }
 
 /* Muestras en Personalización: cada color y cada tema con lo suyo, sea cual sea el que está puesto */
 .dye { --dye: oklch(0.53 var(--c) var(--h)); background: var(--dye); }

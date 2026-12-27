@@ -28,7 +28,7 @@ export function Business() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="negocio" className="text-base">Cómo va el negocio</h2>
         <div role="group" aria-label="Fechas" className="flex rounded-lg border border-line bg-wash p-0.5">
-          {(Object.keys(RANGES) as By[]).map((key) => <button key={key} type="button" aria-pressed={by === key} onClick={() => setBy(key)} className="h-8 rounded-md px-3 font-medium text-muted transition-colors duration-150 hover:text-ink aria-pressed:bg-sheet aria-pressed:text-ink aria-pressed:shadow-button pointer-coarse:h-10">{RANGES[key].label}</button>)}
+          {(Object.keys(RANGES) as By[]).map((key) => <button key={key} type="button" aria-pressed={by === key} onClick={() => setBy(key)} className="h-8 rounded-md px-3 font-medium text-muted transition-colors duration-150 hover:text-ink aria-pressed:bg-lift aria-pressed:text-ink aria-pressed:shadow-button pointer-coarse:h-10">{RANGES[key].label}</button>)}
         </div>
       </div>
       {error && !data ? <Frame><Failed error={error} retry={() => void refetch()} /></Frame> : (

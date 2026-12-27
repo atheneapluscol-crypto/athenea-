@@ -32,10 +32,12 @@ const KEY = 'athenea-gusto';
 type Worn = Pick<Preferences, 'theme' | 'accent' | 'size'>;
 /** Se ejecuta antes de pintar, en cada carga del panel: sin destello blanco en el tema oscuro. */
 export const BOOT = `try{var g=JSON.parse(localStorage.getItem('${KEY}'));if(g){var d=document.documentElement.dataset;d.accent=g.accent;d.size=g.size;d.theme=g.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):g.theme}}catch(e){}`;
+/** El tema que de verdad se ve. */
+export const shade = (theme: Preferences['theme']) => (theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme);
 export function wear({ theme, accent, size }: Worn) {
   const { dataset } = document.documentElement;
   dataset.accent = accent; dataset.size = size;
-  dataset.theme = theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
+  dataset.theme = shade(theme);
   try { localStorage.setItem(KEY, JSON.stringify({ theme, accent, size })); } catch { /* Sin almacenamiento solo se pierde el arranque sin destello */ }
 }
 export const worn = (): Worn | undefined => { try { return JSON.parse(localStorage.getItem(KEY)!) ?? undefined; } catch { return undefined; } };

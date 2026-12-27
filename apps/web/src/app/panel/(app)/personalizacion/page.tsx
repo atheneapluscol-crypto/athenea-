@@ -1,28 +1,32 @@
 'use client';
-import { ACCENTS, SIZES, THEMES, USUAL, type Block, type Preferences, type Section } from '@athenea/contracts';
+import { ACCENTS, SIZES, THEMES, USUAL, type Block, type Preferences, type Section, type Trend } from '@athenea/contracts';
 import { IconCheck, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconHome } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Picker } from '@/components/picker';
 import { SECTION_ICONS } from '@/components/shell';
 import { Button, cx } from '@/components/ui';
+import { api, query } from '@/lib/api';
 import { place, useDrag } from '@/lib/arrange';
-import { ACCENT_NAMES, BLOCK_NAMES, GROUPS, SECTION_NAMES, flip, isUsual, moveSection, paired, step, useChangeTaste, useTaste, visible } from '@/lib/taste';
-import { RANGES } from '@/lib/trend';
+import { ACCENT_NAMES, BLOCK_NAMES, GROUPS, SECTION_NAMES, flip, isUsual, moveSection, paired, shade, step, useChangeTaste, useTaste, visible, wear } from '@/lib/taste';
+import { RANGES, type By } from '@/lib/trend';
+import { wave } from '@/lib/wave';
 
 const THEME_NAMES: Record<Preferences['theme'], string> = { light: 'Claro', dark: 'Oscuro', auto: 'Como el equipo' }, SIZE_NAMES: Record<Preferences['size'], string> = { s: 'Pequeño', m: 'Normal', l: 'Grande' };
 const PART = 'border-t border-line pt-7 pb-9 first-of-type:border-0 first-of-type:pt-0 last-of-type:pb-0';
 
 export default function Personalize() {
   const taste = useTaste(), change = useChangeTaste();
-  const reset = () => { const before = taste; change(USUAL); toast.success('El panel volvió a como venía', { action: { label: 'Deshacer', onClick: () => change(before) } }); };
+  /** Si cambia el tema, llega como una ola desde donde se tocó. */
+  const dress = (next: Preferences, from: Element) => { if (shade(next.theme) === document.documentElement.dataset.theme) change(next); else void wave(from, () => { wear(next); change(next); }); };
+  const reset = (from: Element) => { const before = taste; dress(USUAL, from); toast.success('El panel volvió a como venía', { action: { label: 'Deshacer', onClick: (e) => dress(before, e.currentTarget) } }); };
   return (
     <>
       <header className="mb-7 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div><h1 className="text-xl tracking-[-0.015em]">Personalización</h1><p className="mt-1 text-muted">Los cambios se ven y se guardan al instante.</p></div>
-        {isUsual(taste) ? null : <Button onClick={reset}>Volver a como venía</Button>}
+        {isUsual(taste) ? null : <Button onClick={(e) => reset(e.currentTarget)}>Volver a como venía</Button>}
       </header>
-      <Look taste={taste} change={change} />
+      <Look taste={taste} change={change} dress={dress} />
       <Layout taste={taste} change={change} />
       <Opening taste={taste} change={change} />
     </>
@@ -31,12 +35,12 @@ export default function Personalize() {
 type Props = { taste: Preferences; change: (c: Partial<Preferences>) => void };
 
 /** Una elección entre pocas, con el teclado como un grupo de opciones. */
-function Choice<T extends string>({ name, value, current, label, onPick, children, className }: { name: string; value: T; current: T; label: string; onPick: (v: T) => void; children: ReactNode; className?: string }) {
-  return <label className={cx('group relative cursor-pointer', className)}><input type="radio" name={name} value={value} checked={value === current} aria-label={label} onChange={() => onPick(value)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" />{children}</label>;
+function Choice<T extends string>({ name, value, current, label, onPick, children, className }: { name: string; value: T; current: T; label: string; onPick: (v: T, from: Element) => void; children: ReactNode; className?: string }) {
+  return <label className={cx('group relative cursor-pointer', className)}><input type="radio" name={name} value={value} checked={value === current} aria-label={label} onChange={(e) => onPick(value, e.currentTarget)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" />{children}</label>;
 }
 const RING = 'transition-shadow duration-150 shadow-[0_0_0_1px_var(--color-line)] group-hover:shadow-[0_0_0_1px_var(--color-line-strong)] peer-checked:shadow-[0_0_0_2px_var(--color-brand)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-brand';
 
-function Look({ taste, change }: Props) {
+function Look({ taste, change, dress }: Props & { dress: (next: Preferences, from: Element) => void }) {
   return (
     <section aria-label="Cómo se ve" className={PART}>
       <div className="grid gap-x-12 gap-y-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -44,7 +48,7 @@ function Look({ taste, change }: Props) {
           <legend className="mb-3 text-base font-semibold text-ink">Tema</legend>
           <div className="grid grid-cols-3 gap-3 sm:gap-5">
             {THEMES.map((t) => (
-              <Choice key={t} name="tema" value={t} current={taste.theme} label={THEME_NAMES[t]} onPick={(theme) => change({ theme })}>
+              <Choice key={t} name="tema" value={t} current={taste.theme} label={THEME_NAMES[t]} onPick={(theme, from) => dress({ ...taste, theme }, from)}>
                 <span className={cx('relative block aspect-[8/5] overflow-hidden rounded-xl', RING)}>{t === 'auto' ? <><Mini dark={false} /><span className="absolute inset-0 [clip-path:polygon(62%_0,100%_0,100%_100%,38%_100%)]"><Mini dark /></span></> : <Mini dark={t === 'dark'} />}</span>
                 <span className={cx('mt-2 block text-center', t === taste.theme ? 'font-medium text-ink' : 'text-muted')}>{THEME_NAMES[t]}</span>
               </Choice>
@@ -156,19 +160,44 @@ function Sketch({ block }: { block: Block }) {
   return <span aria-hidden className="mt-1.5 block space-y-2.5">{(block === 'consultas' ? [55, 70, 48] : [80, 62, 74]).map((w) => <span key={w} className="flex items-center justify-between gap-3"><span className="h-1.5 rounded-full bg-ink/12" style={{ width: `${w}%` }} /><span className="h-1.5 w-3 rounded-full bg-ink/12" /></span>)}</span>;
 }
 
+/** Cada opción se ve como lo que abre; las del gráfico, con las consultas de verdad. */
 function Opening({ taste, change }: Props) {
-  const views: [Preferences['calendar'], string][] = [['mes', 'Mes'], ['semana', 'Semana'], ['dia', 'Día']];
+  const starts = ['resumen', ...visible(taste.menu, taste.menuHidden)] as const;
   return (
     <section aria-labelledby="abrir" className={PART}>
-      <h2 id="abrir" className="text-base">Cómo abre</h2>
-      <dl className="mt-4 grid gap-x-12 gap-y-6 md:grid-cols-3">
-        <div><dt className="mb-1.5 font-medium text-ink">El panel, en</dt><dd><Picker label="El panel abre en" value={taste.start} options={[{ value: 'resumen', label: 'Resumen' }, ...visible(taste.menu, taste.menuHidden).map((s) => ({ value: s, label: SECTION_NAMES[s] }))]} onChange={(start) => change({ start: start as Preferences['start'] })} /></dd></div>
-        <div><dt className="mb-1.5 font-medium text-ink">El gráfico del Resumen, con</dt><dd><Segment name="grafico" value={taste.chart} options={(Object.keys(RANGES) as Preferences['chart'][]).map((k) => [k, RANGES[k].label])} onPick={(chart) => change({ chart })} /></dd></div>
-        <div><dt className="mb-1.5 font-medium text-ink">El calendario, por</dt><dd><Segment name="calendario" value={taste.calendar} options={views} onPick={(calendar) => change({ calendar })} /></dd></div>
-      </dl>
+      <h2 id="abrir" className="mb-5 text-base">Cómo abre</h2>
+      <fieldset>
+        <legend className="mb-3 text-muted">El panel empieza en</legend>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(7.75rem,1fr))] gap-3">
+          {starts.map((s) => {
+            const I = s === 'resumen' ? IconHome : SECTION_ICONS[s], name = s === 'resumen' ? 'Resumen' : SECTION_NAMES[s], on = s === taste.start;
+            return <Choice key={s} name="inicio" value={s} current={taste.start} label={name} onPick={(start) => change({ start })}><span className={cx('flex h-20 flex-col items-center justify-center gap-2 rounded-xl', RING)}><I size={22} stroke={1.6} aria-hidden className={on ? 'text-brand' : 'text-muted'} /><span className={cx('text-xs', on ? 'font-medium text-ink' : 'text-muted')}>{name}</span></span></Choice>;
+          })}
+        </div>
+      </fieldset>
+      <div className="mt-8 grid gap-x-12 gap-y-8 xl:grid-cols-2">
+        <Drawn legend="El gráfico del Resumen muestra" name="grafico" value={taste.chart} options={(Object.keys(RANGES) as By[]).map((by) => [by, RANGES[by].label, <Bars key={by} by={by} />])} onPick={(chart) => change({ chart })} />
+        <Drawn legend="El calendario se ve por" name="calendario" value={taste.calendar} options={[['mes', 'Mes', <Month key="m" />], ['semana', 'Semana', <Week key="s" />], ['dia', 'Día', <Day key="d" />]]} onPick={(calendar) => change({ calendar })} />
+      </div>
     </section>
   );
 }
-function Segment<T extends string>({ name, value, options, onPick }: { name: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
-  return <div className="flex rounded-lg border border-line bg-wash p-0.5">{options.map(([v, label]) => <Choice key={v} name={name} value={v} current={value} label={label} onPick={onPick} className="flex-1"><span className="grid h-8 place-items-center rounded-md px-2 font-medium whitespace-nowrap text-muted transition-colors duration-150 group-hover:text-ink peer-checked:bg-sheet peer-checked:text-ink peer-checked:shadow-button peer-focus-visible:outline-2 peer-focus-visible:outline-brand pointer-coarse:h-10">{label}</span></Choice>)}</div>;
+function Drawn<T extends string>({ legend, name, value, options, onPick }: { legend: string; name: string; value: T; options: [T, string, ReactNode][]; onPick: (v: T) => void }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-3 text-muted">{legend}</legend>
+      <div className="grid grid-cols-3 gap-3">
+        {options.map(([v, label, drawing]) => <Choice key={v} name={name} value={v} current={value} label={label} onPick={onPick}><span aria-hidden className={cx('block h-24 rounded-xl p-3 sm:p-3.5', RING)}>{drawing}</span><span className={cx('mt-2 block text-center', v === value ? 'font-medium text-ink' : 'text-muted')}>{label}</span></Choice>)}
+      </div>
+    </fieldset>
+  );
 }
+function Bars({ by }: { by: By }) {
+  const { data } = useQuery({ queryKey: ['orders', 'trend', by], queryFn: () => api<Trend>(`/admin/orders/trend${query({ by })}`), staleTime: 60_000 });
+  const points = data?.points ?? Array.from({ length: by === 'DAY' ? 30 : 12 }, () => ({ count: 0 })), top = Math.max(1, ...points.map((p) => p.count));
+  return <span className={cx('flex h-full items-end', by === 'DAY' ? 'gap-px' : by === 'WEEK' ? 'gap-[3px]' : 'gap-[5px]')}>{points.map((p, i) => <span key={i} className="min-h-[3px] flex-1 rounded-t-[2px] bg-brand transition-[height] duration-200 ease-out" style={{ height: `${(p.count / top) * 100}%` }} />)}</span>;
+}
+const Month = () => <span className="grid h-full grid-cols-7 gap-[3px]">{Array.from({ length: 35 }, (_, i) => <span key={i} className={cx('rounded-[3px]', [9, 16, 18, 23, 30].includes(i) ? 'bg-brand' : 'bg-ink/8')} />)}</span>;
+const Lane = ({ blocks }: { blocks: [number, number][] }) => <span className="relative flex-1 rounded-[3px] bg-ink/8">{blocks.map(([top, height]) => <span key={top} className="absolute inset-x-0 rounded-[3px] bg-brand" style={{ top: `${top}%`, height: `${height}%` }} />)}</span>;
+const Week = () => <span className="flex h-full gap-[3px]">{([[], [[18, 26]], [], [[52, 30]], [[10, 18], [64, 20]], [], [[34, 24]]] as [number, number][][]).map((blocks, i) => <Lane key={i} blocks={blocks} />)}</span>;
+const Day = () => <span className="flex h-full gap-1.5"><span className="flex flex-col justify-between py-0.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="h-[3px] w-2.5 rounded-full bg-ink/20" />)}</span><Lane blocks={[[14, 22], [52, 32]]} /></span>;

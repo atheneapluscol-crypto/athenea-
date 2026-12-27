@@ -116,7 +116,7 @@ export function DayField({ value, today, onChange }: { value: string; today: str
 export function Segments<T extends string>({ label, value, options, onChange, className }: { label: string; value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (value: T) => void; className?: string }) {
   return (
     <div role="group" aria-label={label} className={cx('flex rounded-lg bg-ink/6 p-0.5', className)}>
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} title={o.title} onClick={() => onChange(o.value)} className={cx('h-8 flex-1 rounded-md px-3 font-medium transition-colors duration-150 pointer-coarse:h-10', o.value === value ? 'bg-sheet text-ink shadow-button' : 'text-muted hover:text-ink')}>{o.label}</button>)}
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} title={o.title} onClick={() => onChange(o.value)} className={cx('h-8 flex-1 rounded-md px-3 font-medium transition-colors duration-150 pointer-coarse:h-10', o.value === value ? 'bg-lift text-ink shadow-button' : 'text-muted hover:text-ink')}>{o.label}</button>)}
     </div>
   );
 }
