@@ -109,10 +109,17 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 
 | Comando | Qué hace |
 |---|---|
-| `npm run test:unit` | Reglas puras, sin red ni base (~2 s) |
-| `npm run test:integration` | API completa contra Postgres y Redis reales, en `athenea_test` |
+| `npm run test:unit` | Reglas puras, y miles de casos al azar contra una segunda forma de calcular lo mismo (~4 s). Un fallo se repite con `SEED=…` |
+| `npm run test:integration` | API completa contra Postgres y Redis reales, en bases `athenea_test_N`, cuatro archivos a la vez (~35 s) |
 | `npm run build && npm run load` | Avalancha contra la API compilada (~50 s). Admite escenarios: `npm run load -- pedidos` |
 | `PROFILE=1 npm run load -- busqueda` | Igual, y muestra las consultas SQL más costosas |
+
+No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son servidores de verdad, y para que algo falle se le corta el cable (`wire.ts`). Las que más encuentran:
+
+- `disparates`: cada campo de cada ruta con lo peor que puede llegar. Una ruta nueva sin su ejemplo rompe la prueba.
+- `caidas`: Postgres y Redis cortados o mudos en plena faena, y cómo vuelven.
+- `tormenta`: gente comprando mientras el dueño edita, muda, ordena y sube archivos. Al final las cuentas tienen que cuadrar.
+- `puente` y `contrato/contrato.ts`: la web y la API usan las mismas direcciones y los mismos datos. El segundo lo revisa `npm run typecheck`.
 
 ## Módulos (`apps/api/src/modules`)
 
