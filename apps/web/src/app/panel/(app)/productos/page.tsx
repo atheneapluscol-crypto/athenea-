@@ -1,111 +1,153 @@
 'use client';
-import { IconChevronRight, IconPlus, IconX } from '@tabler/icons-react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { IconCheck, IconListCheck, IconPhotoPlus, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { PRODUCT_STATUS } from '@/components/labels';
-import { Badge, Button, Checkbox, Empty, Failed, Frame, LinkButton, PageHeader, Pagination, Search, Select, SkeletonRows, Tabs, Thumb, cx } from '@/components/ui';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { ISSUES, PRODUCT_STATUS, SORTS, STATUSES } from '@/components/labels';
+import { More } from '@/components/more';
+import { Picker } from '@/components/picker';
+import { Button, Empty, Failed, LinkButton, Search, Skeleton, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
-import { plural, priceRange } from '@/lib/format';
+import { sentenceCase } from '@/lib/copy';
+import { count, plural, priceRange } from '@/lib/format';
 import { useCategories, useSave, useUrlState } from '@/lib/hooks';
-import { flatten } from '@/lib/tree';
-import type { Counted, PStatus, ProductRow } from '@/lib/types';
+import { small } from '@/lib/picture';
+import { productName } from '@/lib/product';
+import { useProductHref, useProductList } from '@/lib/product-list';
+import { descendants, flatten, type TreeItem } from '@/lib/tree';
+import type { ProductRow } from '@/lib/types';
 
-const PAGE_SIZE = 25;
-const GRID = 'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[1.25rem_minmax(0,2.2fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_7.5rem_6.5rem]';
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
+const LINE = 'h-9 px-2.5 text-text hover:bg-canvas aria-pressed:bg-ink aria-pressed:px-3.5 aria-pressed:text-white';
+/** Dónde iba el catálogo al abrir un producto, para volver al mismo punto. */
+let left = { search: '', y: 0 };
 
 export default function Products() {
-  const [params, set] = useUrlState();
-  const status = params.get('estado') ?? '';
-  const page = Number(params.get('page')) || 1;
-  const filters = { q: params.get('q') ?? '', category: params.get('categoria') ?? '', issue: params.get('falta') ?? '', sort: params.get('orden') ?? '' };
-  const url = `/admin/catalog/products${query({ ...filters, status, page, pageSize: PAGE_SIZE })}`;
-  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: ['products', url], queryFn: () => api<Counted<ProductRow, PStatus>>(url), placeholderData: keepPreviousData });
-  const categories = useCategories();
+  const [, set] = useUrlState();
+  const href = useProductHref();
+  const { items, counts, total, filters, error, refetch, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useProductList();
+  const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const key = JSON.stringify(filters), ready = items.length > 0;
   // Nunca se edita en lote algo que ya no está a la vista
-  useEffect(() => setSelected(new Set()), [url]);
+  useEffect(() => setSelected(new Set()), [key]);
+  useLayoutEffect(() => { if (ready && left.y && left.search === window.location.search) window.scrollTo(0, left.y); left = { search: '', y: 0 }; }, [ready]);
 
-  const items = data?.items ?? [];
-  const counts = data?.counts;
   const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
-  const filtered = Object.values(filters).some(Boolean);
+  const stop = () => { setPicking(false); setSelected(new Set()); };
+  const filtered = Boolean(filters.q || filters.category || filters.issue);
+  const clear = () => set({ q: '', categoria: '', falta: '', orden: '', estado: '' });
   return (
     <>
-      <PageHeader title="Productos" description="Revisa, corrige y publica. Lo que está por revisar no se ve en la página.">
-        <LinkButton href="/panel/productos/nuevo"><IconPlus size={16} />Nuevo producto</LinkButton>
-        {counts?.DRAFT ? <LinkButton href={`/panel/productos/revisar${query({ categoria: filters.category })}`} variant="primary">Revisar uno por uno</LinkButton> : null}
-      </PageHeader>
-      <Frame>
-        <Tabs value={status} onChange={(estado) => set({ estado })} items={[
-          { value: '', label: 'Todos', count: counts && counts.DRAFT + counts.ACTIVE + counts.ARCHIVED },
-          { value: 'DRAFT', label: 'Por revisar', count: counts?.DRAFT }, { value: 'ACTIVE', label: 'Publicados', count: counts?.ACTIVE }, { value: 'ARCHIVED', label: 'Archivados', count: counts?.ARCHIVED },
-        ]} />
-        <div className="grid gap-2 border-b border-line p-3 sm:grid-cols-3 lg:grid-cols-[minmax(14rem,1fr)_13rem_10rem_10.5rem]">
-          <Search value={filters.q} onSearch={(q) => set({ q })} placeholder="Buscar por nombre o SKU" className="sm:col-span-3 lg:col-span-1" />
-          <Select aria-label="Categoría" value={filters.category} onChange={(e) => set({ categoria: e.target.value })}>
-            <option value="">Todas las categorías</option>
-            {flatten(categories.data ?? []).map(({ category: c, depth }) => <option key={c.id} value={c.slug}>{'\u2003'.repeat(depth)}{c.name}</option>)}
-          </Select>
-          <Select aria-label="Falta información" value={filters.issue} onChange={(e) => set({ falta: e.target.value })}>
-            <option value="">Qué le falta</option><option value="no_image">Sin imagen</option><option value="no_price">Sin precio</option>
-          </Select>
-          <Select aria-label="Ordenar" value={filters.sort} onChange={(e) => set({ orden: e.target.value })}>
-            <option value="">Orden del catálogo</option><option value="newest">Más nuevos</option><option value="name">Nombre</option><option value="price_asc">Menor precio</option><option value="price_desc">Mayor precio</option>
-          </Select>
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl tracking-[-0.015em]">Productos</h1>
+        <Search value={filters.q} onSearch={(q) => set({ q })} placeholder="Buscar por nombre o SKU" className="w-full max-md:order-last md:w-72" />
+        <LinkButton href="/panel/productos/nuevo"><IconPlus size={16} aria-hidden /><span>Nuevo<span className="max-sm:sr-only"> producto</span></span></LinkButton>
+        {counts?.DRAFT ? <LinkButton href={`/panel/productos/revisar${query({ categoria: filters.category })}`} variant="primary">Revisar {count(counts.DRAFT)}</LinkButton> : null}
+      </header>
+
+      <div className="mt-5 flex flex-wrap items-end gap-x-6 border-b border-line">
+        <div role="group" aria-label="Estado" className="-mb-px flex gap-5 overflow-x-auto [scrollbar-width:none]">
+          {STATUSES.map((s) => (
+            <button key={s.value} type="button" aria-pressed={filters.status === s.value} onClick={() => set({ estado: s.value })} className="flex h-10 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap text-muted -outline-offset-2 transition-colors duration-150 hover:text-ink aria-pressed:border-ink aria-pressed:text-ink">
+              {s.label}{counts ? <span className="tnum text-xs font-normal text-muted">{count(s.value ? counts[s.value] : counts.DRAFT + counts.ACTIVE + counts.ARCHIVED)}</span> : null}
+            </button>
+          ))}
         </div>
-        {selected.size ? <BulkBar ids={[...selected]} clear={() => setSelected(new Set())} /> : (
-          <div className={cx(GRID, 'h-11 border-b border-line bg-wash px-4 text-xs text-muted')}>
-            <Checkbox aria-label="Seleccionar toda la página" checked={false} disabled={!items.length} onChange={() => setSelected(new Set(items.map((i) => i.id)))} />
-            <span>Producto</span><span className="max-md:hidden">Categoría</span><span className="max-md:hidden">Precio</span><span className="max-md:hidden">Estado</span><span />
-          </div>
-        )}
-        {error ? <Failed error={error} retry={() => void refetch()} /> : isPending ? <SkeletonRows /> : items.length ? (
-          <ul className={cx('divide-y divide-line transition-opacity duration-150', isPlaceholderData && 'opacity-60')}>
-            {items.map((p) => (
-              <li key={p.id} className={cx(GRID, 'px-4 py-2.5 transition-colors duration-150', selected.has(p.id) ? 'bg-brand-wash' : 'hover:bg-wash')}>
-                <Checkbox aria-label={`Seleccionar ${p.name}`} checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
-                <div className="flex min-w-0 items-center gap-3">
-                  <Thumb src={p.imageUrls[0]} className="size-10" />
-                  <div className="min-w-0">
-                    <Link href={`/panel/productos/${p.id}`} className="line-clamp-2 font-medium text-ink hover:text-brand md:line-clamp-1" title={p.name}>{p.name}</Link>
-                    <span className="block truncate text-xs text-muted max-md:hidden">{p.sku}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden"><Badge tone={PRODUCT_STATUS[p.status].tone}>{PRODUCT_STATUS[p.status].label}</Badge><span className="tnum text-xs">{priceRange(p.minPrice, p.maxPrice)}</span></span>
-                  </div>
-                </div>
-                <span className="truncate max-md:hidden">{p.category.name}</span>
-                <span className="tnum max-md:hidden"><span className={cx('block', p.minPrice === null ? 'text-muted' : 'text-ink')}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="block text-xs text-muted">{p.variantCount} opciones</span> : null}</span>
-                <span className="max-md:hidden"><Badge tone={PRODUCT_STATUS[p.status].tone}>{PRODUCT_STATUS[p.status].label}</Badge></span>
-                <LinkButton href={`/panel/productos/${p.id}`} size="sm" variant={p.status === 'DRAFT' ? 'primary' : 'secondary'} aria-label={`${p.status === 'DRAFT' ? 'Revisar' : 'Editar'} ${p.name}`}>{p.status === 'DRAFT' ? 'Revisar' : 'Editar'}<IconChevronRight size={14} className="max-sm:hidden" /></LinkButton>
-              </li>
-            ))}
+        <div className="ml-auto flex items-center py-1 max-sm:-ml-2.5 max-sm:w-full">
+          <Picker quiet label="Qué le falta" placeholder="Qué le falta" value={filters.issue} options={ISSUES} onChange={(falta) => set({ falta })} />
+          <Picker quiet label="Ordenar" placeholder="Ordenar" align="right" value={filters.sort} options={SORTS} onChange={(orden) => set({ orden })} />
+          <Button variant="ghost" className="max-sm:ml-auto max-sm:px-2.5" aria-pressed={picking} onClick={() => (picking ? stop() : setPicking(true))}><IconListCheck size={17} aria-hidden />{picking ? 'Listo' : 'Seleccionar'}</Button>
+        </div>
+      </div>
+      <Lines value={filters.category} onChange={(categoria) => set({ categoria })} />
+
+      <div className="mt-5">
+        {error ? <Failed error={error} retry={() => void refetch()} /> : isPending ? (
+          <div role="status" aria-label="Cargando" className={GRID}>{Array.from({ length: 12 }, (_, i) => <div key={i}><Skeleton className="aspect-square rounded-xl" /><Skeleton className="mt-3 h-4 w-4/5" /><Skeleton className="mt-2 h-4 w-1/2" /></div>)}</div>
+        ) : ready ? (
+          <ul className={cx(GRID, 'transition-opacity duration-150', isPlaceholderData && 'opacity-60')}>
+            {items.map((p) => <Tile key={p.id} product={p} href={href(p.id)} picking={picking} chosen={selected.has(p.id)} onToggle={() => toggle(p.id)} />)}
           </ul>
-        ) : filtered || status ? <Empty title="Nada coincide con estos filtros" action={<Button onClick={() => set({ q: '', categoria: '', falta: '', orden: '', estado: '' })}>Quitar filtros</Button>}>Prueba con otra palabra o categoría.</Empty>
+        ) : filters.status === 'DRAFT' && !filtered ? <Empty title="No queda nada por revisar" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo que subas como borrador aparecerá aquí.</Empty>
+          : filtered || filters.status ? <Empty title="Nada coincide con estos filtros" action={<Button onClick={clear}>Quitar filtros</Button>}>Prueba con otra palabra o categoría.</Empty>
           : <Empty title="Todavía no hay productos" action={<LinkButton href="/panel/carga" variant="primary">Subir un Excel</LinkButton>}>Súbelos todos de una vez con la plantilla, o crea el primero a mano.</Empty>}
-        {data ? <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onPage={(p) => { set({ page: p }); window.scrollTo({ top: 0 }); }} /> : null}
-      </Frame>
+        <More when={hasNextPage && !isFetchingNextPage} load={() => void fetchNextPage()} />
+        {isFetchingNextPage ? <p role="status" className="py-6 text-center text-muted">Cargando más…</p> : null}
+      </div>
+      {picking ? <Bulk ids={[...selected]} shown={items.length} total={total} all={() => setSelected(new Set(items.map((p) => p.id)))} none={() => setSelected(new Set())} done={stop} /> : null}
     </>
   );
 }
 
-function BulkBar({ ids, clear }: { ids: string[]; clear: () => void }) {
+/** Las líneas del negocio y, dentro de una, sus categorías. Las vacías no se ofrecen. */
+function Lines({ value, onChange }: { value: string; onChange: (slug: string) => void }) {
+  const { data = [] } = useCategories();
+  const tree = flatten(data).filter((t) => t.total > 0 || t.category.slug === value);
+  const chosen = data.find((c) => c.slug === value);
+  const root = chosen && tree.find((t) => t.depth === 0 && descendants(data, t.category.id).has(chosen.id));
+  const below = root ? descendants(data, root.category.id) : undefined;
+  const inside = tree.filter((t) => t.depth > 0 && below?.has(t.category.id));
+  const pill = (t: TreeItem, on: boolean, small?: boolean) => (
+    <button key={t.category.id} type="button" aria-pressed={on} onClick={() => onChange(t.category.slug)} className={cx('inline-flex shrink-0 items-center gap-1 rounded-full font-medium whitespace-nowrap transition-colors duration-150 pointer-coarse:h-10', small ? 'h-8 px-2.5 text-muted hover:text-ink aria-pressed:bg-brand-wash aria-pressed:text-brand' : LINE)}>
+      {sentenceCase(t.category.name)}<span className="tnum text-xs font-normal opacity-75">{count(t.total)}</span>
+    </button>
+  );
+  const row = 'flex max-md:-mx-5 max-md:overflow-x-auto max-md:px-5 md:flex-wrap [scrollbar-width:none]';
+  return (
+    <nav aria-label="Categorías" className="mt-4 space-y-2">
+      <div className={row}>
+        <button type="button" aria-pressed={!value} onClick={() => onChange('')} className={cx('shrink-0 rounded-full font-medium transition-colors duration-150 pointer-coarse:h-10', LINE)}>Todo</button>
+        {tree.filter((t) => t.depth === 0).map((t) => pill(t, t === root))}
+      </div>
+      {inside.length ? <div className={cx(row, 'md:-ml-2.5')}>{inside.map((t) => pill(t, t.category.slug === value, true))}</div> : null}
+    </nav>
+  );
+}
+
+function Tile({ product: p, href, picking, chosen, onToggle }: { product: ProductRow; href: string; picking: boolean; chosen: boolean; onToggle: () => void }) {
+  const [broken, setBroken] = useState(false);
+  const { title, detail } = productName(p.name);
+  const src = p.imageUrls[0];
+  // Lo normal es estar publicado: solo se marca lo que se sale de ahí
+  const flag = p.status === 'ACTIVE' ? null : PRODUCT_STATUS[p.status];
+  const body = (
+    <>
+      <span className={cx('relative block aspect-square overflow-hidden rounded-xl bg-canvas transition-shadow duration-150', chosen ? 'shadow-[0_0_0_3px_var(--color-brand)]' : 'group-hover:shadow-[0_0_0_2px_var(--color-ink)]')}>
+        {src && !broken ? <img src={small(src, 320)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cx('size-full object-cover', p.status === 'ARCHIVED' && 'opacity-45 grayscale')} />
+          : <span className="flex size-full flex-col items-center justify-center gap-1.5 text-muted"><IconPhotoPlus size={24} stroke={1.5} aria-hidden />{src ? 'La foto no abre' : 'Falta la foto'}</span>}
+        {flag ? <span className={cx('absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-medium', p.status === 'DRAFT' ? 'bg-warn-wash text-warn' : 'bg-sheet text-muted')}>{flag.label}</span> : null}
+        {picking ? <span aria-hidden className={cx('absolute top-2 right-2 grid size-6 place-items-center rounded-full border-2 transition-colors duration-150', chosen ? 'border-brand bg-brand text-white' : 'border-white bg-ink/35 text-transparent')}><IconCheck size={15} stroke={3} /></span> : null}
+      </span>
+      <span className="mt-2.5 line-clamp-2 font-medium text-pretty text-ink [overflow-wrap:anywhere]">{title}{detail ? <span className="font-normal text-muted"> {detail}</span> : null}</span>
+      <span className="tnum mt-0.5 flex flex-wrap gap-x-2"><span className={p.minPrice === null ? 'text-muted' : 'text-ink'}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="text-muted">{p.variantCount} opciones</span> : null}</span>
+    </>
+  );
+  const look = 'group block w-full rounded-xl text-left';
+  return (
+    <li className="min-w-0">
+      {picking ? <button type="button" role="checkbox" aria-checked={chosen} aria-label={`Seleccionar ${p.name}`} onClick={onToggle} className={look}>{body}</button>
+        : <Link href={href} title={p.name} aria-label={`${p.status === 'DRAFT' ? 'Revisar' : 'Editar'} ${p.name}`} onClick={() => { left = { search: window.location.search, y: window.scrollY }; }} className={look}>{body}</Link>}
+    </li>
+  );
+}
+
+function Bulk({ ids, shown, total, all, none, done }: { ids: string[]; shown: number; total: number; all: () => void; none: () => void; done: () => void }) {
   const [percent, setPercent] = useState('');
   const categories = useCategories();
-  const patch = useSave((body: object) => api<{ updated: number }>('/admin/catalog/products', { method: 'PATCH', body: { ids, ...body } }), { done: 'Productos actualizados', refresh: ['products', 'dashboard', 'categories'], onSuccess: clear });
+  const patch = useSave((body: object) => api<{ updated: number }>('/admin/catalog/products', { method: 'PATCH', body: { ids, ...body } }), { done: 'Productos actualizados', refresh: ['products', 'product', 'dashboard', 'categories'], onSuccess: done });
   const change = Number(percent.replace(',', '.'));
   const valid = percent !== '' && Number.isFinite(change) && change !== 0 && change >= -90 && change <= 500;
+  const off = !ids.length || patch.isPending;
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-2 border-b border-line bg-brand-wash px-4 py-1.5" role="group" aria-label="Acciones para los seleccionados">
-      <Button variant="ghost" size="sm" onClick={clear} className="-ml-3"><IconX size={15} />{plural(ids.length, 'seleccionado', 'seleccionados')}</Button>
-      <Select aria-label="Cambiar estado" value="" disabled={patch.isPending} onChange={(e) => patch.mutate({ status: e.target.value })} className="h-8 py-0" wrapperClass="w-38">
-        <option value="" disabled>Cambiar estado</option>{Object.entries(PRODUCT_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-      </Select>
-      <Select aria-label="Mover a categoría" value="" disabled={patch.isPending} onChange={(e) => patch.mutate({ categoryId: e.target.value })} className="h-8 py-0" wrapperClass="w-44">
-        <option value="" disabled>Mover a categoría</option>{flatten(categories.data ?? []).map(({ category: c, path }) => <option key={c.id} value={c.id}>{path}</option>)}
-      </Select>
-      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) patch.mutate({ priceChangePercent: change }); }}>
-        <label className="flex items-center gap-1.5">Precio <input value={percent} onChange={(e) => setPercent(e.target.value)} inputMode="text" placeholder="+10" className="field tnum h-8 w-16 py-0 text-right" /> %</label>
-        <Button type="submit" size="sm" disabled={!valid} loading={patch.isPending}>Aplicar</Button>
+    <div role="group" aria-label="Acciones para los seleccionados" className="sticky bottom-3 z-20 mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border border-line bg-sheet p-2 shadow-float">
+      <Button variant="ghost" size="icon" aria-label="Salir de la selección" onClick={done}><IconX size={17} /></Button>
+      <span className="tnum font-medium text-ink" role="status">{ids.length ? plural(ids.length, 'seleccionado', 'seleccionados') : 'Toca los que quieras cambiar'}</span>
+      <Button variant="ghost" size="sm" className="text-brand! max-sm:ml-auto" onClick={ids.length === shown ? none : all}>{ids.length === shown ? 'Ninguno' : shown < total ? `Los ${count(shown)} a la vista` : `Todos (${count(shown)})`}</Button>
+      <Picker label="Cambiar estado" placeholder="Estado" className="w-32" disabled={off} value="" options={STATUSES.filter((s) => s.value).map((s) => ({ value: s.value, label: PRODUCT_STATUS[s.value as keyof typeof PRODUCT_STATUS].label }))} onChange={(status) => patch.mutate({ status })} />
+      <Picker label="Mover a categoría" placeholder="Mover a…" className="w-36" disabled={off} value="" options={flatten(categories.data ?? []).map(({ category: c, depth, path }) => ({ value: c.id, depth, label: sentenceCase(c.name), full: path.split(' › ').map(sentenceCase).join(' › ') }))} onChange={(categoryId) => patch.mutate({ categoryId })} />
+      <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); if (valid && !off) patch.mutate({ priceChangePercent: change }); }}>
+        <label className="flex items-center gap-1.5">Precio <input value={percent} onChange={(e) => setPercent(e.target.value)} placeholder="+10" className="field tnum h-9 w-16 text-right pointer-coarse:h-11" /> %</label>
+        <Button type="submit" disabled={!valid || off} loading={patch.isPending}>Aplicar</Button>
       </form>
     </div>
   );

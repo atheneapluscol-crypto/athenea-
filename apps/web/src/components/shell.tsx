@@ -20,7 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {children}
-      <Toaster position="bottom-right" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 12, borderColor: 'var(--color-line)', color: 'var(--color-ink)' } }} />
+      <Toaster position="top-center" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 12, borderColor: 'var(--color-line)', color: 'var(--color-ink)' } }} />
     </QueryClientProvider>
   );
 }

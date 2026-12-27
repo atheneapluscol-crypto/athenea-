@@ -1,7 +1,7 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { api } from './api';
 import type { Category, Dashboard, Site } from './types';
@@ -38,14 +38,17 @@ export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn:
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/admin/dashboard'), refetchInterval: 60_000 });
 export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => api<Site>('/site') });
 
-export function useUnsavedGuard(dirty: boolean) {
+/** Con `onLeave`, la pantalla pregunta a su manera a dónde se iba; sin él, pregunta el navegador. */
+export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void) {
+  const leave = useRef(onLeave);
+  useEffect(() => { leave.current = onLeave; });
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     // Los enlaces internos no recargan la página, así que se preguntan aparte
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest('a[href]');
-      if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !window.confirm('Tienes cambios sin guardar. ¿Salir y perderlos?')) { e.preventDefault(); e.stopPropagation(); }
+      if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !e.ctrlKey && !e.metaKey && (leave.current || !window.confirm('Tienes cambios sin guardar. ¿Salir y perderlos?'))) { e.preventDefault(); e.stopPropagation(); leave.current?.(link.getAttribute('href')!); }
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', click, true);

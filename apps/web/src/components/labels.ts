@@ -15,3 +15,11 @@ export const orderSummary = (o: Order) => {
   const [first, ...rest] = o.items;
   return first ? `${first.quantity > 1 ? `${first.quantity} x ` : ''}${first.productName}${rest.length ? ` y ${rest.length} más` : ''}` : 'Sin productos';
 };
+
+export const STATUSES: { value: PStatus | ''; label: string }[] = [
+  { value: '', label: 'Todos' }, { value: 'DRAFT', label: 'Por revisar' }, { value: 'ACTIVE', label: 'Publicados' }, { value: 'ARCHIVED', label: 'Archivados' },
+];
+export const ISSUES = [{ value: '', label: 'Sin filtrar' }, { value: 'no_image', label: 'Sin foto' }, { value: 'no_price', label: 'Sin precio' }];
+export const SORTS = [
+  { value: '', label: 'Orden del catálogo' }, { value: 'newest', label: 'Más nuevos' }, { value: 'name', label: 'Nombre' }, { value: 'price_asc', label: 'Menor precio' }, { value: 'price_desc', label: 'Mayor precio' },
+];

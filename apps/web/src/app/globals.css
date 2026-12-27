@@ -97,5 +97,6 @@
 
 dialog::backdrop { background: oklch(0.24 0.045 262 / 0.35); }
 dialog[open] { animation: aparecer 180ms var(--ease-out); }
+.menu { animation: aparecer 150ms var(--ease-out); }
 @keyframes aparecer { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }

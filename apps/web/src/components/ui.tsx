@@ -81,9 +81,6 @@ export const Select = ({ className, wrapperClass, ...props }: ComponentProps<'se
     <IconChevronDown size={15} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" aria-hidden />
   </span>
 );
-export const Checkbox = ({ className, indeterminate, ...props }: Omit<ComponentProps<'input'>, 'type'> & { indeterminate?: boolean }) => (
-  <input type="checkbox" ref={(el) => { if (el) el.indeterminate = Boolean(indeterminate); }} className={cx('size-4 shrink-0 cursor-pointer rounded', className)} {...props} />
-);
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
@@ -173,7 +170,7 @@ export function Thumb({ src, className }: { src?: string | null; className?: str
   );
 }
 
-export function Confirm({ open, title, children, action, onConfirm, onClose, loading }: { open: boolean; title: string; children: ReactNode; action: string; onConfirm: () => void; onClose: () => void; loading?: boolean }) {
+export function Dialog({ open, title, children, actions, onClose }: { open: boolean; title: string; children: ReactNode; actions: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => { if (open) ref.current?.showModal(); else ref.current?.close(); }, [open]);
@@ -181,11 +178,14 @@ export function Confirm({ open, title, children, action, onConfirm, onClose, loa
     <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-sheet p-0 text-text shadow-float">
       <div className="p-6">
         <h2 id={titleId} className="text-lg">{title}</h2><div className="mt-2 text-muted">{children}</div>
-        <div className="mt-6 flex justify-end gap-2"><Button autoFocus onClick={onClose}>Cancelar</Button><Button variant="danger" loading={loading} onClick={onConfirm}>{action}</Button></div>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">{actions}</div>
       </div>
     </dialog>
   );
 }
+export const Confirm = ({ action, onConfirm, loading, ...dialog }: { open: boolean; title: string; children: ReactNode; action: string; onConfirm: () => void; onClose: () => void; loading?: boolean }) => (
+  <Dialog {...dialog} actions={<><Button autoFocus onClick={dialog.onClose}>Cancelar</Button><Button variant="danger" loading={loading} onClick={onConfirm}>{action}</Button></>} />
+);
 
 /** Barra fija al pie de un formulario: siempre se sabe si hay algo sin guardar. */
 export function SaveBar({ dirty, saving, onSave, onDiscard, label = 'Guardar cambios' }: { dirty: boolean; saving: boolean; onSave: () => void; onDiscard: () => void; label?: string }) {

@@ -18,9 +18,13 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - Una familia tipográfica (Geist). Números tabulares en precios y conteos.
 - Los estados se dicen con palabra y color, nunca solo con color.
 - Filtros, pestañas y página viven en la URL.
+- Productos es una mesa de trabajo, no una tabla: el catálogo se recorre con fotos y por línea de negocio, y al abrir uno la lista queda al lado (desde 1280 px). Por revisar, sin foto y sin precio son colas: se guarda y aparece el siguiente. Solo se marca lo que se sale de lo normal; "Publicado" no se anuncia.
+- La ficha se edita con la forma que verá el cliente: foto primero, una casilla por plazo con su precio y la descripción ya ordenada. Las opciones de nombre largo van en renglones.
+- Los menús son propios (`picker.tsx`): con muchas opciones se busca escribiendo. Nada de `select` del sistema en lo que se rediseñe.
+- Los avisos salen arriba al centro: abajo están los botones de guardar.
 - Un gráfico por pregunta (`trend-chart.tsx`): un solo color, `brand`, y `ink` en lo señalado. La trama de cuadros es textura; la altura de la columna es el dato exacto. Se lee también con el teclado y siempre dice contra qué se compara.
 - Movimiento de 150 a 200 ms y solo para indicar un cambio de estado.
-- Diálogos solo para confirmar lo que no se puede deshacer.
+- Diálogos solo para confirmar lo que no se puede deshacer, o al salir con cambios sin guardar.
 
 ## Sitio público
 
