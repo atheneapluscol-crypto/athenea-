@@ -7,7 +7,7 @@ import { PrismaService } from '../../platform/prisma.service.js';
 const DAY_MS = 86_400_000, DONE_DAYS = 120, LIMIT = 500;
 const select = { id: true, title: true, day: true, time: true, done: true };
 
-/** Los pendientes del equipo en el calendario del panel. */
+/** Los pendientes en el calendario del panel. */
 @Injectable()
 class TasksService {
   constructor(private readonly db: PrismaService) {}

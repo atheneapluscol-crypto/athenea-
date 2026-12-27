@@ -1,10 +1,10 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Req as Request, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req as Request, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { ChangePasswordInput, LoginInput, ResetPasswordInput, UserInput, UserPatch, type SessionUser } from '@athenea/contracts';
+import { ChangePasswordInput, LoginInput, ResetPasswordInput, type SessionUser } from '@athenea/contracts';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
-import { Access, CurrentUser, uuid, zod, type Req } from '../../platform/http.js';
+import { Access, CurrentUser, zod, type Req } from '../../platform/http.js';
 import { SESSION_COOKIE } from './access.guard.js';
 import { AuthService, SESSION_DAYS } from './auth.service.js';
 
@@ -44,15 +44,4 @@ export class AuthController {
       path: '/', httpOnly: true, sameSite: 'lax', secure: this.config.NODE_ENV === 'production', maxAge: SESSION_DAYS * 86_400,
     });
   }
-}
-
-@Controller('admin/users') @Access('admin')
-export class AdminUsersController {
-  constructor(private readonly auth: AuthService) {}
-  @Get() list() { return this.auth.listUsers(); }
-  @Post() create(@Body(zod(UserInput)) body: z.output<typeof UserInput>) { return this.auth.createUser(body); }
-  @Patch(':id') update(@CurrentUser() actor: SessionUser, @Param('id', uuid) id: string, @Body(zod(UserPatch)) body: z.output<typeof UserPatch>) {
-    return this.auth.updateUser(actor.id, id, body);
-  }
-  @Post(':id/reset-link') reset(@Param('id', uuid) id: string) { return this.auth.createReset(id); }
 }

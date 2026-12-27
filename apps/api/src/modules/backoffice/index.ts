@@ -1,15 +1,13 @@
-import { Controller, Get, Inject, Injectable, Logger, Module, Query, ServiceUnavailableException, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
+import { Controller, Get, Inject, Injectable, Logger, Module, ServiceUnavailableException, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { Paging } from '@athenea/contracts';
 import type { Redis } from 'ioredis';
 import { mergeMap } from 'rxjs';
-import type { z } from 'zod';
 import { REDIS } from '../../platform/cache.service.js';
-import { Access, zod, type Req } from '../../platform/http.js';
+import { Access, type Req } from '../../platform/http.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { OrdersModule, OrdersService } from '../orders/index.js';
 
-/** Registra quién cambió qué en el panel. Guarda los nombres de los campos, nunca sus valores. */
+/** Registra qué se cambió en el panel, para que quien desarrolla pueda rastrear un problema: no se ve en el panel. Guarda los nombres de los campos, nunca sus valores. */
 @Injectable()
 class AuditInterceptor implements NestInterceptor {
   private readonly log = new Logger('Audit');
@@ -48,15 +46,6 @@ class BackofficeController {
       orders,
       referrals: { NEW: 0, CONTACTED: 0, JOINED: 0, DISCARDED: 0, ...counts(referrals) },
     };
-  }
-
-  @Get('audit')
-  async audit(@Query(zod(Paging)) { page, pageSize }: z.output<typeof Paging>) {
-    const [items, total] = await Promise.all([
-      this.db.auditLog.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }), this.db.auditLog.count(),
-    ]);
-    const names = new Map((await this.db.user.findMany({ where: { id: { in: items.map((i) => i.actorId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    return { items: items.map((i) => ({ ...i, actorName: names.get(i.actorId) ?? 'Cuenta eliminada' })), total, page, pageSize };
   }
 }
 

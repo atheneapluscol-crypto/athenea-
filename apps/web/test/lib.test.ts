@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, cop, describeAudit, pastDay, parseCop, plural, priceRange } from '../src/lib/format';
+import { ago, cop, pastDay, parseCop, plural, priceRange } from '../src/lib/format';
 import { descendants, flatten } from '../src/lib/tree';
 import type { Category } from '../src/lib/types';
 
@@ -19,18 +19,6 @@ describe('árbol', () => {
   const all = [cat('a', null, 1), cat('b', 'a', 2), cat('c', 'b', 4), cat('d', null, 0)];
   it('suma cada producto una sola vez', () => expect(flatten(all).map((i) => [i.path, i.depth, i.total])).toEqual([['a', 0, 7], ['a › b', 1, 6], ['a › b › c', 2, 4], ['d', 0, 0]]));
   it('encuentra toda la rama', () => expect([...descendants(all, 'a')]).toEqual(['a', 'b', 'c']));
-});
-it('la actividad se lee como una frase', () => {
-  const id = crypto.randomUUID();
-  expect([
-    describeAudit('PUT', `/admin/catalog/products/${id}`), describeAudit('PATCH', '/admin/catalog/products'), describeAudit('DELETE', `/admin/catalog/categories/${id}`),
-    describeAudit('POST', `/admin/imports/${id}/confirm`), describeAudit('POST', '/admin/imports'), describeAudit('PUT', '/admin/site/hero'), describeAudit('PATCH', `/admin/orders/${id}`),
-    describeAudit('POST', `/admin/training/courses/${id}/lessons`), describeAudit('PUT', `/admin/training/courses/${id}/lessons/order`), describeAudit('PUT', `/admin/training/courses/${id}`), describeAudit('DELETE', `/admin/training/lessons/${id}`),
-    describeAudit('POST', '/admin/users'), describeAudit('POST', `/admin/users/${id}/reset-link`),
-  ]).toEqual([
-    'Editó un producto', 'Editó varios productos a la vez', 'Eliminó una categoría', 'Aplicó una carga masiva', 'Subió un archivo de productos', 'Editó la portada', 'Cambió el estado de una consulta',
-    'Creó un video o una guía', 'Reordenó los videos y las guías', 'Editó una capacitación', 'Eliminó un video o una guía', 'Agregó a una persona al equipo', 'Generó un enlace de acceso',
-  ]);
 });
 it('el día de una consulta se dice como lo diría una persona', () => {
   const now = Date.parse('2027-01-02T03:00:00Z'); // 1 de enero, 10 p. m. en Colombia

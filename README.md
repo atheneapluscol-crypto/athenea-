@@ -31,6 +31,8 @@ cd ../..
 npm run dev                               # sitio en :3100, panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
+El panel lo maneja una sola persona, el dueño. Cambia su contraseña junto a su nombre, abajo en el menú. Si la olvida, en `apps/api` corre `npm run acceso -- su@correo`: da un enlace de un solo uso para enviarle por WhatsApp. En una base sin cuentas, el mismo comando crea la suya.
+
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
 
 ## Página pública
@@ -116,16 +118,16 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 
 | Módulo | Responsabilidad |
 |---|---|
-| `identity` | Sesiones y cuentas del panel |
+| `identity` | La cuenta del panel, que es una sola, y su contraseña |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |
-| `tasks` | Pendientes del equipo en el calendario del panel; no salen en la página |
+| `tasks` | Pendientes en el calendario del panel; no salen en la página |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Consulta por WhatsApp: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |
-| `backoffice` | Resumen, auditoría, salud |
+| `backoffice` | Resumen, salud y el rastro de cambios (`audit_logs`), que solo se consulta en la base |
 
 ## Reglas
 

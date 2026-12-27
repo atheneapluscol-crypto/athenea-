@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { readSheet } from 'read-excel-file/node';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkerModule } from '../../src/app.module.js';
+import { accessLink } from '../../src/modules/identity/index.js';
 import { ImportsService } from '../../src/modules/imports/index.js';
 import { PASSWORD, startApp, type Harness, type Method } from './harness.js';
 
@@ -56,13 +57,21 @@ describe('cuentas', () => {
     await h.call('POST', '/auth/logout', { cookie });
     expect((await h.call('GET', '/auth/me', { cookie })).status).toBe(401);
   });
-  it('una cuenta nueva define su propia contraseña con el enlace', async () => {
-    const { cookie } = await h.admin();
-    const { token, user } = (await h.call('POST', '/admin/users', { cookie, body: { name: 'Dueño', email: 'Dueno@Test.co' } })).body;
-    expect(user).toMatchObject({ email: 'dueno@test.co', status: 'ACTIVE' });
+  it('el panel es de una persona: el comando le da su enlace y no abre otra cuenta', async () => {
+    const token = await accessLink(h.db, 'dueno@test.co');
     expect((await h.call('POST', '/auth/reset-password', { body: { token, password: 'mi-clave-propia' } })).status).toBe(204);
-    expect((await h.call('POST', '/auth/login', { body: { email: 'dueno@test.co', password: 'mi-clave-propia' } })).status).toBe(200);
-    expect((await h.call('POST', '/admin/users', { cookie, body: { name: 'Otro', email: 'dueno@test.co' } })).status).toBe(409);
+    expect((await h.call('POST', '/auth/login', { body: { email: 'Dueno@Test.co', password: 'mi-clave-propia' } })).status).toBe(200);
+    await expect(accessLink(h.db, 'otro@test.co')).rejects.toThrow('dueno@test.co');
+    expect(await h.db.user.count()).toBe(1);
+  });
+  it('cambia su contraseña con la actual, sale de los demás equipos y sigue adentro en este', async () => {
+    const { cookie, email } = await h.admin(), other = h.cookieOf((await h.call('POST', '/auth/login', { body: { email, password: PASSWORD } })).headers);
+    const change = (current: string) => h.call('POST', '/auth/password', { cookie, body: { current, password: 'otra-clave-nueva' } });
+    expect((await change('no-es-esa')).body.message).toBe('La contraseña actual no coincide');
+    const done = await change(PASSWORD);
+    expect(done.status).toBe(204);
+    const inside = async (c: string) => (await h.call('GET', '/auth/me', { cookie: c })).status;
+    expect([await inside(h.cookieOf(done.headers)), await inside(cookie), await inside(other)]).toEqual([200, 401, 401]);
   });
   it('bloquea tras 10 fallos y responde igual si el correo no existe', async () => {
     await h.admin('a@test.co');
@@ -82,17 +91,13 @@ describe('cuentas', () => {
     expect(await limited('POST', '/auth/login', 'clave-del-servidor-web-123')).toBe(true);
   });
   it('suspender expulsa de inmediato', async () => {
-    const admin = await h.admin();
-    const user = await h.admin('otro@test.co');
-    await h.call('PATCH', `/admin/users/${user.id}`, { cookie: admin.cookie, body: { status: 'SUSPENDED' } });
+    const user = await h.admin();
+    await h.db.user.update({ where: { id: user.id }, data: { status: 'SUSPENDED' } });
     expect((await h.call('GET', '/auth/me', { cookie: user.cookie })).status).toBe(401);
     expect((await h.call('POST', '/auth/login', { body: { email: user.email, password: PASSWORD } })).status).toBe(403);
-    expect((await h.call('PATCH', `/admin/users/${admin.id}`, { cookie: admin.cookie, body: { status: 'SUSPENDED' } })).status).toBe(403);
   });
   it('el enlace de recuperación sirve una vez y cierra las sesiones', async () => {
-    const admin = await h.admin();
-    const user = await h.admin('otro@test.co');
-    const { token } = (await h.call('POST', `/admin/users/${user.id}/reset-link`, { cookie: admin.cookie })).body;
+    const user = await h.admin(), token = await accessLink(h.db, user.email);
     const reset = () => h.call('POST', '/auth/reset-password', { body: { token, password: 'otra-clave-nueva' } });
     expect((await Promise.all([reset(), reset(), reset()])).map((r) => r.status).sort()).toEqual([204, 401, 401]);
     expect((await h.call('GET', '/auth/me', { cookie: user.cookie })).status).toBe(401);
@@ -574,7 +579,7 @@ describe('panel', () => {
     expect((await h.call('GET', '/site')).body.announcement.text).toBe('Feliz 2027');
     expect((await put('announcement', { text: '' })).status).toBe(400);
     expect((await put('__proto__', {})).status).toBe(400);
-    const { items } = (await h.call('GET', '/admin/audit', { cookie })).body;
+    const items = await h.db.auditLog.findMany();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ method: 'PUT', path: '/admin/site/announcement', fields: ['enabled', 'text', 'background', 'color'] });
     expect(JSON.stringify(items)).not.toContain('Feliz');

@@ -27,7 +27,7 @@ const EMPTY: Omit<Form, 'day'> = { kind: 'session', title: '', time: '19:00', mi
 const say = (text: string, more?: ExternalToast) => toast.success(text, { position: 'bottom-center', ...more });
 type Scope = { title: string; act: string; run: (following: boolean) => void; count: number; danger?: boolean };
 
-/** El calendario del panel: las sesiones que salen en la página y los pendientes del equipo, por mes, semana o día. */
+/** El calendario del panel: las sesiones que salen en la página y los pendientes, por mes, semana o día. */
 export function Planner() {
   const client = useQueryClient(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const live = useQuery({ queryKey: ['live'], queryFn: () => api<AdminLiveSession[]>('/admin/training/live'), refetchInterval: 60_000 }), notes = useQuery({ queryKey: ['tasks'], queryFn: () => api<Task[]>('/admin/tasks'), refetchInterval: 60_000 });

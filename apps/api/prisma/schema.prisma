@@ -224,7 +224,7 @@ model LiveSession {
   @@map("live_sessions")
 }
 
-/// Un pendiente del equipo en el calendario del panel. Nunca sale en la página
+/// Un pendiente en el calendario del panel. Nunca sale en la página
 model Task {
   id        String   @id @default(uuid(7)) @db.Uuid
   title     String

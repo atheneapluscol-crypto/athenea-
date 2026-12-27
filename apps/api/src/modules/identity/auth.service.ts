@@ -1,22 +1,19 @@
-import { randomBytes } from 'node:crypto';
-import { ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import type { ChangePasswordInput, LoginInput, ResetPasswordInput, SessionUser, UserInput, UserPatch } from '@athenea/contracts';
+import { ForbiddenException, HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { ChangePasswordInput, LoginInput, ResetPasswordInput, SessionUser } from '@athenea/contracts';
 import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REDIS } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { sha256 } from '../../platform/text.js';
+import { newToken } from './access-link.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const SESSION_DAYS = 30;
-const RESET_HOURS = 24;
 const MAX_FAILURES = 10;
 const LOCK_SECONDS = 900;
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
-const newToken = () => randomBytes(32).toString('base64url');
 const PUBLIC_USER = { id: true, name: true, email: true } as const;
-const ADMIN_USER = { ...PUBLIC_USER, status: true, createdAt: true } as const;
 
 @Injectable()
 export class AuthService {
@@ -70,36 +67,6 @@ export class AuthService {
       if (!reset || reset.expiresAt <= new Date()) throw new UnauthorizedException('El enlace no es válido o ya venció');
       await this.setPassword(tx, reset.userId, password);
     });
-  }
-
-  // ---- Administración ----
-  listUsers() { return this.db.user.findMany({ select: ADMIN_USER, orderBy: { createdAt: 'asc' } }); }
-
-  /** La persona define su propia contraseña con el enlace; nadie más la conoce. */
-  async createUser(input: z.output<typeof UserInput>) {
-    const user = await this.db.user.create({ data: { ...input, passwordHash: await hashPassword(newToken()) }, select: ADMIN_USER });
-    return { user, ...(await this.createReset(user.id)) };
-  }
-
-  async updateUser(actorId: string, id: string, patch: z.output<typeof UserPatch>) {
-    if (actorId === id) throw new ForbiddenException('No puedes suspender tu propia cuenta');
-    return this.db.$transaction(async (tx) => {
-      const user = await tx.user.update({ where: { id }, data: patch, select: ADMIN_USER });
-      if (user.status === 'SUSPENDED') await tx.session.deleteMany({ where: { userId: id } });
-      return user;
-    });
-  }
-
-  /** Enlace de un solo uso para definir contraseña; se envía por WhatsApp. */
-  async createReset(userId: string) {
-    if (!(await this.db.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw new NotFoundException('No encontrado');
-    const token = newToken();
-    const expiresAt = new Date(Date.now() + RESET_HOURS * 3_600_000);
-    await this.db.$transaction([
-      this.db.passwordReset.deleteMany({ where: { userId } }),
-      this.db.passwordReset.create({ data: { tokenHash: sha256(token), userId, expiresAt } }),
-    ]);
-    return { token, expiresAt };
   }
 
   private async openSession(userId: string) {

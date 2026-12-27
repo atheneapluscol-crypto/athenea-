@@ -1,6 +1,6 @@
 'use client';
 import {
-  IconActivity, IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconUserPlus, IconUsers, IconX, type Icon,
+  IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconKey, IconLogout, IconMenu2, IconPackage, IconUserPlus, IconX, type Icon,
 } from '@tabler/icons-react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { SessionUser } from '@athenea/contracts';
@@ -11,6 +11,7 @@ import { Toaster } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 import { count } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
+import { PasswordDialog } from './password';
 import { Button, Failed, cx } from './ui';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -50,10 +51,6 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
       { href: '/panel/capacitaciones', label: 'Capacitaciones', icon: IconBook2 },
       { href: '/panel/sesiones', label: 'Sesiones en línea', icon: IconCalendarEvent },
     ] },
-    { label: 'Sistema', items: [
-      { href: '/panel/equipo', label: 'Equipo', icon: IconUsers },
-      { href: '/panel/actividad', label: 'Actividad', icon: IconActivity },
-    ] },
   ];
   return (
     <nav aria-label="Panel" className="flex flex-col gap-6">
@@ -82,12 +79,14 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
 
 function Account({ user }: { user: SessionUser }) {
   const router = useRouter();
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(false), [changing, setChanging] = useState(false);
   const leave = async () => { setLeaving(true); await api('/auth/logout', { method: 'POST' }).catch(() => undefined); router.replace('/panel/entrar'); };
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-line bg-sheet p-2 pl-3">
       <div className="min-w-0 flex-1"><p className="truncate font-medium text-ink">{user.name}</p><p className="truncate text-xs text-muted">{user.email}</p></div>
-      <Button variant="ghost" size="icon" loading={leaving} aria-label="Cerrar sesión" title="Cerrar sesión" onClick={leave}>{leaving ? null : <IconLogout size={17} />}</Button>
+      <span className="flex shrink-0"><Button variant="ghost" size="icon" aria-label="Cambiar la contraseña" title="Cambiar la contraseña" onClick={() => setChanging(true)}><IconKey size={17} /></Button>
+      <Button variant="ghost" size="icon" loading={leaving} aria-label="Cerrar sesión" title="Cerrar sesión" onClick={leave}>{leaving ? null : <IconLogout size={17} />}</Button></span>
+      {changing ? <PasswordDialog onClose={() => setChanging(false)} /> : null}
     </div>
   );
 }

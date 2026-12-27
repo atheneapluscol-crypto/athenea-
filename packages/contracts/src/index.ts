@@ -32,9 +32,6 @@ const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
 export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
 export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
-export const UserStatus = z.enum(['ACTIVE', 'SUSPENDED']);
-export const UserInput = z.object({ name: text(120), email: Email });
-export const UserPatch = z.object({ status: UserStatus });
 export interface SessionUser { id: string; name: string; email: string }
 
 // ---------- Catálogo ----------
@@ -158,7 +155,7 @@ export const LiveSessionRemove = z.object({ following: z.stringbool().default(fa
 /** Lo que además ve el panel. `seriesId` une a las que se programaron juntas, una por semana. */
 export interface AdminLiveSession extends LiveSession { seriesId: string | null }
 
-/** Un pendiente del equipo, solo en el panel. Sin hora es de todo el día. Día y hora son los de Colombia, tal como se escriben. */
+/** Un pendiente, solo en el panel. Sin hora es de todo el día. Día y hora son los de Colombia, tal como se escriben. */
 export const TaskInput = z.object({
   title: text(200), day: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullish().transform((v) => v ?? null), done: z.boolean().default(false),
 });

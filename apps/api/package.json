@@ -12,6 +12,7 @@
     "start:worker": "node dist/worker.js",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env dist/seed.js",
+    "acceso": "node --env-file=.env dist/access.js",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

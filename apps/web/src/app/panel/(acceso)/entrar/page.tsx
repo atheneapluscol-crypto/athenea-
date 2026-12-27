@@ -25,13 +25,13 @@ export default function Login() {
   return (
     <Frame className="p-6 shadow-sheet">
       <h1 className="text-xl">Entrar al panel</h1>
-      <p className="mt-1 text-muted">{params.has('listo') ? 'Contraseña guardada. Ya puedes entrar.' : 'Solo para el equipo de ATHENEA+.'}</p>
+      <p className="mt-1 text-muted">{params.has('listo') ? 'Contraseña guardada. Ya puedes entrar.' : 'Desde aquí se maneja la página de ATHENEA+.'}</p>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
         <Field label="Correo">{(p) => <Input {...p} name="email" type="email" autoComplete="username" required autoFocus />}</Field>
         <Field label="Contraseña" error={error}>{(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required />}</Field>
         <Button type="submit" variant="primary" loading={loading} className="mt-1">Entrar</Button>
       </form>
-      <p className="mt-5 text-xs text-muted">¿Olvidaste la contraseña? Pide un enlace nuevo a otra persona del equipo.</p>
+      <p className="mt-5 text-xs text-muted">¿Olvidaste la contraseña? Pídele un enlace nuevo a quien desarrolló la página.</p>
     </Frame>
   );
 }

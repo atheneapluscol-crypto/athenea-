@@ -28,7 +28,7 @@ export function QuickCard({ draft, form, errors, today, usual, clash, saving, pa
           <DayField value={form.day} today={today} onChange={(day) => patch({ day })} />
           <div className={cx('grid gap-2', !task && 'grid-cols-2')}><TimeField key={form.kind} form={form} patch={patch} />{task ? null : <LengthField form={form} patch={patch} />}</div>
           {clash ? <p className="text-xs font-medium text-warn">A esa hora ya está “{clash}”.</p> : null}
-          {task ? <p className="text-xs text-muted">Solo lo ve el equipo, aquí en el panel.</p> : <><LinkField aria-label="Enlace para entrar" aria-invalid={Boolean(errors.joinUrl)} value={form.joinUrl} usual={usual} onChange={(joinUrl) => patch({ joinUrl })} />{errors.joinUrl ? <p role="alert" className="text-xs text-bad">{errors.joinUrl}</p> : null}</>}
+          {task ? <p className="text-xs text-muted">Solo se ve aquí, en el panel.</p> : <><LinkField aria-label="Enlace para entrar" aria-invalid={Boolean(errors.joinUrl)} value={form.joinUrl} usual={usual} onChange={(joinUrl) => patch({ joinUrl })} />{errors.joinUrl ? <p role="alert" className="text-xs text-bad">{errors.joinUrl}</p> : null}</>}
         </div>
         <div className="mt-3 flex items-center gap-2">
           {task ? null : <Button variant="ghost" className="-ml-3" onClick={onMore}>Más opciones</Button>}
