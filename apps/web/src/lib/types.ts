@@ -23,8 +23,6 @@ export interface Order {
   id: string; code: string; total: number; createdAt: string;
   items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number }[];
 }
-/** En cuántas consultas aparece un producto. */
-export interface Top { name: string; count: number }
 export interface Referral {
   id: string; code: string; referrerName: string; referrerPhone: string; name: string; phone: string; city: string | null; note: string | null; status: RStatus; createdAt: string;
   /** Otro distribuidor registró antes a la misma persona. */
@@ -42,5 +40,5 @@ export interface Course { id: string; slug: string; title: string; description: 
 export interface PanelUser { id: string; name: string; email: string; status: z.infer<typeof UserStatus>; createdAt: string }
 export interface AuditEntry { id: string; actorName: string; method: string; path: string; fields: string[]; createdAt: string }
 export interface Dashboard {
-  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number> & { topProducts: Top[] }; referrals: Record<RStatus, number>;
+  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number>; referrals: Record<RStatus, number>;
 }

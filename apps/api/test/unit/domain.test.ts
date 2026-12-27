@@ -3,7 +3,7 @@ import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contract
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
-import { since } from '../../src/modules/orders/periods.js';
+import { since, trendRange } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/whatsapp.js';
 import { whatsappUrl } from '../../src/platform/text.js';
 import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
@@ -145,4 +145,13 @@ it('el día de una consulta es el de Colombia, no el del servidor', () => {
   // 2:00 del 28 en UTC son las 9 de la noche del 27 en Colombia
   const now = Date.parse('2026-12-28T02:00:00Z');
   expect([since('TODAY', now), since('WEEK', now), since('MONTH', now)].map((d) => d.toISOString())).toEqual(['2026-12-27T05:00:00.000Z', '2026-12-21T05:00:00.000Z', '2026-11-28T05:00:00.000Z']);
+});
+it('las columnas del gráfico empiezan en días, lunes y primeros de mes, y se comparan a la misma altura', () => {
+  const now = Date.parse('2026-12-28T02:00:00Z'); // domingo 27, 9 p. m. en Colombia
+  const [day, week, month] = (['DAY', 'WEEK', 'MONTH'] as const).map((by) => trendRange(by, now));
+  expect([day!.keys.length, day!.keys[0], day!.keys.at(-1)]).toEqual([30, '2026-11-28', '2026-12-27']);
+  expect([week!.keys.length, week!.keys[0], week!.keys.at(-1)]).toEqual([12, '2026-10-05', '2026-12-21']);
+  expect([month!.keys.length, month!.keys[0], month!.keys.at(-1)]).toEqual([12, '2026-01-01', '2026-12-01']);
+  expect([day!.from, day!.previous.from, day!.previous.to].map((d) => d.toISOString())).toEqual(['2026-11-28T05:00:00.000Z', '2026-10-29T05:00:00.000Z', '2026-11-28T02:00:00.000Z']);
+  expect([month!.previous.from, month!.previous.to].map((d) => d.toISOString())).toEqual(['2025-01-01T05:00:00.000Z', '2025-12-28T02:00:00.000Z']);
 });

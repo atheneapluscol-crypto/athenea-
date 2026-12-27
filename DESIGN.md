@@ -18,6 +18,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - Una familia tipográfica (Geist). Números tabulares en precios y conteos.
 - Los estados se dicen con palabra y color, nunca solo con color.
 - Filtros, pestañas y página viven en la URL.
+- Un gráfico por pregunta (`trend-chart.tsx`): un solo color, `brand`, y `ink` en lo señalado. La trama de cuadros es textura; la altura de la columna es el dato exacto. Se lee también con el teclado y siempre dice contra qué se compara.
 - Movimiento de 150 a 200 ms y solo para indicar un cambio de estado.
 - Diálogos solo para confirmar lo que no se puede deshacer.
 

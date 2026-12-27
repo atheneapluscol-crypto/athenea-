@@ -40,7 +40,7 @@ class BackofficeController {
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, variants: { some: { price: null } } } }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, imageUrls: { isEmpty: true } } }),
       this.db.referral.groupBy({ by: ['status'], _count: true }),
-      this.orders.overview(),
+      this.orders.counts(),
     ]);
     const counts = (rows: { status: string; _count: number }[]) => Object.fromEntries(rows.map((r) => [r.status, r._count]));
     return {

@@ -119,7 +119,7 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto) y sesiones en línea |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
-| `orders` | Consulta por WhatsApp: el mensaje, su código y el registro de lo que más preguntan |
+| `orders` | Consulta por WhatsApp: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Subidas firmadas a R2 y video firmado de Bunny |
 | `backoffice` | Resumen, auditoría, salud |

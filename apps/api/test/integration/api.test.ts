@@ -226,7 +226,25 @@ describe('pedidos', () => {
     expect(await list()).toMatchObject({ total: 2, topProducts: [{ name: 'NETFLIX PANTALLA', count: 2 }] });
     const found = async (q: string) => (await h.call('GET', `/admin/orders?q=${q}`, admin)).body.total;
     expect([await found(res.body.code.toLowerCase()), await found('netflix'), await found('nada')]).toEqual([1, 2, 0]);
-    expect((await h.call('GET', '/admin/dashboard', admin)).body.orders).toEqual({ TODAY: 1, WEEK: 1, MONTH: 2, ALL: 2, topProducts: [{ name: 'NETFLIX PANTALLA', count: 2 }] });
+    expect((await h.call('GET', '/admin/dashboard', admin)).body.orders).toEqual({ TODAY: 1, WEEK: 1, MONTH: 2, ALL: 2 });
+  });
+  it('el gráfico cuenta por día, compara con el periodo anterior y dice qué línea mueve', async () => {
+    const { product, admin } = await catalog();
+    const DAY = 86_400_000, line = await h.db.category.findFirstOrThrow({ where: { parentId: null } });
+    // Hoy dos, hace 3 días una, y hace 40 una que solo cuenta para comparar
+    for (const ago of [0, 0, 3, 40]) {
+      const { body } = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items: [{ variantId: product.variants[0].id, quantity: 1 }] } });
+      await h.db.order.update({ where: { code: body.code }, data: { createdAt: new Date(Date.now() - ago * DAY) } });
+    }
+    const trend = async (by: string) => (await h.call('GET', `/admin/orders/trend?by=${by}`, admin)).body;
+    const days = await trend('DAY');
+    expect(days).toMatchObject({ total: 3, previous: 1, lines: [{ name: line.name, count: 3 }], products: [{ name: 'NETFLIX PANTALLA', count: 3 }] });
+    expect([days.points.length, days.points.at(-1).count, days.points.at(-4).count]).toEqual([30, 2, 1]);
+    expect(await trend('MONTH')).toMatchObject({ total: 4, previous: 0 });
+    expect((await h.call('GET', '/admin/orders/trend')).status).toBe(401);
+    // Si el producto se borra, su consulta sigue contando
+    await h.call('DELETE', `/admin/catalog/products/${product.id}`, admin);
+    expect((await trend('WEEK')).lines).toEqual([{ name: null, count: 4 }]);
   });
 });
 

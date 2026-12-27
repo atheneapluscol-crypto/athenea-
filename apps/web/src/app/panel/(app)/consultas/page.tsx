@@ -1,11 +1,12 @@
 'use client';
+import type { Top } from '@athenea/contracts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { TopProducts } from '@/components/top-products';
+import { Ranking } from '@/components/ranking';
 import { Button, Empty, Failed, Frame, PageHeader, Pagination, Search, SkeletonRows, Tabs, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { cop, dateTime, pastDay, timeOfDay } from '@/lib/format';
 import { useUrlState } from '@/lib/hooks';
-import type { Counted, Order, Period, Top } from '@/lib/types';
+import type { Counted, Order, Period } from '@/lib/types';
 
 const PAGE_SIZE = 25;
 const PERIODS = [['', 'Todas'], ['TODAY', 'Hoy'], ['WEEK', '7 días'], ['MONTH', '30 días']] as const;
@@ -41,7 +42,7 @@ export default function Orders() {
         {data?.topProducts.length ? (
           <aside aria-labelledby="mas-consultado">
             <h2 id="mas-consultado" className="text-base">Lo más consultado</h2><p className="mb-2 text-muted">{WHEN[period]}</p>
-            <TopProducts items={data.topProducts} href={(name) => `/panel/consultas${query({ periodo: period, q: name })}`} />
+            <Ranking items={data.topProducts} href={(name) => `/panel/consultas${query({ periodo: period, q: name })}`} />
           </aside>
         ) : null}
       </div>

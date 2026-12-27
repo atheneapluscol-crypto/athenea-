@@ -144,6 +144,21 @@ export const OrderInput = z.object({
 /** Hoy, los últimos 7 días y los últimos 30, en días de Colombia. */
 export const OrderPeriod = z.enum(['TODAY', 'WEEK', 'MONTH']);
 export const OrderQuery = Paging.extend({ period: OrderPeriod.optional(), q: z.string().trim().max(80).optional().transform((v) => v || undefined) });
+/** Cómo van las consultas: 30 días, 12 semanas o 12 meses. */
+export const TrendBy = z.enum(['DAY', 'WEEK', 'MONTH']);
+export const TrendQuery = z.object({ by: TrendBy.default('DAY') });
+export interface Top { name: string; count: number }
+export interface Trend {
+  by: z.infer<typeof TrendBy>;
+  /** `from`: el día en que empieza cada columna, "2026-12-27". La última está en curso. */
+  points: { from: string; count: number }[];
+  total: number;
+  /** Lo mismo en el periodo anterior, cortado en el mismo punto. */
+  previous: number;
+  /** Por línea de negocio. Sin nombre: productos que ya no existen. */
+  lines: (Omit<Top, 'name'> & { name: string | null })[];
+  products: Top[];
+}
 
 // ---------- Contenido del sitio ----------
 const Color = z.string().regex(/^#[0-9a-f]{6}$/i);
