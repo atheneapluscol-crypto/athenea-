@@ -113,7 +113,9 @@ html[data-theme='dark'][data-accent] { --color-brand: oklch(0.74 calc(var(--c) *
 [data-accent='violeta'] { --c: 0.18; --h: 303; }
 [data-accent='fucsia'] { --c: 0.18; --h: 350; }
 [data-accent='grafito'] { --c: 0.03; --h: 262; }
-html[data-theme='dark'] {
+/* La entrada al panel (`noche`) es siempre oscura y azul, sea cual sea el gusto guardado */
+html:has(.noche) { --c: 0.15; --h: 250; --color-brand: oklch(0.74 calc(var(--c) * 0.85) var(--h)); --color-brand-wash: oklch(0.32 calc(var(--c) * 0.45) var(--h)); }
+html[data-theme='dark'], html:has(.noche) {
   color-scheme: dark;
   --color-ink: oklch(0.965 0.008 255);
   --color-ink-soft: oklch(0.87 0.015 255);
