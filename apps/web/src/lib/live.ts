@@ -67,3 +67,28 @@ export function calendarFile(s: LiveSession, now: number): string {
 /** Para el campo de fecha y hora del panel, que no sabe de zonas horarias: siempre se escribe en hora de Colombia. */
 export const toField = (iso: string) => local(iso).toISOString().slice(0, 16);
 export const fromField = (value: string) => `${value}:00-05:00`;
+
+/** "7 pm", "19:30", "7.15 p. m." o "745pm" -> "19:00", "19:30"… Sin a. m. ni p. m., de 1 a 6 es por la tarde: nadie capacita de madrugada. */
+export function parseTime(text: string): string | null {
+  const found = /^(\d{1,2})(?:[:.h ]?([0-5]\d))?\s*(?:([ap])\.?\s*m?\.?)?$/i.exec(text.trim());
+  if (!found) return null;
+  const half = found[3]?.toLowerCase(), minutes = found[2] ?? '00';
+  let hour = Number(found[1]);
+  if (hour > 23 || (half && (hour < 1 || hour > 12))) return null;
+  if (half) hour = (hour % 12) + (half === 'p' ? 12 : 0);
+  else if (hour >= 1 && hour <= 6 && found[1]!.length === 1) hour += 12;
+  return `${String(hour).padStart(2, '0')}:${minutes}`;
+}
+/** "7 p. m." */
+export const timeName = (value: string) => clock(value);
+export const addDays = (day: string, by: number) => new Date(Date.parse(day) + by * DAY).toISOString().slice(0, 10);
+/** La misma sesión otro día, a la misma hora. */
+export const onDay = (iso: string, day: string) => fromField(`${day}T${toField(iso).slice(11)}`);
+
+/** Por dónde es la llamada, para confirmar que se pegó el enlace que era. */
+export function platform(url: string): string | null {
+  let host: string;
+  try { host = new URL(url.trim()).hostname.replace(/^www\./, ''); } catch { return null; }
+  const known: [RegExp, string][] = [[/(^|\.)meet\.google\.com$/, 'Google Meet'], [/(^|\.)zoom\.(us|com)$/, 'Zoom'], [/(^|\.)teams\.(microsoft|live)\.com$/, 'Microsoft Teams'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)(facebook\.com|fb\.watch)$/, 'Facebook'], [/(^|\.)instagram\.com$/, 'Instagram']];
+  return known.find(([is]) => is.test(host))?.[1] ?? host;
+}

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, HttpCode, Inject, Injectable, Module, Post, ServiceUnavailableException } from '@nestjs/common';
-import { UploadInput } from '@athenea/contracts';
+import { Body, Controller, Get, HttpCode, Inject, Injectable, Module, Param, Post, ServiceUnavailableException } from '@nestjs/common';
+import { UploadInput, VideoId } from '@athenea/contracts';
 import type { z } from 'zod';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { Access, zod } from '../../platform/http.js';
@@ -42,6 +42,8 @@ export class MediaService {
 class MediaController {
   constructor(private readonly media: MediaService) {}
   @Post('uploads') @HttpCode(200) create(@Body(zod(UploadInput)) body: z.output<typeof UploadInput>) { return this.media.createUpload(body); }
+  /** Para revisar un video en el panel antes de guardarlo. */
+  @Get('videos/:id') video(@Param('id', zod(VideoId)) id: string) { return { url: this.media.playbackUrl(id), thumbUrl: this.media.thumbUrl(id) }; }
 }
 
 @Module({ controllers: [MediaController], providers: [MediaService], exports: [MediaService] })

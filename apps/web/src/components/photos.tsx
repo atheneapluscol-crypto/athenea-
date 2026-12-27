@@ -3,14 +3,14 @@ import { HttpUrl } from '@athenea/contracts';
 import { IconLink, IconPhotoPlus, IconPlus, IconStar, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { small } from '@/lib/picture';
-import { uploadFile } from './image-input';
 import { Button, Input, cx } from './ui';
+import { uploadFile } from './upload';
 
 const MAX = 12;
 type Change = (update: (current: string[]) => string[]) => void;
 
 /** La foto como se ve en la página. Se suelta, se pega con Ctrl V o se elige; las demás esperan debajo. */
-export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto' }: { value: string[]; onChange: Change; max?: number; alt?: string }) {
+export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto', wide = false, missing = 'Falta la foto' }: { value: string[]; onChange: Change; max?: number; alt?: string; /** Apaisada, como la pantalla de un video. */ wide?: boolean; missing?: string }) {
   const file = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<string>();
   const [broken, setBroken] = useState<string>();
@@ -49,11 +49,11 @@ export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto' }
     onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); void upload([...e.dataTransfer.files]); },
   };
   return (
-    <div role="group" aria-label="Fotos" {...drag} className="@max-xl:grid @max-xl:grid-cols-[9rem_minmax(0,1fr)] @max-xl:gap-x-4">
-      <div className={cx('relative row-span-4 aspect-square overflow-hidden rounded-xl bg-canvas transition-shadow duration-150', over && 'shadow-[0_0_0_3px_var(--color-brand)]')}>
+    <div role="group" aria-label="Fotos" {...drag} className={wide ? undefined : '@max-xl:grid @max-xl:grid-cols-[9rem_minmax(0,1fr)] @max-xl:gap-x-4'}>
+      <div className={cx('relative row-span-4', wide ? 'aspect-video' : 'aspect-square', 'overflow-hidden rounded-xl bg-canvas transition-shadow duration-150', over && 'shadow-[0_0_0_3px_var(--color-brand)]')}>
         {shown && broken !== shown ? <img src={small(shown, 640)} alt={alt} referrerPolicy="no-referrer" onError={() => setBroken(shown)} className="size-full object-cover" /> : (
           <button type="button" onClick={() => file.current?.click()} className="flex size-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 px-3 text-center text-muted transition-colors duration-150 hover:border-brand hover:text-brand">
-            <IconPhotoPlus size={28} stroke={1.5} aria-hidden /><span className="font-medium text-ink">{shown ? 'Esta foto no abre' : 'Falta la foto'}</span><span className="text-xs @max-xl:hidden">Suéltala aquí, pégala con Ctrl V o haz clic para buscarla</span>
+            <IconPhotoPlus size={28} stroke={1.5} aria-hidden /><span className="font-medium text-ink">{shown ? 'Esta foto no abre' : missing}</span><span className="text-xs @max-xl:hidden">Suéltala aquí, pégala con Ctrl V o haz clic para buscarla</span>
           </button>
         )}
         {uploading ? <div role="status" className="absolute inset-0 grid place-items-center bg-sheet/80 font-medium text-ink">Subiendo…</div> : null}
@@ -65,10 +65,10 @@ export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto' }
         </ul>
       ) : null}
 
-      <div className="mt-2 flex items-center gap-1 @max-xl:mt-0 @max-xl:flex-col @max-xl:items-start">
+      <div className={cx('mt-2 flex items-center gap-1', !wide && '@max-xl:mt-0 @max-xl:flex-col @max-xl:items-start')}>
         {full ? null : <Button size="sm" variant="ghost" className="-ml-2 px-2!" disabled={uploading} onClick={() => file.current?.click()}>{value.length && !single ? <IconPlus size={16} aria-hidden /> : <IconUpload size={16} aria-hidden />}{value.length ? single ? 'Cambiar' : 'Otra foto' : 'Subir foto'}</Button>}
         {full ? null : <Button size="sm" variant="ghost" className="px-2!" aria-expanded={link !== undefined} onClick={() => { setError(undefined); setLink(link === undefined ? '' : undefined); }}><IconLink size={16} aria-hidden />Enlace</Button>}
-        {shown ? <span className="ml-auto flex @max-xl:-ml-2">
+        {shown ? <span className={cx('ml-auto flex', !wide && '@max-xl:-ml-2')}>
           {shown !== value[0] ? <Button size="icon" variant="ghost" aria-label="Poner de principal" title="Poner de principal" onClick={() => onChange((c) => [shown, ...c.filter((x) => x !== shown)])}><IconStar size={16} /></Button> : null}
           <Button size="icon" variant="ghost" aria-label="Quitar esta foto" title="Quitar esta foto" onClick={() => onChange((c) => c.filter((x) => x !== shown))}><IconTrash size={16} /></Button>
         </span> : null}

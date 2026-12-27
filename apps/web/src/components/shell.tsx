@@ -1,6 +1,6 @@
 'use client';
 import {
-  IconActivity, IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconUserPlus, IconUsers, IconWorld, IconX, type Icon,
+  IconActivity, IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconUserPlus, IconUsers, IconX, type Icon,
 } from '@tabler/icons-react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { SessionUser } from '@athenea/contracts';
@@ -49,7 +49,6 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     { label: 'Contenido', items: [
       { href: '/panel/capacitaciones', label: 'Capacitaciones', icon: IconBook2 },
       { href: '/panel/sesiones', label: 'Sesiones en línea', icon: IconCalendarEvent },
-      { href: '/panel/sitio/portada', label: 'Página web', icon: IconWorld },
     ] },
     { label: 'Sistema', items: [
       { href: '/panel/equipo', label: 'Equipo', icon: IconUsers },
@@ -63,8 +62,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
           <p className="mb-1.5 px-3 text-xs text-muted">{group.label}</p>
           <ul className="flex flex-col gap-0.5">
             {group.items.map(({ href, label, icon: I, badge, badgeLabel }) => {
-              const root = href.startsWith('/panel/sitio') ? '/panel/sitio' : href;
-              const active = root === '/panel' ? pathname === root : pathname.startsWith(root);
+              const active = href === '/panel' ? pathname === href : pathname.startsWith(href);
               return (
                 <li key={href}>
                   <Link href={href} onClick={onNavigate} aria-current={active ? 'page' : undefined}

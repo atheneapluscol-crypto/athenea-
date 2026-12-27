@@ -142,7 +142,8 @@ html:has(.reader[open]) { overflow: hidden; }
 /* En vivo: el punto late */
 .on-air { animation: on-air 1.6s ease-in-out infinite; }
 @keyframes on-air { 50% { opacity: 0.35; } }
-.receipt { animation: receipt 420ms var(--ease-out); }
+.receipt, .survey { animation: receipt 420ms var(--ease-out); }
+.survey-step { animation: receipt 320ms var(--ease-out); }
 @keyframes receipt { from { opacity: 0; transform: translateY(12px); } }
 
 /* Centro de gestiones: un solo tablero partido en casillas, que se encienden al señalarlas */
@@ -160,4 +161,4 @@ html:has(.reader[open]) { overflow: hidden; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] > summary svg { rotate: 45deg; }
 .faq-more[open] > summary { display: none; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text { transition: none; } .price, .sort-menu, .on-air, .receipt, .sale[data-step] .sale-typing i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }

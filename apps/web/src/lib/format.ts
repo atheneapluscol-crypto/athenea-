@@ -52,6 +52,7 @@ export function describeAudit(method: string, path: string): string {
   if (area === 'site') return `Editó ${SECTIONS[section ?? ''] ?? 'el sitio'}`;
   if (area === 'training') {
     if (section === 'live') return `${method === 'POST' ? 'Programó' : verb} una sesión en línea`;
+    if (id === 'order') return 'Cambió el orden de las capacitaciones';
     if (last === 'order') return 'Reordenó los videos y las guías';
     return `${verb} ${section === 'lessons' || extra === 'lessons' ? 'un video o una guía' : 'una capacitación'}`;
   }

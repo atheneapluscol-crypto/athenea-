@@ -1,4 +1,4 @@
-import type { CategoryNode, CourseCard, LessonContent, LiveSession, Page, ProductCard, ProductDetail } from '@athenea/contracts';
+import type { CategoryNode, CourseCard, CourseDetail, LessonContent, LiveSession, Page, ProductCard, ProductDetail } from '@athenea/contracts';
 import { headers } from 'next/headers';
 import type { Site } from './types';
 
@@ -26,7 +26,7 @@ export const getCategories = () => must<CategoryNode[]>('/catalog/categories');
 export const getCourses = () => must<CourseCard[]>('/training/courses');
 /** Las sesiones en línea del calendario, por fecha. Incluye las que acaban de pasar: quien las muestra filtra con la hora de quien mira. */
 export const getLive = () => must<LiveSession[]>('/training/live');
-export const getCourse = (slug: string) => read<CourseCard>(`/training/courses/${encodeURIComponent(slug)}`);
+export const getCourse = (slug: string) => read<CourseDetail>(`/training/courses/${encodeURIComponent(slug)}`);
 /** El enlace del video se deja aparte: vence, y esta respuesta queda guardada. */
 export const getLesson = async (id: string): Promise<Omit<LessonContent, 'videoUrl'> | null> => { const lesson = await read<LessonContent>(`/training/lessons/${encodeURIComponent(id)}`); return lesson && { id: lesson.id, body: lesson.body, documentUrl: lesson.documentUrl, resources: lesson.resources }; };
 export const getProduct = (slug: string) => read<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`);

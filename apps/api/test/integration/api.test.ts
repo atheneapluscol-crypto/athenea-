@@ -402,6 +402,75 @@ describe('capacitaciones', () => {
   });
 });
 
+describe('quién ve las capacitaciones y qué opina', () => {
+  const setup = async (published = true) => {
+    const as = await h.admin();
+    const course = (await h.call('POST', '/admin/training/courses', { ...as, body: { title: 'Vender', published } })).body;
+    const add = async (title: string) => (await h.call('POST', `/admin/training/courses/${course.id}/lessons`, { ...as, body: { title, body: 'x' } })).body.id as string;
+    return { as, course, lessons: [await add('Uno'), await add('Dos')] as const, stats: async () => (await h.call('GET', '/admin/training/stats', as)).body };
+  };
+  const visit = (lesson: string, visitor: string, done = false) => h.call('POST', `/training/lessons/${lesson}/visit`, { body: { visitor, done } });
+
+  it('cada persona cuenta una vez por pieza, y termina la capacitación cuando termina todas', async () => {
+    const { course, lessons: [one, two], stats } = await setup(), [ana, luis] = [randomUUID(), randomUUID()];
+    expect((await stats()).courses[course.id]).toMatchObject({ people: 0, finished: 0, answers: 0, score: null });
+    // Terminar primero y volver a abrir después no borra que terminó
+    for (const [lesson, who, done] of [[one, ana, false], [one, ana, true], [one, ana, false], [two, ana, true], [one, luis, false]] as const) expect((await visit(lesson, who, done)).status).toBe(204);
+    expect(await stats()).toMatchObject({ people: 2, courses: { [course.id]: { people: 2, finished: 1, recent: 2, lessons: { [one]: { people: 2, finished: 1 }, [two]: { people: 1, finished: 1 } } } } });
+    // Las llegadas simultáneas de la misma persona tampoco se duplican
+    await Promise.all(Array.from({ length: 10 }, (_, i) => visit(two, luis, i % 2 === 0)));
+    expect((await stats()).courses[course.id]).toMatchObject({ people: 2, lessons: { [two]: { people: 2, finished: 2 } } });
+  });
+  it('de algo sin publicar, borrado o mal pedido no cuenta nada', async () => {
+    const { course, lessons: [one], stats } = await setup(false);
+    expect((await visit(one, randomUUID())).status).toBe(204);
+    expect((await visit(randomUUID(), randomUUID())).status).toBe(204);
+    expect((await visit(one, 'ana')).status).toBe(400);
+    expect((await stats()).courses[course.id].people).toBe(0);
+    expect((await h.call('POST', `/training/courses/${course.id}/survey`, { body: { visitor: randomUUID(), answers: { sirvio: 5 } } })).status).toBe(404);
+    for (const path of ['stats', `courses/${course.id}/survey`]) expect((await h.call('GET', `/admin/training/${path}`)).status).toBe(401);
+  });
+  it('la encuesta nace lista, se responde una vez por persona y el dueño ve los resultados', async () => {
+    const { as, course, stats } = await setup(), ana = randomUUID();
+    const answer = (visitor: string, answers: object) => h.call('POST', `/training/courses/${course.id}/survey`, { body: { visitor, answers } });
+    expect((await h.call('GET', '/training/courses/vender')).body.survey.map((q: { id: string }) => q.id)).toEqual(['sirvio', 'listo', 'falto']);
+    expect((await answer(ana, { sirvio: 2 })).status).toBe(204);
+    expect((await answer(ana, { sirvio: 5, listo: 'Todavía no', falto: '  Los precios ', otra: 'x' })).status).toBe(204);
+    expect((await answer(randomUUID(), { sirvio: 4, listo: 'Una opción inventada' })).status).toBe(204);
+    for (const bad of [{}, { otra: 'x' }, { sirvio: 9 }, { listo: 5 }, { constructor: 'x' }, { falto: '' }]) expect((await answer(randomUUID(), bad)).status).toBe(400);
+    const { body } = await h.call('GET', `/admin/training/courses/${course.id}/survey`, as);
+    expect(body).toMatchObject({ total: 2, questions: { sirvio: { counts: { 4: 1, 5: 1 } }, listo: { counts: { 'Todavía no': 1 } }, falto: { written: 1, texts: [{ text: 'Los precios' }] } } });
+    expect((await stats()).courses[course.id]).toMatchObject({ answers: 2, score: 4.5 });
+  });
+  it('el dueño cambia las preguntas o las quita; guardar sin mandarlas no las borra', async () => {
+    const { as, course } = await setup();
+    const save = (body: object) => h.call('PUT', `/admin/training/courses/${course.id}`, { ...as, body: { title: 'Vender', published: true, ...body } });
+    const now = async () => (await h.call('GET', '/training/courses/vender')).body.survey.length;
+    const pick = { id: 'a', kind: 'choice', text: '¿Cuál?', options: ['Uno', 'Dos'] };
+    expect((await save({})).status).toBe(200); expect(await now()).toBe(3);
+    expect((await save({ survey: [pick] })).status).toBe(200); expect(await now()).toBe(1);
+    for (const survey of [[pick, pick], [{ ...pick, options: ['Uno', 'Uno'] }], [{ ...pick, options: ['Uno'] }], [{ ...pick, kind: 'otra' }]]) expect((await save({ survey })).status).toBe(400);
+    expect((await save({ survey: [] })).status).toBe(200); expect(await now()).toBe(0);
+  });
+  it('el panel puede ver un video antes de guardarlo; de afuera, no', async () => {
+    const as = await h.admin();
+    expect((await h.call('GET', '/admin/media/videos/aqz-KE-bpKQ', as)).body).toMatchObject({ url: expect.stringContaining('/embed/aqz-KE-bpKQ'), thumbUrl: expect.stringContaining('aqz-KE-bpKQ') });
+    expect((await h.call('GET', '/admin/media/videos/esto-no-es-un-video', as)).status).toBe(400);
+    expect((await h.call('GET', '/admin/media/videos/aqz-KE-bpKQ')).status).toBe(401);
+  });
+  it('las capacitaciones se ordenan y guardar una no la mueve', async () => {
+    const as = await h.admin(), ids: string[] = [];
+    for (const title of ['A', 'B', 'C']) ids.push((await h.call('POST', '/admin/training/courses', { ...as, body: { title, published: true } })).body.id);
+    const names = async () => (await h.call('GET', '/training/courses')).body.map((c: { title: string }) => c.title).join('');
+    expect(await names()).toBe('ABC');
+    expect((await h.call('PUT', '/admin/training/courses/order', { ...as, body: { ids: [ids[2], ids[0], ids[1]] } })).status).toBe(204);
+    expect(await names()).toBe('CAB');
+    await h.call('PUT', `/admin/training/courses/${ids[1]}`, { ...as, body: { title: 'D', published: true } });
+    expect(await names()).toBe('CAD');
+    for (const wrong of [[ids[0]], [ids[0], ids[0], ids[1]]]) expect((await h.call('PUT', '/admin/training/courses/order', { ...as, body: { ids: wrong } })).status).toBe(400);
+  });
+});
+
 describe('sesiones en línea', () => {
   const session = { title: 'Cómo vender streaming', startsAt: '2099-01-07T19:00:00-05:00', minutes: 60, joinUrl: 'https://meet.google.com/abc-defg-hij' };
 

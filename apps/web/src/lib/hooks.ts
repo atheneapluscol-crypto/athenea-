@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { api } from './api';
-import type { Category, Dashboard, Site } from './types';
+import type { Category, Dashboard } from './types';
 
 /** Filtros en la URL: recargar, volver atrás o compartir el enlace conserva la vista. */
 export function useUrlState() {
@@ -36,7 +36,9 @@ export function useSave<I, O = void>(run: (input: I) => Promise<O>, { done, refr
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/admin/catalog/categories') });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/admin/dashboard'), refetchInterval: 60_000 });
-export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => api<Site>('/site') });
+
+/** Los avisos que quedan después de tocar esos campos: lo que se corrige deja de estar en rojo enseguida. */
+export const without = (errors: Record<string, string>, touched: object) => (Object.keys(touched).some((key) => key in errors) ? Object.fromEntries(Object.entries(errors).filter(([key]) => !(key in touched))) : errors);
 
 /** Con `onLeave`, la pantalla pregunta a su manera a dónde se iba; sin él, pregunta el navegador. */
 export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void) {

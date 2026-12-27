@@ -1,10 +1,11 @@
 import { IconFileText } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { PdfLesson, TextLesson, VideoLesson } from '@/components/site/lesson';
+import { PdfLesson, ReadMark, TextLesson, VideoLesson } from '@/components/site/lesson';
 import { Arrow, H2, siteButton, Wrap } from '@/components/site/parts';
 import { CourseTile, FILL, LessonTile, WIDTH } from '@/components/site/pieces';
 import { Prose, Steps } from '@/components/site/prose';
+import { SurveyBand } from '@/components/site/survey';
 import { plain, spans } from '@/lib/copy';
 import { shared } from '@/lib/picture';
 import { getCourse, getCourses, getLesson } from '@/lib/public-api';
@@ -38,12 +39,16 @@ export default async function LessonPage({ params }: Props) {
   const next = after ? (last ? [after, ...rest] : [...rest, after]) : rest, widths = spans(next.length);
   const support = [...(video && content.documentUrl ? [{ title: 'La guía de este video, en PDF', url: content.documentUrl }] : []), ...content.resources];
 
+  const text = !video && !content.documentUrl;
+
   return (
     <>
       {video ? <VideoLesson key={lesson.id} course={course} lesson={lesson} /> : content.documentUrl ? <PdfLesson key={lesson.id} course={course} lesson={lesson} url={content.documentUrl} next={course.lessons[at + 1] ?? null} /> : <TextLesson course={course} lesson={lesson} />}
+      {text ? null : <SurveyBand course={course} />}
       {content.body || support.length ? (
         <Wrap className="pt-12 md:pt-16">
           {content.body ? video || content.documentUrl ? <Prose text={content.body} /> : <Steps text={content.body} /> : null}
+          {text ? <ReadMark key={lesson.id} lesson={lesson.id} /> : null}
           {support.length ? (
             <section aria-labelledby="apoyo" className={content.body ? 'mt-12' : ''}>
               <h2 id="apoyo" className="font-display text-piece">Material de apoyo</h2>
@@ -52,6 +57,7 @@ export default async function LessonPage({ params }: Props) {
           ) : null}
         </Wrap>
       ) : null}
+      {text ? <SurveyBand course={course} /> : null}
       {next.length ? (
         <Wrap className="py-16 md:py-24">
           <section aria-labelledby="sigue">

@@ -1,6 +1,6 @@
 import type { LiveSession } from '@athenea/contracts';
 import { describe, expect, it } from 'vitest';
-import { calendarFile, canJoin, countdown, dayKey, fromField, googleCalendar, isLive, longDate, monthGrid, monthName, shiftMonth, timeRange, toField, upcoming } from '@/lib/live';
+import { addDays, calendarFile, canJoin, countdown, dayKey, fromField, googleCalendar, isLive, longDate, monthGrid, monthName, onDay, parseTime, platform, shiftMonth, timeRange, toField, upcoming } from '@/lib/live';
 
 const session = (startsAt: string, minutes = 60, over: Partial<LiveSession> = {}): LiveSession => ({ id: startsAt, title: 'Vender streaming', description: null, host: null, joinUrl: null, startsAt, minutes, ...over });
 const at = (iso: string) => Date.parse(iso);
@@ -42,5 +42,20 @@ describe('sesiones en línea', () => {
     const whole = file.replaceAll('\r\n ', '');
     expect(whole).toContain('DESCRIPTION:Precios\\; plazos\\, y objeciones\\nTrae tus dudas sobre cómo ofrecer más de un servicio a la vez\\n\\nEnlace para entrar: https://meet.google.com/abc');
     expect(whole).toContain('DTSTART:20270108T000000Z\r\nDTEND:20270108T013000Z');
+  });
+});
+
+describe('programar desde el panel', () => {
+  it('entiende la hora como se escribe', () => {
+    expect(['7 pm', '7pm', '7:15 p. m.', '7.15 PM', '12 am', '12 pm', '19:30', '7', '9', '745pm'].map(parseTime)).toEqual(['19:00', '19:00', '19:15', '19:15', '00:00', '12:00', '19:30', '07:00', '09:00', '19:45']);
+    expect(['4', '4:30', '04:30', '0:15'].map(parseTime)).toEqual(['16:00', '16:30', '04:30', '00:15']);
+    expect(['', 'tarde', '25', '7:75', '13 pm', '0 am', '7 x'].map(parseTime)).toEqual(Array(7).fill(null));
+  });
+  it('cambia de día sin mover la hora', () => {
+    expect(at(onDay(S.startsAt, '2027-03-01'))).toBe(at('2027-03-01T19:00:00-05:00'));
+    expect([addDays('2027-01-31', 1), addDays('2027-01-01', -1), addDays('2027-01-07', 21)]).toEqual(['2027-02-01', '2026-12-31', '2027-01-28']);
+  });
+  it('reconoce por dónde es la llamada', () => {
+    expect(['https://meet.google.com/abc', 'https://us02web.zoom.us/j/1', 'https://www.youtube.com/live/x', 'https://salas.ejemplo.co/1', 'meet.google.com', 'https://zoom.us.malo.com/x'].map(platform)).toEqual(['Google Meet', 'Zoom', 'YouTube', 'salas.ejemplo.co', null, 'zoom.us.malo.com']);
   });
 });

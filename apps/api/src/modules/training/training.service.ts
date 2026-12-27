@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { CourseCard, CourseInput, LessonContent, LessonInput } from '@athenea/contracts';
+import { DEFAULT_SURVEY, type CourseCard, type CourseDetail, type CourseInput, type LessonContent, type LessonInput, type SurveyQuestion } from '@athenea/contracts';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
@@ -12,6 +12,8 @@ const COURSE = {
   id: true, slug: true, title: true, description: true, coverUrl: true,
   lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true, videoId: true, documentUrl: true } },
 } satisfies Prisma.CourseSelect;
+
+const sameItems = (current: { id: string }[], ids: string[]) => current.length === ids.length && current.every((c) => ids.includes(c.id));
 
 @Injectable()
 export class TrainingService {
@@ -27,9 +29,10 @@ export class TrainingService {
 
   courseJson(slug: string) {
     return this.cache.json('training', `course:${slug}`, async () => {
-      const course = await this.db.course.findFirst({ where: { slug, published: true }, select: COURSE });
+      const course = await this.db.course.findFirst({ where: { slug, published: true }, select: { ...COURSE, survey: true } });
       if (!course) throw new NotFoundException('Capacitación no encontrada');
-      return this.card(course);
+      const { survey, ...card } = course;
+      return { ...this.card(card), survey: survey as SurveyQuestion[] } satisfies CourseDetail;
     });
   }
 
@@ -45,17 +48,22 @@ export class TrainingService {
   }
 
   // ---- Administración ----
-  adminList() {
-    return this.db.course.findMany({
-      orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      include: { lessons: { orderBy: LESSON_ORDER } },
-    });
+  async adminList() {
+    const courses = await this.db.course.findMany({ orderBy: [{ position: 'asc' }, { id: 'asc' }], include: { lessons: { orderBy: LESSON_ORDER } } });
+    return courses.map((c) => ({ ...c, lessons: c.lessons.map((l) => ({ ...l, thumbUrl: l.videoId ? this.media.thumbUrl(l.videoId) : null })) }));
   }
-  createCourse({ slug, ...data }: z.output<typeof CourseInput>) {
-    return this.write(this.db.course.create({ data: { ...data, slug: slug ?? slugify(data.title) } }));
+  async createCourse({ slug, position, survey = DEFAULT_SURVEY, ...data }: z.output<typeof CourseInput>) {
+    const last = position ?? ((await this.db.course.aggregate({ _max: { position: true } }))._max.position ?? -1) + 1;
+    return this.write(this.db.course.create({ data: { ...data, survey, position: last, slug: slug ?? slugify(data.title) } }));
   }
   updateCourse(id: string, data: z.output<typeof CourseInput>) { return this.write(this.db.course.update({ where: { id }, data })); }
   async removeCourse(id: string) { await this.write(this.db.course.delete({ where: { id } })); }
+
+  async reorderCourses(ids: string[]) {
+    const current = await this.db.course.findMany({ select: { id: true } });
+    if (!sameItems(current, ids)) throw new BadRequestException('La lista cambió mientras la ordenabas. Vuelve a intentarlo.');
+    await this.write(this.db.$transaction(ids.map((id, position) => this.db.course.update({ where: { id }, data: { position } }))));
+  }
 
   async addLesson(courseId: string, data: z.output<typeof LessonInput>) {
     const last = await this.db.lesson.aggregate({ where: { courseId }, _max: { position: true } });
@@ -66,7 +74,7 @@ export class TrainingService {
 
   async reorderLessons(courseId: string, ids: string[]) {
     const current = await this.db.lesson.findMany({ where: { courseId }, select: { id: true } });
-    if (current.length !== ids.length || !current.every((l) => ids.includes(l.id))) throw new BadRequestException('Envía todas las lecciones de la capacitación, una vez cada una');
+    if (!sameItems(current, ids)) throw new BadRequestException('Envía todas las lecciones de la capacitación, una vez cada una');
     await this.write(this.db.$transaction(ids.map((id, position) => this.db.lesson.update({ where: { id }, data: { position } }))));
   }
 

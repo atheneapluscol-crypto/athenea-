@@ -27,7 +27,7 @@ describe('videos y guías', () => {
     expect(posterUrl(null)).toBeNull();
   });
   it('al reproducir arranca sin perder la firma del enlace', () => {
-    expect(autoplay('https://www.youtube-nocookie.com/embed/x?rel=0')).toBe('https://www.youtube-nocookie.com/embed/x?rel=0&autoplay=1');
+    expect(autoplay('https://www.youtube-nocookie.com/embed/x?rel=0')).toBe('https://www.youtube-nocookie.com/embed/x?rel=0&autoplay=1&enablejsapi=1');
     expect(autoplay('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9')).toBe('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9&autoplay=true');
   });
   it('el mosaico de una capacitación nunca deja huecos', () => {

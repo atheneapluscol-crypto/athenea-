@@ -96,16 +96,43 @@ export interface ProductDetail extends ProductCard {
 }
 
 // ---------- Capacitaciones ----------
+/** El `id` amarra las respuestas a su pregunta aunque cambie la redacción. */
+const question = { id: z.string().regex(/^[\w-]{1,40}$/), text: text(200) };
+export const SurveyQuestion = z.discriminatedUnion('kind', [
+  z.object({ ...question, kind: z.literal('scale') }),
+  z.object({ ...question, kind: z.literal('choice'), options: z.array(text(80)).min(2).max(6).refine((o) => new Set(o).size === o.length, 'Hay dos opciones iguales') }),
+  z.object({ ...question, kind: z.literal('text') }),
+]);
+export type SurveyQuestion = z.output<typeof SurveyQuestion>;
+/** Las preguntas al terminar una capacitación. Vacía: no se pregunta nada. */
+export const Survey = z.array(SurveyQuestion).max(5).refine((q) => new Set(q.map((x) => x.id)).size === q.length, 'Hay preguntas repetidas');
+/** Con la que nace cada capacitación; el dueño la cambia. */
+export const DEFAULT_SURVEY: SurveyQuestion[] = [
+  { id: 'sirvio', kind: 'scale', text: '¿Qué tanto te sirvió?' },
+  { id: 'listo', kind: 'choice', text: '¿Ya te sientes listo para vender con esto?', options: ['Sí, ya mismo', 'Casi, me faltan cosas', 'Todavía no'] },
+  { id: 'falto', kind: 'text', text: '¿Qué te gustaría que explicáramos mejor?' },
+];
+/** Sin `position` conserva su puesto; sin `survey`, su encuesta. */
 export const CourseInput = z.object({
   title: text(160), slug: Slug.optional(), description: optionalText(5000), coverUrl: optionalUrl,
-  published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).default(0),
+  published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).optional(), survey: Survey.optional(),
 });
+/** Quién mira es un número al azar que guarda su navegador: sirve para contar personas, no para saber quiénes son. */
+export const VisitInput = z.object({ visitor: z.uuid(), done: z.boolean().default(false) });
+export const SurveyAnswer = z.object({ visitor: z.uuid(), answers: z.record(z.string().max(40), z.union([z.number().int().min(1).max(5), z.string().trim().max(500)])) });
+/** `people` abrió algo; `finished` terminó todo lo que tiene hoy; `recent`, las que llegaron en los últimos 30 días. */
+export interface CourseStats { people: number; finished: number; recent: number; answers: number; score: number | null; lessons: Record<string, { people: number; finished: number }> }
+export interface TrainingStats { people: number; courses: Record<string, CourseStats> }
+/** Por pregunta: cuántas personas eligieron cada valor, o lo último que escribieron. */
+export interface SurveyResults { total: number; questions: Record<string, { counts: Record<string, number>; texts: { text: string; at: string }[]; written: number }> }
 /** Bunny Stream identifica sus videos con un UUID; YouTube, con 11 caracteres. */
 export const VideoId = z.union([z.uuid(), z.string().regex(/^[\w-]{11}$/)]);
 /** Una lección con video es un video; sin él, es una guía: un PDF, un texto o ambos. */
 export type LessonKind = 'video' | 'guide';
 export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean }
 export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; lessons: LessonCard[] }
+/** Lo de la tarjeta y las preguntas del final. */
+export interface CourseDetail extends CourseCard { survey: SurveyQuestion[] }
 export interface LessonContent { id: string; body: string | null; videoUrl: string | null; documentUrl: string | null; resources: { title: string; url: string }[] }
 export const LessonInput = z.object({
   title: text(160), summary: optionalText(1000), body: optionalText(50_000),

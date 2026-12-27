@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Arrow, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure, LessonTile } from '@/components/site/pieces';
 import { Stage } from '@/components/site/stage';
+import { SurveyBand } from '@/components/site/survey';
 import { plain, spans } from '@/lib/copy';
 import { shared } from '@/lib/picture';
 import { getCourse } from '@/lib/public-api';
@@ -28,6 +29,7 @@ export default async function CoursePage({ params }: Props) {
         action={first ? <Link href={lessonPath(course, first)} className={siteButton('cyan', 'group')}>Empezar<Arrow /></Link> : null}>
         <CourseFigure course={course} className={course.coverUrl ? 'my-10' : 'stage-glyph'} />
       </Stage>
+      <SurveyBand course={course} />
       {first ? <Wrap className="py-12 md:py-16"><h2 className="sr-only">Videos y guías de esta capacitación</h2><ul className="grid gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-6">{lessons.map((l, i) => <LessonTile key={l.id} course={course} lesson={l} width={widths[i]!} fill={fills(widths, i)} />)}</ul></Wrap> : null}
     </>
   );

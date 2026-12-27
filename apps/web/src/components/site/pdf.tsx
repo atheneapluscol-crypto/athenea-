@@ -31,7 +31,7 @@ export function usePdf(url: string | null): Guide | 'loading' | 'blocked' {
  * Una hoja. Se dibuja al acercarse y se suelta al alejarse: una guía larga no llena la memoria del celular.
  * `seed` es la misma hoja ya dibujada en otro lado: se copia de una vez, para que el paso no parpadee.
  */
-function Leaf({ guide, number, root, seed, zoom = 1, onText }: { guide: Guide; number: number; root?: RefObject<HTMLElement | null>; seed?: RefObject<HTMLCanvasElement | null>; zoom?: number; onText?: (text: string) => void }) {
+export function Leaf({ guide, number, root, seed, zoom = 1, onText }: { guide: Guide; number: number; root?: RefObject<HTMLElement | null>; seed?: RefObject<HTMLCanvasElement | null>; zoom?: number; onText?: (text: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ratio, setRatio] = useState(guide.ratio);
   const told = useRef(onText);
@@ -96,7 +96,7 @@ const ZOOMS = [1, 1.35, 1.8];
 const TOOL = 'grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors duration-200 hover:bg-white/12 disabled:opacity-35 disabled:hover:bg-transparent';
 
 /** La guía a pantalla completa. En computador, las hojas en miniatura quedan al lado; en celular se amplía con los dedos. */
-export function Reader({ guide, title, seed, onClose, children }: { guide: Guide; title: string; seed: RefObject<HTMLCanvasElement | null>; onClose: () => void; children?: ReactNode }) {
+export function Reader({ guide, title, seed, onClose, onEnd, children }: { guide: Guide; title: string; seed: RefObject<HTMLCanvasElement | null>; onClose: () => void; onEnd?: () => void; children?: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null), scroller = useRef<HTMLDivElement>(null), rail = useRef<HTMLOListElement>(null);
   const [page, setPage] = useState(1);
   const [level, setLevel] = useState(0);
@@ -105,6 +105,8 @@ export function Reader({ guide, title, seed, onClose, children }: { guide: Guide
   useLayoutEffect(() => { const box = dialog.current!; box.showModal(); scroller.current!.focus(); return () => box.close(); }, []);
   // La miniatura de la página que se lee siempre queda a la vista
   useEffect(() => { const list = rail.current, thumb = list?.children[page - 1] as HTMLElement | undefined; if (list && thumb) list.scrollTo({ top: thumb.offsetTop - list.clientHeight / 2 + thumb.clientHeight / 2, behavior: 'smooth' }); }, [page]);
+  const end = page === pages.length;
+  useEffect(() => { if (end) onEnd?.(); }, [end, onEnd]);
   const go = (n: number) => { const box = scroller.current!, leaf = box.querySelectorAll<HTMLElement>('.reader-page')[n - 1]; if (leaf) box.scrollTo({ top: leaf.offsetTop - 24, behavior: 'smooth' }); };
   const download = async () => {
     const link = document.createElement('a');

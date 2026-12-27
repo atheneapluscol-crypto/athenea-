@@ -1,17 +1,19 @@
 'use client';
-import type { CourseCard, LessonCard, LessonContent } from '@athenea/contracts';
+import type { CourseCard, CourseDetail, LessonCard, LessonContent } from '@athenea/contracts';
 import { IconBook, IconPlayerPlayFilled } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { plain } from '@/lib/copy';
 import { morph } from '@/lib/morph';
+import { mark, ready, useKept, usePlayback } from '@/lib/progress';
 import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
 import { Glyph } from './glyphs';
 import { Arrow, siteButton } from './parts';
 import { Fan, Reader, usePdf } from './pdf';
 import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
+import { goToSurvey } from './survey';
 
 const about = (course: CourseCard, lesson: LessonCard) => ({ trail: [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
 
@@ -25,7 +27,8 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   const [attempt, setAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [small, setSmall] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
+  usePlayback(frame, playing && Boolean(url), { watched: () => mark(lesson.id, true), ended: goToSurvey });
   const poster = small ? lesson.thumbUrl : posterUrl(lesson.thumbUrl);
   useEffect(() => {
     let current = true;
@@ -34,12 +37,12 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   }, [lesson.id, attempt]);
   // YouTube responde una imagen diminuta cuando no guardó la portada grande
   const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
-  const play = () => { morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
+  const play = () => { mark(lesson.id); morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
   const wrong = playing && failed;
   return (
     <Stage {...about(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
       <div ref={box} className="stage-video scroll-mt-20">
-        {playing && url ? <iframe src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
+        {playing && url ? <iframe ref={frame} src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
           <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
             <Screen>
               {wrong ? <span role="alert" className="absolute inset-0 grid place-content-center justify-items-center p-6 text-center"><span>No pudimos abrir este video.</span><button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }} className={siteButton('white', 'mt-4')}>Intentar de nuevo</button></span> : (
@@ -57,12 +60,16 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
 }
 
 /** Una guía en PDF: sus hojas a la vista, y se lee a pantalla completa sin salir del sitio. */
-export function PdfLesson({ course, lesson, url, next }: { course: CourseCard; lesson: LessonCard; url: string; next: LessonCard | null }) {
+export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail; lesson: LessonCard; url: string; next: LessonCard | null }) {
   const pdf = usePdf(url);
   const [wanted, setWanted] = useState(false);
   const front = useRef<HTMLDivElement>(null), seed = useRef<HTMLCanvasElement>(null);
   const guide = typeof pdf === 'object' ? pdf : null, blocked = pdf === 'blocked';
+  const end = useCallback(() => mark(lesson.id, true), [lesson.id]);
+  const asks = ready(course, useKept());
   const read = (e: { preventDefault: () => void }) => {
+    // Si se abre en otra pestaña no hay cómo saber hasta dónde leyó: se da por leída
+    mark(lesson.id, blocked);
     if (blocked) return;
     e.preventDefault();
     seed.current = front.current?.querySelector('canvas') ?? null;
@@ -76,8 +83,9 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseCard; l
         {blocked ? <Sheets className="stage-sheets" /> : <a href={url} target="_blank" rel="noopener" tabIndex={-1} aria-hidden onClick={read} className={`fan-stage ${reading ? '' : 'fan-idle'}`}><Fan guide={guide} front={front} /></a>}
       </Stage>
       {reading ? (
-        <Reader guide={reading} title={lesson.title} seed={seed} onClose={() => morph(() => setWanted(false))}>
-          {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></> : null}
+        <Reader guide={reading} title={lesson.title} seed={seed} onEnd={end} onClose={() => morph(() => setWanted(false))}>
+          {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
+            : asks ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste. ¿Cómo te fue?</p><button type="button" onClick={() => { morph(() => setWanted(false)); goToSurvey(); }} className={siteButton('cyan', 'group')}>Responder la encuesta<Arrow /></button></> : null}
         </Reader>
       ) : null}
     </>
@@ -88,3 +96,17 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseCard; l
 export const TextLesson = ({ course, lesson }: { course: CourseCard; lesson: LessonCard }) => (
   <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}`}><Sheets className="stage-sheets" /></Stage>
 );
+
+/** Va al final del texto: llegar hasta aquí es haberlo leído. Abrirlo y salir enseguida no cuenta. */
+export function ReadMark({ lesson }: { lesson: string }) {
+  const node = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let settled = false, here = false;
+    const tell = () => { if (settled) mark(lesson, here); };
+    const timer = setTimeout(() => { settled = true; tell(); }, 5000);
+    const watch = new IntersectionObserver(([entry]) => { here ||= entry!.isIntersecting; if (here) tell(); });
+    watch.observe(node.current!);
+    return () => { clearTimeout(timer); watch.disconnect(); };
+  }, [lesson]);
+  return <span ref={node} aria-hidden className="block h-px" />;
+}

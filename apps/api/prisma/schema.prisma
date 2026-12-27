@@ -156,7 +156,10 @@ model Course {
   published   Boolean  @default(false)
   position    Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Las preguntas del final: ver Survey en los contratos
+  survey      Json     @default("[]")
   lessons     Lesson[]
+  answers     SurveyAnswer[]
 
   @@map("courses")
 }
@@ -174,9 +177,35 @@ model Lesson {
   resources       Json    @default("[]")
   position        Int     @default(0)
   course          Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  views           LessonView[]
 
   @@index([courseId, position])
   @@map("lessons")
+}
+
+/// Una persona abrió un video o una guía. Quién es no se sabe: visitorId es un número al azar de su navegador
+model LessonView {
+  lessonId   String    @map("lesson_id") @db.Uuid
+  visitorId  String    @map("visitor_id") @db.Uuid
+  openedAt   DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  lesson     Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, visitorId])
+  @@map("lesson_views")
+}
+
+/// La encuesta de una persona sobre una capacitación. Si la responde otra vez, queda la última
+model SurveyAnswer {
+  courseId  String   @map("course_id") @db.Uuid
+  visitorId String   @map("visitor_id") @db.Uuid
+  answers   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, visitorId])
+  @@index([courseId, createdAt])
+  @@map("survey_answers")
 }
 
 model LiveSession {

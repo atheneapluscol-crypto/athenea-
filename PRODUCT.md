@@ -11,7 +11,7 @@ web
 - **Distribuidor (revendedor):** entra al sitio sin cuenta, ve la cuenta o servicio que quiere vender y lo consulta por WhatsApp.
 
 ## Product Purpose
-Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones gratuitas para revendedores y control total del negocio desde un panel.
+Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones gratuitas para revendedores y control del negocio desde un panel. Los textos de la página los cambia quien desarrolla, no el dueño.
 
 ## Operating Context
 - La venta se cierra en WhatsApp. El mensaje lleva un código que el dueño busca en el panel.

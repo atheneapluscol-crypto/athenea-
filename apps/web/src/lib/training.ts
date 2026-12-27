@@ -27,10 +27,11 @@ export const upNext = <T>(items: T[], at: number, max: number): T[] => [...items
 /** La portada grande de un video de YouTube. Las demás ya vienen a buen tamaño. */
 export const posterUrl = (thumb: string | null) => thumb?.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]+\/)hqdefault(?=\.jpg$)/, '$1maxresdefault') ?? null;
 
-/** El mismo video, para que arranque apenas se abre. */
+/** El mismo video, para que arranque apenas se abre. YouTube además debe aceptar que se le pregunte por dónde va. */
 export function autoplay(url: string): string {
-  const out = new URL(url);
-  out.searchParams.set('autoplay', out.hostname.includes('youtube') ? '1' : 'true');
+  const out = new URL(url), youtube = out.hostname.includes('youtube');
+  out.searchParams.set('autoplay', youtube ? '1' : 'true');
+  if (youtube) out.searchParams.set('enablejsapi', '1');
   return out.toString();
 }
 
