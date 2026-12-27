@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { autoplay, courseMeta, lessonMeta, parseVideo, posterUrl, videoLink } from '@/lib/training';
+import { pieceOf } from '@/components/site/glyphs';
+import { spans } from '@/lib/copy';
+import { around, autoplay, courseMeta, fills, lessonMeta, lessonPath, parseVideo, posterUrl, upNext, videoLink } from '@/lib/training';
 
 describe('videos y guías', () => {
   it('reconoce lo que se pegue de YouTube o de Bunny', () => {
@@ -27,5 +29,22 @@ describe('videos y guías', () => {
   it('al reproducir arranca sin perder la firma del enlace', () => {
     expect(autoplay('https://www.youtube-nocookie.com/embed/x?rel=0')).toBe('https://www.youtube-nocookie.com/embed/x?rel=0&autoplay=1');
     expect(autoplay('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9')).toBe('https://iframe.mediadelivery.net/embed/1/y?token=abc&expires=9&autoplay=true');
+  });
+  it('el mosaico de una capacitación nunca deja huecos', () => {
+    expect([0, 1, 2, 3, 4].map(around)).toEqual([[], [4], [4, 4], [4, 2, 2], [2, 2, 2, 2]]);
+    const total = (n: number) => around(n).reduce<number>((sum, w) => sum + w, 0);
+    for (let n = 2; n < 30; n++) {
+      expect((total(n) - 8) % 6).toBe(0);
+      // En tableta caben dos por fila: las angostas, más la que se ensancha, siempre completan
+      for (const widths of [around(n), spans(n)]) expect((widths.filter((w) => w === 2).length + widths.filter((_, i) => fills(widths, i)).length) % 2).toBe(0);
+    }
+  });
+  it('después de una pieza sigue la próxima, y al final las que ya pasaron', () => {
+    expect([upNext([1, 2, 3, 4], 1, 5), upNext([1, 2, 3], 2, 5), upNext([1], 0, 5), upNext([1, 2, 3, 4], 0, 2)]).toEqual([[3, 4, 1], [1, 2], [], [2, 3]]);
+    expect(lessonPath({ slug: 'vender' }, { id: 'a1' })).toBe('/capacitaciones/vender/a1');
+  });
+  it('cada nombre encuentra su figura', () => {
+    expect(['Telecomunicaciones', 'Servicios financieros', 'Cómo vender tu primera cuenta', 'Vender internet y televisión', 'Digitación de venta hogar', 'Servicios digitales', 'Garantías'].map((n) => pieceOf(n))).toEqual(['signal', 'coin', 'bubble', 'signal', 'board', 'screen', 'star']);
+    expect(pieceOf('Garantías', 'cap')).toBe('cap');
   });
 });

@@ -26,11 +26,20 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 **Escena:** un revendedor en el celular, entre un cliente y otro, que busca algo puntual y escribe por WhatsApp. Por eso la portada impresiona y todo lo demás va directo.
 
 **Composición:** noche en la portada, el encabezado de cada página, el puesto del producto y el cierre; blanco en el contenido. El azul pleno (`azure`) es solo de las capacitaciones.
+
+**Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
+1. *¿Qué quieres vender?* El mosaico.
+2. *La venta se cierra en WhatsApp.* Un titular de borde a borde y una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
+3. *Aprende a vender, gratis.* Un índice en letra grande y una sola figura enorme, la de la capacitación que se señala.
+4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras. Es la herramienta de quien ya vende: por eso está también en el menú.
+5. *Preguntas frecuentes.* Solo texto. Seis a la vista y el resto al pedirlas.
+
 - **Líneas de negocio:** mosaico, con las piezas anchas de noche y las pequeñas en `ice`. Cada una lleva su figura facetada (`components/site/glyphs.tsx`), hecha con los colores del logo. No usa los pósters de las categorías: traen fechas y textos que ya no se leen a ese tamaño. Esas imágenes salen al compartir el enlace de la categoría.
 - **Catálogo:** árbol de categorías a la izquierda en computador, dos filas de pastillas en celular. La tarjeta enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña.
 - **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y WhatsApp. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
-- **Capacitaciones:** una biblioteca de videos y guías que se filtra. El video se reconoce por su miniatura; la guía, por la hoja dibujada. Por dentro (`components/site/classroom.tsx`), lo primero es el contenido: el video sobre la noche con la lista al lado, o la guía como una hoja blanca que sale de ella y se lee ahí mismo, también si es un PDF.
-- **Textos y preguntas:** líneas finas, no tarjetas. Una descripción larga se pliega por títulos; quedan abiertos el primero y los que llevan a un formulario.
+- **Capacitaciones** (`pieces.tsx`, `library.tsx`): cada una es un mosaico con su ficha en azul y, alrededor, los videos de noche y las guías en claro. El video es una pantalla con el bisel de las figuras; la guía, unas hojas.
+- **Una pieza por dentro** (`stage.tsx`, `lesson.tsx`): cada video o guía tiene su propia dirección, para compartirla por WhatsApp. A la izquierda qué es y un botón; a la derecha la pieza en grande. El video crece al reproducirlo. La guía en PDF muestra sus propias hojas en abanico y se lee a pantalla completa (`pdf.tsx`), nunca en el visor gris del navegador ni como una hoja larga metida en la página. La guía escrita se lee enseguida, con un espacio por título.
+- **Textos y preguntas:** líneas finas, no tarjetas ni figuras. Una descripción larga se pliega por títulos; quedan abiertos el primero y los que llevan a un formulario.
 
 **Color** (en `globals.css`): `night` y `night-up`, fondos; `cyan`, la acción principal sobre noche; `mist`, texto secundario sobre noche; `ice`, fondo claro alterno. Sobre blanco la acción principal es `ink`.
 
@@ -45,7 +54,7 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Reglas**
 - La portada no muestra productos.
-- Las tarjetas de producto y de capacitación no crecen ni acercan la foto al pasar el cursor: cambian el borde, la sombra y el color del título. En el mosaico de líneas de negocio la figura sí se asoma (`.tile-glyph`): es parte de su gracia.
+- Las tarjetas de producto y de capacitación no crecen ni acercan la foto al pasar el cursor: cambian el borde, la sombra y el color del título. En los mosaicos la figura sí se asoma (`.tile-glyph`): es parte de su gracia.
 - Los menús desplegables son propios (`sort-menu.tsx`), no los del sistema, y se manejan con el teclado.
 - Los textos del dueño se guardan tal cual. El sitio pasa a frase los nombres en mayúsculas, separa el detalle del nombre, ordena las descripciones en títulos y listas, y quita los emojis (`lib/copy.ts`, `lib/product.ts`).
 - Una línea, capacitación o gestión sin contenido no se muestra, ni en el menú.

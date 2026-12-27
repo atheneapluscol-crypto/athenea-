@@ -2,6 +2,7 @@ import type { CategoryNode, ProductCard } from '@athenea/contracts';
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/env';
 import { getCategories, getCourses, getProducts } from '@/lib/public-api';
+import { lessonPath } from '@/lib/training';
 
 export const revalidate = 3600;
 
@@ -17,6 +18,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     '', '/catalogo', ...(courses.length ? ['/capacitaciones'] : []),
     ...flat(categories).filter((c) => c.productCount > 0).map((c) => `/categoria/${c.slug}`),
-    ...courses.map((c) => `/capacitaciones/${c.slug}`), ...products.map((p) => `/producto/${p.slug}`),
+    ...courses.flatMap((c) => [`/capacitaciones/${c.slug}`, ...c.lessons.map((l) => lessonPath(c, l))]), ...products.map((p) => `/producto/${p.slug}`),
   ].map((path) => ({ url: SITE_URL + path }));
 }

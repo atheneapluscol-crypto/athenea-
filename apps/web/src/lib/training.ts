@@ -1,5 +1,5 @@
-import { VideoId, type LessonCard } from '@athenea/contracts';
-import { duration } from './copy';
+import { VideoId, type CourseCard, type LessonCard } from '@athenea/contracts';
+import { duration, spans } from './copy';
 import { plural } from './format';
 
 /** "2 videos, 1 guía, 23 min" */
@@ -12,6 +12,17 @@ export function courseMeta(lessons: Pick<LessonCard, 'kind' | 'durationSeconds'>
 /** "Video, 3 min" */
 export const lessonMeta = (l: Pick<LessonCard, 'kind' | 'hasDocument' | 'durationSeconds'>) =>
   [l.kind === 'video' ? 'Video' : l.hasDocument ? 'Guía en PDF' : 'Guía', l.durationSeconds > 0 && duration(l.durationSeconds)].filter(Boolean).join(', ');
+
+export const lessonPath = (course: Pick<CourseCard, 'slug'>, lesson: Pick<LessonCard, 'id'>) => `/capacitaciones/${course.slug}/${lesson.id}`;
+
+/** Anchos, en sextos, de las piezas que rodean una ficha alta de dos sextos y dos filas. Una sola pieza ocupa las dos filas. */
+export const around = (count: number): ReturnType<typeof spans> => (count === 1 ? [4] : count === 2 ? [4, 4] : count === 3 ? [4, 2, 2] : count < 1 ? [] : [2, 2, 2, 2, ...spans(count - 4)]);
+
+/** En tableta van de a dos: si las angostas son impares, la última quedaría con un hueco al lado y se ensancha. */
+export const fills = (widths: ReturnType<typeof spans>, i: number) => i === widths.length - 1 && widths[i] === 2 && widths.filter((w) => w === 2).length % 2 === 1;
+
+/** Lo que sigue después de una pieza: primero las que faltan y luego las que ya pasaron. */
+export const upNext = <T>(items: T[], at: number, max: number): T[] => [...items.slice(at + 1), ...items.slice(0, at)].slice(0, max);
 
 /** La portada grande de un video de YouTube. Las demás ya vienen a buen tamaño. */
 export const posterUrl = (thumb: string | null) => thumb?.replace(/^(https:\/\/i\.ytimg\.com\/vi\/[\w-]+\/)hqdefault(?=\.jpg$)/, '$1maxresdefault') ?? null;

@@ -1,5 +1,5 @@
 /*
- * Una pieza por línea de negocio, tallada en facetas como la estrella del logo: la luz entra
+ * Las figuras del sitio, talladas en facetas como la estrella del logo: la luz entra
  * por arriba a la izquierda y cada cara toma su tono según hacia dónde mira.
  */
 type Point = [number, number];
@@ -17,6 +17,13 @@ const bevel = (outer: Point[], inner: Point[]): Face[] => outer.map((a, i) => {
   const next = (i + 1) % outer.length, b = outer[next]!;
   return face([a, b, inner[next]!, inner[i]!], tone(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2));
 });
+/** El mismo contorno, metido hacia adentro. */
+const inset = (points: Point[], by: number): Point[] => {
+  const sides = points.map((a, i) => { const b = points[(i + 1) % points.length]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / long, dy = (b[1] - a[1]) / long; return { x: a[0] - dy * by, y: a[1] + dx * by, dx, dy }; });
+  return sides.map((b, i) => { const a = sides.at(i - 1)!, cross = a.dx * b.dy - a.dy * b.dx, k = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / cross; return [a.x + a.dx * k, a.y + a.dy * k]; });
+};
+/** Una plancha biselada con cualquier contorno. */
+const slab = (points: Point[], by: number, top = '#14b4f4') => [...bevel(points, inset(points, by)), face(inset(points, by), top)];
 const ring = (x: number, y: number, r: number, sides: number, turn = 0): Point[] => Array.from({ length: sides }, (_, i) => { const a = turn + (i * 2 * Math.PI) / sides; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; });
 const gem = (x: number, y: number, r: number, sides: number, cut = 0.62, top = '#14b4f4'): Face[] => { const turn = Math.PI / sides; const inner = ring(x, y, r * cut, sides, turn); return [...bevel(ring(x, y, r, sides, turn), inner), face(inner, top)]; };
 const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -55,22 +62,51 @@ const network = (): Face[] => {
   return [...link([100, 52], [40, 146], 5), ...link([100, 52], [160, 146], 5), ...link([40, 146], [160, 146], 5), ...gem(100, 52, 38, 10), ...gem(40, 146, 27, 8), ...gem(160, 146, 27, 8)];
 };
 
-const PIECES: { is: RegExp; faces: Face[]; mark?: string }[] = [
-  { is: /telecom|internet|movil|telefon|claro|tigo|movistar|etb/, faces: signal() },
-  { is: /financ|banc|credito|seguro/, faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
-  { is: /juego|gam|xbox|playstation|nintendo|^pc$|suscripcion|moneda/, faces: pad() },
-  { is: /viaj|turis|vuelo|hotel/, faces: plane() },
-  { is: /tienda|celular|comput|hogar|producto|sonido|video|conectividad|foto|electro|ilumina|auto|deporte/, faces: parcel() },
-  { is: /referid|equipo|distribuidor/, faces: network() },
-  { is: /digital|stream|licenc|combo|musica|diseno|inteligencia|antivirus|apk/, faces: screen() },
-  { is: /especial/, faces: [...star(88, 108, 86), ...star(166, 38, 32)] },
-  { is: /./, faces: star(100, 100, 92) },
+const bubble = (): Face[] => [...slab([[42, 20], [158, 20], [186, 48], [186, 114], [158, 142], [98, 142], [52, 184], [52, 142], [42, 142], [14, 114], [14, 48]], 13), ...[60, 100, 140].flatMap((x) => gem(x, 81, 13, 8, 0.6, '#e6fdff'))];
+const horn = (): Face[] => [
+  face([[60, 128], [92, 128], [106, 178], [76, 178]], '#0766bd'), face([[60, 128], [76, 128], [90, 178], [76, 178]], '#0a8fea'),
+  face([[56, 66], [150, 20], [150, 90], [56, 98]], '#1fe0f8'), face([[56, 98], [150, 90], [150, 168], [56, 132]], '#037fe1'), face([[56, 66], [150, 20], [104, 72]], '#6df1ff'), face([[56, 132], [104, 122], [150, 168]], '#0a4f9e'),
+  ...slab([[18, 70], [56, 62], [56, 136], [18, 128]], 9, '#0a8fea'), ...bevel([[150, 14], [170, 34], [170, 154], [150, 174]], [[155, 40], [162, 50], [162, 138], [155, 148]]), face([[155, 40], [162, 50], [162, 138], [155, 148]], '#06204a'),
 ];
+const board = (): Face[] => {
+  const sheet = box(46, 48, 154, 172), row = (y: number, end: number) => face(box(82, y, end, y + 9), '#8fc6ee');
+  return [...slab(box(26, 28, 174, 192), 11, '#0766bd'), face(sheet, '#eefaff'), face([[154, 48], [154, 172], [46, 172]], '#d9f1fc'), ...[70, 102, 134].flatMap((y) => gem(65, y + 5, 10, 8, 0.6)), row(70, 140), row(102, 128), row(134, 140), ...slab([[72, 14], [128, 14], [138, 44], [62, 44]], 8)];
+};
+const cap = (): Face[] => {
+  const back: Point = [100, 26], right: Point = [192, 70], front: Point = [100, 114], left: Point = [8, 70], top: Point = [100, 66];
+  return [
+    face([[46, 92], [100, 118], [100, 166], [46, 138]], '#0766bd'), face([[100, 118], [154, 92], [154, 138], [100, 166]], '#0a4f9e'), face([[46, 92], [73, 105], [73, 152], [46, 138]], '#037fe1'),
+    face([left, back, top], '#6df1ff'), face([back, right, top], '#1fe0f8'), face([right, front, top], '#0a8fea'), face([front, left, top], '#14b4f4'), face([left, front, [100, 124], [8, 80]], '#0a8fea'), face([front, right, [192, 80], [100, 124]], '#0766bd'),
+    face([[172, 82], [179, 79], [179, 132], [172, 132]], '#1fe0f8'), ...gem(175.5, 146, 15, 8),
+  ];
+};
+const PIECES = {
+  signal: { faces: signal() }, coin: { faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
+  pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, stars: { faces: [...star(88, 108, 86), ...star(166, 38, 32)] }, star: { faces: star(100, 100, 92) },
+  bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() },
+} satisfies Record<string, { faces: Face[]; mark?: string }>;
+export type Piece = keyof typeof PIECES;
 
-/** La pieza que corresponde al nombre de la línea. Una línea nueva sin pieza propia lleva la estrella del logo. */
-export function Glyph({ name, className }: { name: string; className?: string }) {
+const NAMES: [RegExp, Piece][] = [
+  [/digitaci|formulari/, 'board'], [/publicid|anunci/, 'horn'],
+  [/telecom|internet|movil|telefon|claro|tigo|movistar|etb/, 'signal'],
+  [/financ|banc|credito|seguro/, 'coin'],
+  [/juego|gam|xbox|playstation|nintendo|^pc$|suscripcion|moneda/, 'pad'],
+  [/viaj|turis|vuelo|hotel/, 'plane'],
+  [/tienda|celular|comput|hogar|producto|sonido|video|conectividad|foto|electro|ilumina|auto|deporte/, 'parcel'],
+  [/referid|equipo|distribuidor/, 'network'],
+  [/digital|stream|licenc|combo|musica|diseno|inteligencia|antivirus|apk/, 'screen'],
+  [/especial/, 'stars'],
+  [/whatsapp|client|vend|venta/, 'bubble'],
+];
+/** La figura que corresponde a un nombre. Lo que no reconoce lleva la que se pida; si no, la estrella del logo. */
+export const pieceOf = (name: string, other: Piece = 'star'): Piece => {
   const key = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const { faces, mark } = PIECES.find((p) => p.is.test(key))!;
+  return NAMES.find(([is]) => is.test(key))?.[1] ?? other;
+};
+
+export function Glyph({ name = '', piece, className }: { name?: string; piece?: Piece; className?: string }) {
+  const { faces, mark }: { faces: Face[]; mark?: string } = PIECES[piece ?? pieceOf(name)];
   return (
     <svg viewBox="0 0 200 200" aria-hidden className={className}>
       {/* El trazo del mismo color tapa la rendija que deja el suavizado entre dos caras */}

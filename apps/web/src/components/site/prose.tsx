@@ -45,3 +45,25 @@ export function Prose({ text, fold = false, className = '' }: { text: string; fo
     </div>
   );
 }
+
+const size = (p: Passage) => p.blocks.reduce((sum, b) => sum + (b.type === 'text' ? b.text.length : b.items.reduce((n, item) => n + item.text.length, 0)), 0);
+
+/** Una guía escrita en el panel: la entrada en grande y cada título en su propio espacio. Los pasajes cortos van de a dos. */
+export function Steps({ text }: { text: string }) {
+  const passages = readText(text), lead = passages[0]?.title ? null : passages[0], rest = lead ? passages.slice(1) : passages;
+  if (!rest.length) return <Prose text={text} className="text-lg" />;
+  const short = rest.map((p) => size(p) < 420);
+  return (
+    <div className="[overflow-wrap:anywhere]">
+      {lead ? <div className="mb-10 max-w-[60ch] text-lg text-ink"><Blocks blocks={lead.blocks} /></div> : null}
+      <div className="grid gap-4 md:grid-cols-2 md:gap-5">
+        {rest.map((p, i) => {
+          // Uno corto que quedaría solo en su fila ocupa todo el ancho
+          let before = 0; for (let n = i - 1; n >= 0 && short[n]; n--) before++;
+          const alone = before % 2 === 0 && !short[i + 1];
+          return <section key={i} className={`rounded-3xl bg-ice p-6 md:p-8 ${!short[i] || alone ? 'md:col-span-2' : ''}`}><h2 className="font-display text-2xl leading-tight font-medium tracking-[-0.02em] text-balance text-ink">{p.title}</h2>{p.blocks.length ? <div className="mt-5 max-w-[68ch]"><Blocks blocks={p.blocks} /></div> : null}</section>;
+        })}
+      </div>
+    </div>
+  );
+}

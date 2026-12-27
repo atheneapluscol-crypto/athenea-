@@ -1,14 +1,15 @@
-import { IconArrowUpRight, IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconArrowRight, IconArrowUpRight, IconPlus, IconSearch } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Chat } from '@/components/site/chat';
-import { CourseRow } from '@/components/site/course-row';
 import { Hero } from '@/components/site/hero';
 import { Lines, type Line } from '@/components/site/lines';
 import { H2, siteButton, Wrap } from '@/components/site/parts';
+import { CourseFigure } from '@/components/site/pieces';
+import { Sale } from '@/components/site/sale';
 import { plain, sentenceCase, whatsappLink } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { getCategories, getCourses, getSite, sellable } from '@/lib/public-api';
+import { courseMeta } from '@/lib/training';
 
 // La portada se sirve ya hecha y se rehace, como mucho, cada 30 segundos
 export const revalidate = 30;
@@ -17,15 +18,21 @@ export const metadata: Metadata = {
   description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por WhatsApp y capacítate gratis.',
 };
 
-const STEPS = [
-  { title: 'Elige qué vas a ofrecer', text: 'Busca en el catálogo. No necesitas cuenta ni contraseña.' },
-  { title: 'Consulta por WhatsApp', text: 'Un botón abre el chat con el producto y un código. Así sabemos de qué hablas desde el primer mensaje.' },
-  { title: 'Cierra con tu cliente', text: 'Confirmamos precio y disponibilidad en el chat, y la venta queda lista ahí mismo.' },
-];
+/** Las demás preguntas se piden: quince seguidas hacen sentir que no se acaba. */
+const FAQS_SHOWN = 6;
+const SECTION = 'py-24 md:py-36';
+
+const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
+  <details name="preguntas" className="border-t border-line">
+    <summary className="flex items-start justify-between gap-6 py-5.5 font-display text-[1.25rem] leading-snug font-medium tracking-[-0.015em] text-ink transition-colors duration-200 hover:text-brand md:py-6.5 md:text-[1.375rem]">{plain(faq.question)}<IconPlus size={24} aria-hidden className="mt-0.5 shrink-0 text-muted" /></summary>
+    <p className="max-w-[62ch] pr-10 pb-8 whitespace-pre-line text-pretty text-text">{plain(faq.answer)}</p>
+  </details>
+);
 
 export default async function Home() {
   const [site, categories, courses] = await Promise.all([getSite(), getCategories(), getCourses()]);
   const { hero, contact, faqs, tools } = site;
+  const featured = courses.filter((c) => c.lessons.length).slice(0, 4);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
     inside: c.children.filter((child) => child.productCount > 0).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
@@ -45,7 +52,7 @@ export default async function Home() {
       ) : null}
 
       {lines.length ? (
-        <section className="py-20 md:py-28" aria-labelledby="lineas">
+        <section className={SECTION} aria-labelledby="lineas">
           <Wrap>
             <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-6 md:mb-14">
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
@@ -59,43 +66,49 @@ export default async function Home() {
         </section>
       ) : null}
 
-      <section className="bg-ice py-20 md:py-28" aria-labelledby="como">
-        <Wrap className="grid items-center gap-x-20 gap-y-14 lg:grid-cols-2">
-          <div>
-            <H2 id="como" className="max-w-[15ch]">La venta se cierra en WhatsApp</H2>
-            <ol className="mt-10 space-y-8">
-              {STEPS.map((step) => <li key={step.title}><h3 className="font-display text-xl font-medium tracking-[-0.015em]">{step.title}</h3><p className="mt-1.5 max-w-[48ch] text-pretty text-text">{step.text}</p></li>)}
-            </ol>
-          </div>
-          <Chat />
+      <section className="sale-room bg-ice py-24 md:py-32" aria-labelledby="como">
+        <Wrap>
+          <h2 id="como" className="font-display text-[clamp(2.5rem,1.4rem+4.6vw,3.5rem)] leading-none font-medium tracking-[-0.04em] text-balance lg:text-[min(5.2rem,(100vw-5rem)/14)] lg:whitespace-nowrap">La venta se cierra en WhatsApp</h2>
+          <div className="mt-12 md:mt-16"><Sale /></div>
         </Wrap>
       </section>
 
-      {courses.length ? (
-        <section className="bg-azure py-20 text-white md:py-28" aria-labelledby="capacitaciones">
-          <Wrap className="grid gap-x-20 gap-y-12 lg:grid-cols-[1fr_1.35fr]">
-            <div>
-              <H2 id="capacitaciones" className="max-w-[12ch] text-white">Aprende a vender, gratis</H2>
-              <p className="mt-5 max-w-[42ch] text-pretty text-white/85">Videos y guías abiertos para todos los distribuidores, sin registro.</p>
-              <Link href="/capacitaciones" className={siteButton('white', 'mt-8')}>Ver videos y guías</Link>
+      {featured.length ? (
+        <section className="learn relative isolate overflow-hidden bg-azure pt-24 text-white lg:py-28" aria-labelledby="capacitaciones">
+          <Wrap>
+            <div className="max-w-[40rem]">
+              <H2 id="capacitaciones" className="text-white">Aprende a vender, gratis</H2>
+              <p className="mt-4 max-w-[46ch] text-lg text-pretty text-white/85">Videos y guías abiertos para todos los distribuidores, sin registro.</p>
             </div>
-            <ul className="border-b border-white/20">{courses.slice(0, 3).map((course) => <CourseRow key={course.id} course={course} />)}</ul>
+            <ul className="learn-list mt-12 border-b border-white/20 lg:w-[calc(66.666%-1.75rem)]">
+              {featured.map((course) => (
+                <li key={course.id} className="border-t border-white/20">
+                  <Link href={`/capacitaciones/${course.slug}`} className="group block py-6">
+                    <span className="block font-display text-[clamp(1.625rem,1.1rem+1.7vw,2.5rem)] leading-[1.06] font-medium tracking-[-0.03em] text-balance">{course.title}</span>
+                    <span className="tnum mt-3 flex items-center gap-2 text-white/85">{courseMeta(course.lessons)}<IconArrowRight size={20} aria-hidden className="transition-transform duration-300 ease-out group-hover:translate-x-1.5" /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link href="/capacitaciones" className={siteButton('white', 'mt-9')}>Ver todos los videos y guías</Link>
           </Wrap>
+          <div aria-hidden className="learn-figures">{featured.map((course) => <CourseFigure key={course.id} course={course} className="learn-figure" />)}</div>
         </section>
       ) : null}
 
       {tools.length ? (
-        <section className="pt-20 md:pt-28" aria-labelledby="gestiones">
+        <section id="gestiones" className={`scroll-mt-0 ${SECTION} ${faqs.length ? 'pb-0! md:pb-0!' : ''}`} aria-labelledby="titulo-gestiones">
           <Wrap>
-            <H2 id="gestiones">Centro de gestiones</H2>
-            <p className="mt-4 max-w-[56ch] text-pretty text-text">Formularios y trámites para quienes ya venden con ATHENEA+.</p>
-            <ul className="mt-10 grid gap-x-12 border-b border-line md:grid-cols-2">
+            <div className="grid items-end gap-x-5 gap-y-4 lg:grid-cols-3">
+              <H2 id="titulo-gestiones" className="lg:col-span-2">Centro de gestiones</H2>
+              <p className="max-w-[36ch] text-pretty text-text">Formularios y trámites para quienes ya venden con ATHENEA+.</p>
+            </div>
+            <ul className="board mt-10 md:mt-14">
               {tools.map((tool, i) => (
-                <li key={i} className="border-t border-line">
-                  <a href={tool.action.type === 'url' ? tool.action.url : whatsappLink(contact.whatsapp, tool.action.message)} target="_blank" rel="noopener" className="group flex h-full items-start justify-between gap-5 py-5">
-                    <span><span className="block text-lg font-medium text-ink group-hover:text-brand">{sentenceCase(plain(tool.title))}</span>{tool.description ? <span className="mt-1 line-clamp-3 max-w-[52ch] text-muted">{plain(tool.description)}</span> : null}</span>
-                    <IconArrowUpRight size={22} aria-hidden className="mt-0.5 shrink-0 text-muted transition-transform duration-300 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" />
-                  </a>
+                <li key={i} className="group relative flex min-h-40 flex-col p-6 lg:min-h-72 lg:p-7">
+                  <h3 className="max-w-[20ch] font-display text-[1.375rem] leading-[1.15] font-medium tracking-[-0.02em] text-balance"><a href={tool.action.type === 'url' ? tool.action.url : whatsappLink(contact.whatsapp, tool.action.message)} target="_blank" rel="noopener" className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-current">{sentenceCase(plain(tool.title))}</a></h3>
+                  {tool.description ? <p className="mt-2.5 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
+                  <IconArrowUpRight size={26} aria-hidden className="mt-auto box-content self-end pt-5 transition-transform duration-300 ease-out group-hover:translate-x-1 group-hover:-translate-y-1" />
                 </li>
               ))}
             </ul>
@@ -104,16 +117,17 @@ export default async function Home() {
       ) : null}
 
       {faqs.length ? (
-        <section id="preguntas" className="py-20 md:py-28" aria-labelledby="titulo-preguntas">
-          <Wrap className="grid gap-x-20 gap-y-10 lg:grid-cols-[1fr_1.9fr]">
-            <H2 id="titulo-preguntas" className="self-start lg:sticky lg:top-24">Preguntas frecuentes</H2>
-            <div className="faq border-b border-line">
-              {faqs.map((faq, i) => (
-                <details key={i} name="preguntas" className="border-t border-line">
-                  <summary className="flex items-start justify-between gap-6 py-5 text-lg leading-snug font-medium text-ink transition-colors duration-200 hover:text-brand">{plain(faq.question)}<IconPlus size={22} aria-hidden className="mt-0.5 shrink-0 text-muted" /></summary>
-                  <p className="max-w-[65ch] pr-10 pb-6 whitespace-pre-line text-pretty text-text">{plain(faq.answer)}</p>
+        <section id="preguntas" className={SECTION} aria-labelledby="titulo-preguntas">
+          <Wrap className="grid gap-x-5 gap-y-10 lg:grid-cols-3">
+            <H2 id="titulo-preguntas" className="max-w-[10ch] self-start lg:sticky lg:top-28">Preguntas frecuentes</H2>
+            <div className="faq border-b border-line lg:col-span-2">
+              {faqs.slice(0, FAQS_SHOWN).map((faq, i) => <Question key={i} faq={faq} />)}
+              {faqs.length > FAQS_SHOWN ? (
+                <details className="faq-more border-t border-line">
+                  <summary className="inline-flex items-center gap-2 py-6 font-medium text-brand hover:text-ink">Ver las otras {faqs.length - FAQS_SHOWN} preguntas</summary>
+                  {faqs.slice(FAQS_SHOWN).map((faq, i) => <Question key={i} faq={faq} />)}
                 </details>
-              ))}
+              ) : null}
             </div>
           </Wrap>
         </section>

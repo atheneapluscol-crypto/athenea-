@@ -1,0 +1,90 @@
+'use client';
+import type { CourseCard, LessonCard, LessonContent } from '@athenea/contracts';
+import { IconArrowUpRight, IconPlayerPlayFilled } from '@tabler/icons-react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import { plain } from '@/lib/copy';
+import { morph } from '@/lib/morph';
+import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
+import { Glyph } from './glyphs';
+import { siteButton } from './parts';
+import { Fan, Reader, usePdf } from './pdf';
+import { Play, Screen, Sheets } from './pieces';
+import { Stage } from './stage';
+
+const about = (course: CourseCard, lesson: LessonCard) => ({ trail: [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
+
+/**
+ * Hasta que alguien le da reproducir solo hay una imagen: abre rápido y no se ven los controles de YouTube.
+ * El enlace del video vence; por eso se pide al abrir la página y no viene escrito en ella.
+ */
+export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [small, setSmall] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const poster = small ? lesson.thumbUrl : posterUrl(lesson.thumbUrl);
+  useEffect(() => {
+    let current = true;
+    api<LessonContent>(`/training/lessons/${lesson.id}`).then((c) => { if (current) { setUrl(c.videoUrl); setFailed(!c.videoUrl); } }, () => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [lesson.id, attempt]);
+  // YouTube responde una imagen diminuta cuando no guardó la portada grande
+  const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
+  const play = () => { morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
+  const wrong = playing && failed;
+  return (
+    <Stage {...about(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'h-14 px-7 text-lg')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
+      <div ref={box} className="stage-video scroll-mt-20">
+        {playing && url ? <iframe src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
+          <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
+            <Screen>
+              {wrong ? <span role="alert" className="absolute inset-0 grid place-content-center justify-items-center p-6 text-center"><span>No pudimos abrir este video.</span><button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }} className={siteButton('white', 'mt-4')}>Intentar de nuevo</button></span> : (
+                <>
+                  {poster ? <img key={poster} ref={check} src={poster} alt="" onLoad={(e) => check(e.currentTarget)} onError={() => setSmall(true)} fetchPriority="high" className="absolute inset-0 -z-1 size-full object-cover" /> : <Glyph piece="screen" className="absolute inset-[12%] -z-1 size-[76%]" />}
+                  {playing ? <span role="status" className="absolute inset-0 grid place-items-center bg-night/60 text-lg">Abriendo el video…</span> : poster ? <Play className="absolute top-1/2 left-1/2 h-[26%] -translate-x-[45%] -translate-y-1/2 transition-transform duration-500 ease-out group-hover:scale-110" /> : null}
+                </>
+              )}
+            </Screen>
+          </div>
+        )}
+      </div>
+    </Stage>
+  );
+}
+
+/** Una guía en PDF: sus hojas a la vista, y se lee a pantalla completa sin salir del sitio. */
+export function PdfLesson({ course, lesson, url, next }: { course: CourseCard; lesson: LessonCard; url: string; next: LessonCard | null }) {
+  const pdf = usePdf(url);
+  const [wanted, setWanted] = useState(false);
+  const front = useRef<HTMLDivElement>(null), seed = useRef<HTMLCanvasElement>(null);
+  const guide = typeof pdf === 'object' ? pdf : null, blocked = pdf === 'blocked';
+  const read = (e: { preventDefault: () => void }) => {
+    if (blocked) return;
+    e.preventDefault();
+    seed.current = front.current?.querySelector('canvas') ?? null;
+    morph(() => setWanted(true));
+  };
+  const reading = wanted && guide;
+  const pages = guide && guide.doc.numPages > 1 ? `, ${guide.doc.numPages} páginas` : '';
+  return (
+    <>
+      <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'h-14 px-7 text-lg')}>{blocked ? <>Abrir la guía<IconArrowUpRight size={21} aria-hidden /></> : wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</a>}>
+        {blocked ? <Sheets className="stage-sheets" /> : <a href={url} target="_blank" rel="noopener" tabIndex={-1} aria-hidden onClick={read} className={`fan-stage ${reading ? '' : 'fan-idle'}`}><Fan guide={guide} front={front} /></a>}
+      </Stage>
+      {reading ? (
+        <Reader guide={reading} title={lesson.title} seed={seed} onClose={() => morph(() => setWanted(false))}>
+          {next ? <><p className="max-w-[24ch] font-display text-2xl font-medium tracking-[-0.02em] text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan')}>Continuar</Link></> : null}
+        </Reader>
+      ) : null}
+    </>
+  );
+}
+
+/** Una guía escrita en el panel: el texto va enseguida, en la misma página. */
+export const TextLesson = ({ course, lesson }: { course: CourseCard; lesson: LessonCard }) => (
+  <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}`}><Sheets className="stage-sheets" /></Stage>
+);

@@ -1,33 +1,61 @@
 'use client';
-import { IconArrowUpRight } from '@tabler/icons-react';
+import { IconDownload, IconMinus, IconPlus, IconX } from '@tabler/icons-react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { siteButton } from './parts';
-import { Sheet } from './sheet';
 
-/** Una hoja. Se dibuja al acercarse y se suelta al alejarse: una guía larga no llena la memoria del celular. */
-function Page({ doc, number, first }: { doc: PDFDocumentProxy; number: number; first: number }) {
+export interface Guide { doc: PDFDocumentProxy; ratio: number }
+
+/** Abre el PDF. "blocked": el archivo está en un sitio que no permite traerlo (Drive, por ejemplo). El lector solo se descarga si hay PDF. */
+export function usePdf(url: string | null): Guide | 'loading' | 'blocked' {
+  const [state, setState] = useState<Guide | 'loading' | 'blocked'>('loading');
+  useEffect(() => {
+    if (!url) return;
+    let current = true, stop = () => {};
+    (async () => {
+      const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
+      if (!current) return;
+      const loading = getDocument({ url, verbosity: 0 });
+      stop = () => { loading.destroy().catch(() => undefined); };
+      const doc = await loading.promise;
+      const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 });
+      if (current) setState({ doc, ratio: width / height });
+    })().catch(() => { if (current) setState('blocked'); });
+    return () => { current = false; stop(); };
+  }, [url]);
+  return state;
+}
+
+/**
+ * Una hoja. Se dibuja al acercarse y se suelta al alejarse: una guía larga no llena la memoria del celular.
+ * `seed` es la misma hoja ya dibujada en otro lado: se copia de una vez, para que el paso no parpadee.
+ */
+function Leaf({ guide, number, root, seed, zoom = 1, onText }: { guide: Guide; number: number; root?: RefObject<HTMLElement | null>; seed?: RefObject<HTMLCanvasElement | null>; zoom?: number; onText?: (text: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [ratio, setRatio] = useState(first);
-  const [text, setText] = useState('');
+  const [ratio, setRatio] = useState(guide.ratio);
+  const told = useRef(onText);
+  useLayoutEffect(() => { if (seed?.current?.width) copy(seed.current, canvas.current!); }, [seed]);
   useEffect(() => {
     const node = canvas.current!;
     let task: RenderTask | undefined, near = false;
     // Cancelar a medio dibujo puede fallar por dentro del lector: eso no debe tumbar la página
     const drop = () => { try { task?.cancel(); } catch { /* ya no importa */ } task = undefined; };
     const draw = async () => {
-      const page = await doc.getPage(number);
+      const page = await guide.doc.getPage(number);
       const { width, height } = page.getViewport({ scale: 1 });
       setRatio(width / height);
       if (!near) return;
-      // En celular se dibuja más grande de lo que se ve, para poder ampliar con los dedos y leer
-      const pixels = node.clientWidth < 600 ? 1200 : Math.min(1600, node.clientWidth * window.devicePixelRatio);
-      const viewport = page.getViewport({ scale: pixels / width });
-      node.width = Math.floor(viewport.width); node.height = Math.floor(viewport.height);
-      task = page.render({ canvas: node, viewport });
+      // En celular el lector dibuja más grande de lo que se ve, para poder ampliar con los dedos
+      const dense = node.clientWidth * window.devicePixelRatio;
+      const viewport = page.getViewport({ scale: Math.min(2400, told.current ? Math.max(1200, dense) : dense) / width });
+      const sheet = document.createElement('canvas');
+      sheet.width = Math.floor(viewport.width); sheet.height = Math.floor(viewport.height);
+      task = page.render({ canvas: sheet, viewport });
       await task.promise;
-      const { items } = await page.getTextContent();
-      setText(items.map((item) => ('str' in item ? item.str : '')).join(' ').trim());
+      if (!near) return;
+      copy(sheet, node); node.dataset.drawn = '';
+      if (told.current) told.current((await page.getTextContent()).items.map((item) => ('str' in item ? item.str : '')).join(' ').trim());
     };
     const watch = new IntersectionObserver(([entry]) => {
       if (entry!.isIntersecting === near) return;
@@ -35,48 +63,76 @@ function Page({ doc, number, first }: { doc: PDFDocumentProxy; number: number; f
       // Cancelar un dibujo a medias rechaza su promesa: no es un error
       if (near) draw().catch(() => undefined);
       else { drop(); node.width = node.height = 0; }
-    }, { rootMargin: '1000px 0px' });
+    }, { root: root?.current ?? null, rootMargin: '1000px 0px' });
     watch.observe(node);
     return () => { near = false; watch.disconnect(); drop(); };
-  }, [doc, number]);
+  }, [guide, number, root, zoom]);
+  return <canvas ref={canvas} aria-hidden className="block w-full bg-white" style={{ aspectRatio: ratio }} />;
+}
+function copy(from: HTMLCanvasElement, to: HTMLCanvasElement) { to.width = from.width; to.height = from.height; to.getContext('2d')!.drawImage(from, 0, 0); }
+
+/** Las primeras hojas de la guía, abiertas como un abanico. Mientras llegan, son papel en blanco. */
+export function Fan({ guide, front }: { guide: Guide | null; front: RefObject<HTMLDivElement | null> }) {
+  const count = Math.min(3, guide?.doc.numPages ?? 3);
   return (
-    <li>
-      <canvas ref={canvas} aria-hidden className="block w-full rounded-xl border border-line bg-white" style={{ aspectRatio: ratio }} />
-      <p className="sr-only">Página {number}. {text}</p>
-    </li>
+    <div aria-hidden className="fan" data-count={count} style={{ '--ratio': guide?.ratio ?? 0.707 } as CSSProperties}>
+      {Array.from({ length: count }, (_, i) => <div key={i} ref={i ? undefined : front} className="fan-leaf">{guide ? <Leaf guide={guide} number={i + 1} /> : null}</div>)}
+    </div>
   );
 }
 
-/**
- * La guía se lee aquí mismo, también en celular. Si el archivo está en un sitio que no permite traerlo
- * (Drive, por ejemplo), se ofrece abrirlo aparte. El lector se descarga solo cuando hay un PDF que mostrar.
- */
-export function Pdf({ url }: { url: string }) {
-  const [state, setState] = useState<{ doc: PDFDocumentProxy; first: number } | 'loading' | 'blocked'>('loading');
+function Page({ guide, number, root, seed, zoom, seen }: { guide: Guide; number: number; root: RefObject<HTMLElement | null>; seed?: RefObject<HTMLCanvasElement | null>; zoom: number; seen: (n: number) => void }) {
+  const item = useRef<HTMLLIElement>(null);
+  const [text, setText] = useState('');
   useEffect(() => {
-    let current = true, stop = () => {};
-    (async () => {
-      const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-      GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
-      if (!current) return;
-      const loading = getDocument({ url });
-      stop = () => { loading.destroy().catch(() => undefined); };
-      const doc = await loading.promise;
-      const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 });
-      if (current) setState({ doc, first: width / height });
-    })().catch(() => { if (current) setState('blocked'); });
-    return () => { current = false; stop(); };
-  }, [url]);
+    const watch = new IntersectionObserver(([entry]) => { if (entry!.isIntersecting) seen(number); }, { root: root.current, rootMargin: '-45% 0px -55% 0px' });
+    watch.observe(item.current!);
+    return () => watch.disconnect();
+  }, [number, root, seen]);
+  return <li ref={item} className="reader-page"><Leaf guide={guide} number={number} root={root} seed={seed} zoom={zoom} onText={setText} /><p className="sr-only">Página {number}. {text}</p></li>;
+}
 
-  if (state === 'loading') return <div role="status" aria-label="Abriendo la guía" className="aspect-[4/3] animate-pulse rounded-xl bg-ice" />;
-  if (state === 'blocked') {
-    return (
-      <div className="relative flex min-h-60 flex-col items-start justify-center overflow-hidden rounded-2xl bg-ice p-6 sm:p-9">
-        <p className="max-w-[18ch] font-display text-xl leading-snug font-medium tracking-[-0.015em] text-ink max-sm:max-w-[11ch]">Esta guía se abre en otra pestaña</p>
-        <a href={url} target="_blank" rel="noopener" className={siteButton('ink', 'mt-5')}>Abrir la guía<IconArrowUpRight size={19} aria-hidden /></a>
-        <Sheet className="absolute -right-4 -bottom-10 w-40 drop-shadow-[0_10px_18px_rgb(12_48_104/0.18)] sm:right-10 sm:w-48" />
+const ZOOMS = [1, 1.35, 1.8];
+const TOOL = 'grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors duration-200 hover:bg-white/12 disabled:opacity-35 disabled:hover:bg-transparent';
+
+/** La guía a pantalla completa. En computador, las hojas en miniatura quedan al lado; en celular se amplía con los dedos. */
+export function Reader({ guide, title, seed, onClose, children }: { guide: Guide; title: string; seed: RefObject<HTMLCanvasElement | null>; onClose: () => void; children?: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null), scroller = useRef<HTMLDivElement>(null), rail = useRef<HTMLOListElement>(null);
+  const [page, setPage] = useState(1);
+  const [level, setLevel] = useState(0);
+  const pages = Array.from({ length: guide.doc.numPages }, (_, i) => i + 1), zoom = ZOOMS[level]!;
+  // Cerrarlo antes de quitarlo devuelve el foco a donde estaba
+  useLayoutEffect(() => { const box = dialog.current!; box.showModal(); scroller.current!.focus(); return () => box.close(); }, []);
+  // La miniatura de la página que se lee siempre queda a la vista
+  useEffect(() => { const list = rail.current, thumb = list?.children[page - 1] as HTMLElement | undefined; if (list && thumb) list.scrollTo({ top: thumb.offsetTop - list.clientHeight / 2 + thumb.clientHeight / 2, behavior: 'smooth' }); }, [page]);
+  const go = (n: number) => { const box = scroller.current!, leaf = box.querySelectorAll<HTMLElement>('.reader-page')[n - 1]; if (leaf) box.scrollTo({ top: leaf.offsetTop - 24, behavior: 'smooth' }); };
+  const download = async () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([(await guide.doc.getData()) as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+    link.download = `${title}.pdf`; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  };
+  return (
+    <dialog ref={dialog} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={() => { if (dialog.current) onClose(); }} onKeyDown={(e) => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { e.preventDefault(); go(page + step); } }} className="reader bg-night text-white">
+      <header className="flex h-16 items-center gap-1 border-b border-white/12 pr-2.5 pl-5 md:pr-5 md:pl-8">
+        <p className="mr-auto min-w-0 truncate font-display text-lg font-medium tracking-[-0.015em]">{title}</p>
+        <p className="tnum mx-2 shrink-0 text-mist md:mx-4" aria-live="polite"><span className="sr-only">Página </span>{page} de {pages.length}</p>
+        <button type="button" onClick={() => setLevel(level - 1)} disabled={!level} aria-label="Reducir" className={`${TOOL} max-lg:hidden`}><IconMinus size={21} aria-hidden /></button>
+        <button type="button" onClick={() => setLevel(level + 1)} disabled={level === ZOOMS.length - 1} aria-label="Ampliar" className={`${TOOL} max-lg:hidden`}><IconPlus size={21} aria-hidden /></button>
+        <button type="button" onClick={download} aria-label="Descargar la guía" className={TOOL}><IconDownload size={21} aria-hidden /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar la guía" className={`${TOOL} bg-white/12 hover:bg-white/22 md:ml-2`}><IconX size={21} aria-hidden /></button>
+      </header>
+      <div className="flex min-h-0">
+        {pages.length > 1 ? (
+          <ol ref={rail} aria-label="Ir a una página" className="reader-rail relative w-44 shrink-0 space-y-4 overflow-y-auto px-9 py-6 max-lg:hidden">
+            {pages.map((n) => <li key={n}><button type="button" onClick={() => go(n)} aria-label={`Página ${n}`} aria-current={n === page ? 'page' : undefined} className="reader-thumb block w-full overflow-hidden rounded-md"><Leaf guide={guide} number={n} root={rail} /></button></li>)}
+          </ol>
+        ) : null}
+        <div ref={scroller} tabIndex={0} aria-label="Hojas de la guía" role="region" className="reader-pages relative min-w-0 bg-night-up flex-1 overflow-auto outline-none">
+          <ol aria-label="Páginas de la guía" style={{ '--zoom': zoom } as CSSProperties}>{pages.map((n) => <Page key={n} guide={guide} number={n} root={scroller} seed={n === 1 ? seed : undefined} zoom={zoom} seen={setPage} />)}</ol>
+          <div className="flex flex-col items-center gap-4 px-6 pt-10 pb-16 text-center">{children}<button type="button" onClick={onClose} className={siteButton('outline-dark')}>Cerrar la guía</button></div>
+        </div>
       </div>
-    );
-  }
-  return <ol aria-label="Páginas de la guía" className="space-y-4 md:space-y-6">{Array.from({ length: state.doc.numPages }, (_, i) => <Page key={i} doc={state.doc} number={i + 1} first={state.first} />)}</ol>;
+    </dialog>
+  );
 }

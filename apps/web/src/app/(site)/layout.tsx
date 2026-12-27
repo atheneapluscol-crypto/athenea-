@@ -12,10 +12,11 @@ const grotesk = localFont({ src: '../../fonts/space-grotesk-latin.woff2', weight
 export const viewport: Viewport = { themeColor: '#030917' };
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const [{ announcement, contact, hero, faqs }, courses] = await Promise.all([getSite(), getCourses()]);
+  const [{ announcement, contact, hero, faqs, tools }, courses] = await Promise.all([getSite(), getCourses()]);
   const links = [
     { href: '/catalogo', label: 'Catálogo' },
     ...(courses.length ? [{ href: '/capacitaciones', label: 'Capacitaciones' }] : []),
+    ...(tools.length ? [{ href: '/#gestiones', label: 'Gestiones' }] : []),
     ...(faqs.length ? [{ href: '/#preguntas', label: 'Preguntas' }] : []),
     { href: '#contacto', label: 'Contacto' },
   ];
