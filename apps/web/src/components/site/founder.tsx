@@ -18,7 +18,7 @@ export function Founder() {
   return (
     <section id="nosotros" className="tile-night founder-room scroll-mt-0 overflow-clip bg-night text-mist" aria-labelledby="titulo-nosotros">
       <Wrap className="grid items-center gap-x-20 gap-y-14 pt-24 pb-6 md:pt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="founder relative mx-auto w-full max-w-[24rem] max-lg:max-w-[19rem]">
+        <div className="founder relative mx-auto w-full max-w-[28rem] max-lg:max-w-[22rem]">
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
             <defs>
               <clipPath id="marco" clipPathUnits="objectBoundingBox"><path d={CLIP} /></clipPath>
@@ -27,7 +27,7 @@ export function Founder() {
             </defs>
             <path d={EDGE} transform="translate(-74 96) scale(0.93)" fill="url(#marco-fondo)" stroke="#0073e5" strokeOpacity="0.45" strokeWidth="2" className="founder-back" />
           </svg>
-          <img src="/brand/fundador-retrato-968.webp" srcSet="/brand/fundador-retrato-512.webp 512w, /brand/fundador-retrato-968.webp 968w" sizes="(min-width: 64rem) 24rem, 19rem" width={W} height={H} alt="Harold Andrés Ruiz Silva" loading="lazy" decoding="async" className="relative h-auto w-full" style={{ clipPath: 'url(#marco)' }} />
+          <img src="/brand/harold-ruiz-1113.webp" srcSet="/brand/harold-ruiz-560.webp 560w, /brand/harold-ruiz-1113.webp 1113w" sizes="(min-width: 64rem) 28rem, 22rem" width={W} height={H} alt="Harold Andrés Ruiz Silva" loading="lazy" decoding="async" className="relative h-auto w-full" style={{ clipPath: 'url(#marco)' }} />
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible"><path d={EDGE} pathLength={1} fill="none" stroke="url(#marco-luz)" strokeWidth="7" className="founder-edge" /></svg>
         </div>
         <div>
