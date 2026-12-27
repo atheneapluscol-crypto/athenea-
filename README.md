@@ -31,9 +31,7 @@ cd ../..
 npm run dev                               # sitio en :3100, panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
-El panel lo maneja una sola persona, el dueño. Cambia su contraseña en "Tu cuenta", la llave junto a su nombre, abajo en el menú. Si la olvida, en `apps/api` corre `npm run acceso -- su@correo`: da un enlace de un solo uso para enviarle por WhatsApp. En una base sin cuentas, el mismo comando crea la suya.
-
-**Entrar con Google** es opcional: el botón aparece cuando la API tiene `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. Se sacan en Google Cloud (Credenciales → ID de cliente de OAuth → Aplicación web) con esta dirección de redireccionamiento autorizada: `<sitio>/api/auth/google/callback`, donde `<sitio>` es la primera de `WEB_ORIGINS`. Google nunca crea cuentas: entra directo si el Gmail es el mismo correo del panel; si es otro, el dueño lo conecta una vez desde "Tu cuenta", junto a su nombre.
+El panel lo maneja una sola persona, el dueño. En **Perfil** cambia su nombre, su foto, el correo con el que entra y la contraseña; en **Personalización**, el tema, el color, el tamaño, el orden del menú y del Resumen, y cómo abre cada cosa. Se guarda en su cuenta (`users.preferences`), así que lo sigue a cualquier equipo. Si la olvida, en `apps/api` corre `npm run acceso -- su@correo`: da un enlace de un solo uso para enviarle por WhatsApp. En una base sin cuentas, el mismo comando crea la suya.
 
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
 
@@ -120,7 +118,7 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 
 | Módulo | Responsabilidad |
 |---|---|
-| `identity` | La cuenta del panel, que es una sola, su contraseña y Google |
+| `identity` | La cuenta del panel, que es una sola: contraseña, perfil y personalización |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |

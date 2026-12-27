@@ -1,4 +1,4 @@
-import type { AuthOptions, CategoryNode, CourseCard, CourseDetail, LessonContent, LiveSession, Page, ProductCard, ProductDetail } from '@athenea/contracts';
+import type { CategoryNode, CourseCard, CourseDetail, LessonContent, LiveSession, Page, ProductCard, ProductDetail } from '@athenea/contracts';
 import { headers } from 'next/headers';
 import type { Site } from './types';
 
@@ -21,8 +21,6 @@ async function must<T>(path: string): Promise<T> {
   return data;
 }
 
-/** Si la API no contesta, igual se puede escribir la contraseña. */
-export const getAuthOptions = () => must<AuthOptions>('/auth/options').catch((): AuthOptions => ({ google: false }));
 export const getSite = () => must<Site>('/site');
 export const getCategories = () => must<CategoryNode[]>('/catalog/categories');
 export const getCourses = () => must<CourseCard[]>('/training/courses');

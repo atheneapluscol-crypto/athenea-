@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
 import { count } from '@/lib/format';
+import { useTaste } from '@/lib/taste';
 import { best, columnName, compare, RANGES, type By } from '@/lib/trend';
 import { Ranking } from './ranking';
 import { TrendChart } from './trend-chart';
@@ -15,7 +16,7 @@ const BEST: Record<By, string> = { DAY: 'El mejor día fue el', WEEK: 'La mejor 
 
 /** Cómo va el negocio, visto desde la página: cuántas consultas llegan y qué las mueve. */
 export function Business() {
-  const [by, setBy] = useState<By>('DAY');
+  const [by, setBy] = useState<By>(useTaste().chart);
   const [view, setView] = useState('lines');
   const { data, error, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', 'trend', by], queryFn: () => api<Trend>(`/admin/orders/trend${query({ by })}`), placeholderData: keepPreviousData, refetchInterval: 60_000 });
   // Mientras llega lo nuevo se sigue viendo lo anterior, con sus propias fechas
@@ -23,7 +24,7 @@ export function Business() {
   const change = data && compare(data, drawn), top = data && best(data.points);
   const items = view === 'lines' ? data?.lines.map((l) => ({ ...l, name: l.name ? sentenceCase(l.name) : 'Productos eliminados' })) : data?.products;
   return (
-    <section aria-labelledby="negocio" className="mt-8">
+    <section aria-labelledby="negocio" className="col-span-full">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="negocio" className="text-base">Cómo va el negocio</h2>
         <div role="group" aria-label="Fechas" className="flex rounded-lg border border-line bg-wash p-0.5">

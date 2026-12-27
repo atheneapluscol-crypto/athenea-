@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { getQueueToken } from '@nestjs/bullmq';
 import { NestFactory } from '@nestjs/core';
 import { readSheet } from 'read-excel-file/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { USUAL } from '@athenea/contracts';
 import { WorkerModule } from '../../src/app.module.js';
 import { accessLink } from '../../src/modules/identity/index.js';
 import { ImportsService } from '../../src/modules/imports/index.js';
@@ -53,7 +54,7 @@ describe('cuentas', () => {
   it('no existe registro público', async () => expect((await h.call('POST', '/auth/register', { body: {} })).status).toBe(404));
   it('sesión y cierre', async () => {
     const { cookie } = await h.admin();
-    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), name: 'Admin', email: 'admin@test.co', google: null });
+    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), name: 'Admin', email: 'admin@test.co', photo: null, since: expect.any(String), preferences: USUAL });
     await h.call('POST', '/auth/logout', { cookie });
     expect((await h.call('GET', '/auth/me', { cookie })).status).toBe(401);
   });
@@ -109,59 +110,38 @@ describe('cuentas', () => {
   });
 });
 
-describe('entrar con Google', () => {
-  /** Google de mentira: responde al código con la cuenta que se le diga. */
-  const google = (claims: object) => vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    expect(String(url)).toBe('https://oauth2.googleapis.com/token');
-    const sent = new URLSearchParams(String(init?.body));
-    expect([sent.get('redirect_uri'), sent.get('client_secret'), sent.get('code_verifier')?.length]).toEqual(['https://web.test/api/auth/google/callback', 'secreto-de-prueba', 43]);
-    return Response.json({ id_token: `x.${Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'cliente-de-prueba', exp: Date.now() / 1000 + 60, sub: '1001', email_verified: true, ...claims })).toString('base64url')}.x` });
+describe('perfil y personalización', () => {
+  const me = async (cookie: string) => (await h.call('GET', '/auth/me', { cookie })).body;
+  it('el nombre se cambia sin más; el correo pide la contraseña y desde ahí se entra con él', async () => {
+    const { cookie, email } = await h.admin(), save = (body: object) => h.call('PUT', '/auth/profile', { cookie, body });
+    expect((await save({ name: '  Ana  ', email })).body).toMatchObject({ name: 'Ana', email });
+    expect((await save({ name: 'Ana', email: 'nuevo@test.co' })).body.message).toBe('La contraseña actual no coincide');
+    expect((await save({ name: 'Ana', email: 'nuevo@test.co', current: 'no-es-esa' })).status).toBe(401);
+    expect((await save({ name: '', email })).status).toBe(400);
+    expect((await save({ name: 'Ana', email: 'Nuevo@Test.co', current: PASSWORD })).status).toBe(200);
+    expect((await me(cookie)).email).toBe('nuevo@test.co');
+    const login = async (e: string) => (await h.call('POST', '/auth/login', { body: { email: e, password: PASSWORD } })).status;
+    expect([await login(email), await login('nuevo@test.co')]).toEqual([401, 200]);
   });
-  afterEach(() => { vi.restoreAllMocks(); });
-  /** Sale hacia Google y vuelve, como lo haría el navegador. `session`: para conectarla estando adentro. */
-  const travel = async (claims: object, { to = '', session = '', change = {} }: { to?: string; session?: string; change?: Record<string, string> } = {}) => {
-    const out = session ? await h.call('POST', '/auth/google', { cookie: session }) : await h.call('GET', `/auth/google${to ? `?volver=${encodeURIComponent(to)}` : ''}`);
-    const url = new URL(session ? out.body.url : String(out.headers.location)), trip = h.cookieOf(out.headers), nonce = url.searchParams.get('nonce')!;
-    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
-    google({ nonce, ...claims });
-    const back = await h.call('GET', `/auth/google/callback?${new URLSearchParams({ code: 'c', state: url.searchParams.get('state')!, ...change })}`, { cookie: [trip, session].filter(Boolean).join('; ') });
-    const cookie = [back.headers['set-cookie']].flat().map(String).find((c) => c.startsWith('athenea_session='))?.split(';')[0];
-    return { to: String(back.headers.location), cookie };
-  };
-  const me = async (cookie?: string) => (await h.call('GET', '/auth/me', { cookie })).body;
-
-  it('entra quien ya tiene la cuenta, vuelve a donde iba y no crea a nadie', async () => {
-    await h.admin('dueno@gmail.com');
-    const first = await travel({ email: 'Dueno@Gmail.com' }, { to: '/panel/productos?estado=x' });
-    expect(first.to).toBe('/panel/productos?estado=x');
-    expect(await me(first.cookie)).toMatchObject({ email: 'dueno@gmail.com', google: 'dueno@gmail.com' });
-    // Ya se reconoce por su número, aunque cambie de correo; otra persona con ese correo, no
-    expect((await travel({ email: 'nuevo@gmail.com' })).cookie).toBeTruthy();
-    expect(await travel({ email: 'dueno@gmail.com', sub: '2002' })).toEqual({ to: '/panel/entrar?google=otra', cookie: undefined });
-    expect(await h.db.user.count()).toBe(1);
+  it('la foto se pone, se sirve solo a su dueño y se quita', async () => {
+    const { cookie } = await h.admin(), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500)]).toString('base64');
+    expect((await h.call('GET', '/auth/photo', { cookie })).status).toBe(404);
+    for (const image of [Buffer.from('<svg/>').toString('base64'), 'no es base64', '/9j/' + 'A'.repeat(300_000)]) expect((await h.call('PUT', '/auth/photo', { cookie, body: { image } })).status).toBe(400);
+    const { photo } = (await h.call('PUT', '/auth/photo', { cookie, body: { image: jpg } })).body;
+    expect(photo).toMatch(/^\/auth\/photo\?v=\d+$/);
+    const served = await h.call('GET', photo, { cookie });
+    expect([served.status, served.headers['content-type'], served.headers['cache-control']]).toEqual([200, 'image/jpeg', 'private, max-age=31536000, immutable']);
+    for (const [method, path] of [['GET', photo], ['PUT', '/auth/photo'], ['DELETE', '/auth/photo'], ['PUT', '/auth/profile'], ['PUT', '/auth/preferences']] as const) expect((await h.call(method, path)).status).toBe(401);
+    expect((await h.call('DELETE', '/auth/photo', { cookie })).body.photo).toBeNull();
   });
-  it('un correo por el que Google no responde no abre la cuenta; conectada desde adentro, sí', async () => {
-    const { cookie } = await h.admin('dueno@empresa.co');
-    expect((await travel({ email: 'dueno@empresa.co' })).to).toBe('/panel/entrar?google=otra');
-    expect((await travel({ email: 'personal@gmail.com' }, { session: cookie })).to).toBe('/panel?google=listo');
-    expect(await me((await travel({ email: 'personal@gmail.com' })).cookie)).toMatchObject({ email: 'dueno@empresa.co', google: 'personal@gmail.com' });
-    await h.call('DELETE', '/auth/google', { cookie });
-    expect((await travel({ email: 'personal@gmail.com' })).to).toBe('/panel/entrar?google=otra');
-  });
-  it('conectar o desconectar pide haber entrado', async () => {
-    for (const method of ['POST', 'DELETE'] as const) expect((await h.call(method, '/auth/google')).status).toBe(401);
-    expect((await h.call('GET', '/auth/options')).body).toEqual({ google: true });
-  });
-  it('rechaza respuestas de otro intento, de otra página, vencidas o canceladas', async () => {
-    await h.admin('dueno@gmail.com');
-    const email = 'dueno@gmail.com', bad = '/panel/entrar?google=fallo';
-    for (const claims of [{ nonce: 'otro' }, { aud: 'otra-pagina' }, { exp: 1 }, { iss: 'https://malo.test' }, { email_verified: false }]) expect(await travel({ email, ...claims })).toEqual({ to: bad, cookie: undefined });
-    expect((await travel({ email }, { change: { state: 'ajeno' } })).to).toBe(bad);
-    expect((await travel({ email }, { change: { error: 'access_denied' } })).to).toBe('/panel/entrar?google=cancelado');
-    expect((await h.call('GET', '/auth/google/callback?code=c&state=s')).headers.location).toBe(bad);
-    for (const to of ['https://malo.test', '//malo.test', '/panel//malo.test', '/panelx']) expect((await travel({ email }, { to })).to).toBe('/panel');
-    await h.db.user.updateMany({ data: { status: 'SUSPENDED' } });
-    expect((await travel({ email })).to).toBe('/panel/entrar?google=otra');
+  it('los gustos se guardan enteros y lo que falte o ya no exista vuelve a lo de siempre', async () => {
+    const { cookie } = await h.admin(), save = (body: object) => h.call('PUT', '/auth/preferences', { cookie, body });
+    const mine = { ...USUAL, theme: 'dark', accent: 'violeta', menu: ['productos', 'productos', 'sesiones'], menuHidden: ['carga'], calendar: 'semana' };
+    expect((await save(mine)).status).toBe(200);
+    expect((await me(cookie)).preferences).toEqual({ ...mine, menu: ['productos', 'sesiones', 'consultas', 'referidos', 'categorias', 'carga', 'capacitaciones'] });
+    for (const wrong of [{ theme: 'rosa' }, { menu: ['equipo'] }, { start: 'https://malo.test' }]) expect((await save({ ...USUAL, ...wrong })).status).toBe(400);
+    await h.db.user.updateMany({ data: { preferences: { theme: 'dark', accent: 'ya-no-existe', menu: 'roto' } } });
+    expect((await me(cookie)).preferences).toEqual({ ...USUAL, theme: 'dark' });
   });
 });
 

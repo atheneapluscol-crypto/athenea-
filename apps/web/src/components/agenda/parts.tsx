@@ -38,9 +38,9 @@ export const fits = (kind: Item['kind'], slot: Slot, now: number) => (kind === '
 
 export function lookOf(s: Shown, now: number): string {
   const { draft, over, live, done, late, urgent } = stateOf(s, now);
-  if (draft) return 'bg-ink text-white';
+  if (draft) return 'bg-ink text-sheet';
   if (s.kind === 'task') return done ? 'text-muted' : cx('bg-sheet text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]', late && 'bg-warn-wash');
-  return live ? 'bg-brand text-white' : over ? 'bg-ink/6 text-muted hover:bg-ink/10' : urgent ? 'bg-warn-wash text-ink hover:shadow-[0_0_0_1.5px_var(--color-warn)]' : 'bg-brand-wash text-ink hover:shadow-[0_0_0_1.5px_var(--color-brand)]';
+  return live ? 'bg-brand text-sheet' : over ? 'bg-ink/6 text-muted hover:bg-ink/10' : urgent ? 'bg-warn-wash text-ink hover:shadow-[0_0_0_1.5px_var(--color-warn)]' : 'bg-brand-wash text-ink hover:shadow-[0_0_0_1.5px_var(--color-brand)]';
 }
 export const spoken = (s: Shown, now: number) => { const { nolink, done } = stateOf(s, now); return `Abrir ${s.title}, ${longDate(noon(s.day)).toLowerCase()}, ${slotName(s, s.kind).toLowerCase()}${nolink ? ', falta el enlace' : ''}${done ? ', hecho' : ''}`; };
 
@@ -48,7 +48,7 @@ export const spoken = (s: Shown, now: number) => { const { nolink, done } = stat
 export function Check({ done, title, onToggle, className }: { done: boolean; title: string; onToggle: () => void; className?: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={done} aria-label={`Hecho: ${title}`} title={done ? 'Volver a dejarlo pendiente' : 'Marcar como hecho'} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onToggle(); }}
-      className={cx('group/check relative grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150 after:absolute after:-inset-2', done ? 'border-ok bg-ok text-white' : 'border-ink/45 bg-sheet hover:border-ok', className)}>
+      className={cx('group/check relative grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150 after:absolute after:-inset-2', done ? 'border-ok bg-ok text-sheet' : 'border-ink/45 bg-sheet hover:border-ok', className)}>
       <IconCheck size={11} stroke={3} aria-hidden className={cx('transition-opacity duration-150', done ? '' : 'text-ok opacity-0 group-hover/check:opacity-100')} />
     </button>
   );
@@ -83,7 +83,7 @@ export function MiniMonth({ value, today, range, busy, min, onPick }: { value: s
           return (
             <button key={day} type="button" disabled={Boolean(min) && day < min!} aria-label={longDate(noon(day))} aria-current={day === today ? 'date' : undefined} aria-pressed={on} onClick={() => onPick(day)}
               className={cx('tnum relative grid h-8 place-items-center text-xs disabled:opacity-35 pointer-coarse:h-10', inside && 'bg-ink/5 first:rounded-l-full last:rounded-r-full [&:nth-child(7n)]:rounded-r-full [&:nth-child(7n+1)]:rounded-l-full')}>
-              <span className={cx('grid size-7 place-items-center rounded-full transition-colors duration-150', on ? 'bg-ink font-semibold text-white' : day === today ? 'font-semibold text-brand hover:bg-ink/6' : other ? 'text-muted hover:bg-ink/6' : 'text-ink hover:bg-ink/6')}>{Number(day.slice(8))}</span>
+              <span className={cx('grid size-7 place-items-center rounded-full transition-colors duration-150', on ? 'bg-ink font-semibold text-sheet' : day === today ? 'font-semibold text-brand hover:bg-ink/6' : other ? 'text-muted hover:bg-ink/6' : 'text-ink hover:bg-ink/6')}>{Number(day.slice(8))}</span>
               {busy?.has(day) && !on ? <span aria-hidden className="absolute bottom-0.5 size-1 rounded-full bg-brand" /> : null}
             </button>
           );

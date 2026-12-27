@@ -9,7 +9,7 @@ const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).j
 
 const BUTTON = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap select-none transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 const VARIANTS = {
-  primary: 'bg-ink text-white shadow-button hover:bg-ink-soft',
+  primary: 'bg-ink text-sheet shadow-button hover:bg-ink-soft',
   secondary: 'border border-line-strong bg-sheet text-ink shadow-button hover:bg-wash',
   ghost: 'text-text hover:bg-ink/6',
   danger: 'border border-line-strong bg-sheet text-bad hover:border-bad/40 hover:bg-bad-wash',

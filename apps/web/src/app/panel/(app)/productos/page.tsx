@@ -17,7 +17,7 @@ import { descendants, flatten, type TreeItem } from '@/lib/tree';
 import type { ProductRow } from '@/lib/types';
 
 const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
-const LINE = 'h-9 px-2.5 text-text hover:bg-canvas aria-pressed:bg-ink aria-pressed:px-3.5 aria-pressed:text-white';
+const LINE = 'h-9 px-2.5 text-text hover:bg-canvas aria-pressed:bg-ink aria-pressed:px-3.5 aria-pressed:text-sheet';
 /** Dónde iba el catálogo al abrir un producto, para volver al mismo punto. */
 let left = { search: '', y: 0 };
 
@@ -116,7 +116,7 @@ function Tile({ product: p, href, picking, chosen, onToggle }: { product: Produc
         {src && !broken ? <img src={small(src, 320)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cx('size-full object-cover', p.status === 'ARCHIVED' && 'opacity-45 grayscale')} />
           : <span className="flex size-full flex-col items-center justify-center gap-1.5 text-muted"><IconPhotoPlus size={24} stroke={1.5} aria-hidden />{src ? 'La foto no abre' : 'Falta la foto'}</span>}
         {flag ? <span className={cx('absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-medium', p.status === 'DRAFT' ? 'bg-warn-wash text-warn' : 'bg-sheet text-muted')}>{flag.label}</span> : null}
-        {picking ? <span aria-hidden className={cx('absolute top-2 right-2 grid size-6 place-items-center rounded-full border-2 transition-colors duration-150', chosen ? 'border-brand bg-brand text-white' : 'border-white bg-ink/35 text-transparent')}><IconCheck size={15} stroke={3} /></span> : null}
+        {picking ? <span aria-hidden className={cx('absolute top-2 right-2 grid size-6 place-items-center rounded-full border-2 transition-colors duration-150', chosen ? 'border-brand bg-brand text-sheet' : 'border-white bg-ink/35 text-transparent')}><IconCheck size={15} stroke={3} /></span> : null}
       </span>
       <span className="mt-2.5 line-clamp-2 font-medium text-pretty text-ink [overflow-wrap:anywhere]">{title}{detail ? <span className="font-normal text-muted"> {detail}</span> : null}</span>
       <span className="tnum mt-0.5 flex flex-wrap gap-x-2"><span className={p.minPrice === null ? 'text-muted' : 'text-ink'}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="text-muted">{p.variantCount} opciones</span> : null}</span>

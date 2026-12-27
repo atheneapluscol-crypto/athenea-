@@ -18,6 +18,8 @@
   /* Azul del aro */
   --color-brand: oklch(0.53 0.15 250);
   --color-brand-wash: oklch(0.955 0.025 245);
+  /* El + del nombre: no cambia aunque el panel tenga otro color */
+  --color-mark: oklch(0.53 0.15 250);
   --color-ok: oklch(0.47 0.11 155);
   --color-ok-wash: oklch(0.955 0.035 158);
   --color-warn: oklch(0.5 0.105 70);
@@ -74,7 +76,7 @@
 @layer base {
   html { background: var(--color-canvas); color: var(--color-text); font-size: 16px; accent-color: var(--color-brand); scrollbar-color: var(--color-line-strong) transparent; }
   body { font-family: var(--font-sans); font-size: var(--text-sm); line-height: var(--text-sm--line-height); -webkit-font-smoothing: antialiased; }
-  ::selection { background: oklch(0.86 0.07 245); color: var(--color-ink); }
+  ::selection { background: color-mix(in oklab, var(--color-brand) 28%, var(--color-sheet)); color: var(--color-ink); }
   h1, h2, h3 { color: var(--color-ink); font-weight: 600; text-wrap: balance; }
   button, summary, select, label[for] { cursor: pointer; }
   button:disabled, select:disabled { cursor: not-allowed; }
@@ -87,22 +89,75 @@
 @utility field {
   width: 100%; border: 1px solid var(--color-line-strong); border-radius: 0.5rem; background: var(--color-sheet);
   padding: 0.4375rem 0.6875rem; color: var(--color-ink); transition: border-color 150ms, box-shadow 150ms;
-  &:hover { border-color: oklch(0.74 0.02 250); }
-  &:focus-visible { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px oklch(0.53 0.15 250 / 0.16); }
+  &:hover { border-color: color-mix(in oklab, var(--color-ink) 30%, var(--color-sheet)); }
+  &:focus-visible { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-brand) 18%, transparent); }
   &[aria-invalid='true'] { border-color: var(--color-bad); }
   &:disabled { background: var(--color-wash); color: var(--color-muted); }
   /* iOS acerca la página si el texto mide menos de 16 px */
-  @media (pointer: coarse) { font-size: 1rem; }
+  @media (pointer: coarse) { font-size: max(16px, 1rem); }
 }
 
 /* La noche de la entrada al panel, con la luz detrás del emblema */
 .entry { background: radial-gradient(70% 46% at 50% 45%, rgb(0 104 224 / 0.34), rgb(0 62 160 / 0.14) 55%, transparent), linear-gradient(#020713, #040c1f 50%, #030917); }
 
+/* El panel al gusto de quien lo usa. Lo pone `wear` (lib/taste.ts) en <html>, y solo dentro del panel */
+html[data-size='s'] { font-size: 15px; }
+html[data-size='l'] { font-size: 17.5px; }
+html[data-accent] { --color-brand: oklch(0.53 var(--c) var(--h)); --color-brand-wash: oklch(0.955 calc(var(--c) * 0.17) var(--h)); }
+html[data-theme='dark'][data-accent] { --color-brand: oklch(0.74 calc(var(--c) * 0.85) var(--h)); --color-brand-wash: oklch(0.32 calc(var(--c) * 0.45) var(--h)); }
+[data-accent='azul'] { --c: 0.15; --h: 250; }
+[data-accent='turquesa'] { --c: 0.088; --h: 205; }
+[data-accent='indigo'] { --c: 0.17; --h: 278; }
+[data-accent='violeta'] { --c: 0.18; --h: 303; }
+[data-accent='fucsia'] { --c: 0.18; --h: 350; }
+[data-accent='grafito'] { --c: 0.03; --h: 262; }
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: oklch(0.965 0.008 255);
+  --color-ink-soft: oklch(0.87 0.015 255);
+  --color-text: oklch(0.875 0.014 255);
+  --color-muted: oklch(0.7 0.025 256);
+  --color-canvas: oklch(0.165 0.03 262);
+  --color-sheet: oklch(0.21 0.034 262);
+  --color-wash: oklch(0.186 0.032 262);
+  --color-line: oklch(0.305 0.034 262);
+  --color-line-strong: oklch(0.4 0.036 262);
+  --color-mark: oklch(0.74 0.13 245);
+  --color-ok: oklch(0.77 0.13 158);
+  --color-ok-wash: oklch(0.31 0.05 162);
+  --color-warn: oklch(0.82 0.12 82);
+  --color-warn-wash: oklch(0.32 0.05 78);
+  --color-bad: oklch(0.73 0.15 24);
+  --color-bad-wash: oklch(0.31 0.07 20);
+  --shadow-sheet: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px -12px oklch(0 0 0 / 0.5);
+  --shadow-button: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-float: 0 4px 12px oklch(0 0 0 / 0.35), 0 20px 48px -16px oklch(0 0 0 / 0.75), 0 0 0 1px oklch(0.4 0.036 262 / 0.6);
+}
+
+/* Muestras en Personalización: cada color y cada tema con lo suyo, sea cual sea el que está puesto */
+.dye { --dye: oklch(0.53 var(--c) var(--h)); background: var(--dye); }
+html[data-theme='dark'] .dye { --dye: oklch(0.74 calc(var(--c) * 0.85) var(--h)); }
+.paint { --p-canvas: oklch(0.93 0.01 250); --p-sheet: #fff; --p-line: oklch(0.88 0.01 250); --p-text: oklch(0.24 0.045 262); }
+.paint[data-paint='dark'] { --p-canvas: oklch(0.165 0.03 262); --p-sheet: oklch(0.22 0.034 262); --p-line: oklch(0.33 0.034 262); --p-text: oklch(0.96 0.01 255); }
+
+/* Trama de cuadros, la del gráfico y la entrada, que se apaga hacia un lado */
+.weave { background: linear-gradient(currentColor 0 0) 0 0 / 5px 5px; background-image: conic-gradient(from 270deg at 5px 5px, currentColor 90deg, transparent 0); background-size: 8px 8px; }
+
 /* Mientras se arrastra algo en el calendario */
 [data-dragging] * { cursor: grabbing !important; user-select: none; }
 
 dialog::backdrop { background: oklch(0.24 0.045 262 / 0.35); }
+html[data-theme='dark'] dialog::backdrop { background: oklch(0.1 0.02 262 / 0.65); }
 dialog[open] { animation: aparecer 180ms var(--ease-out); }
 .menu { animation: aparecer 150ms var(--ease-out); }
 @keyframes aparecer { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+
+/* Control deslizante propio, para acercar la foto */
+@utility slide {
+  appearance: none; height: 1.75rem; background: transparent; cursor: pointer;
+  &::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--color-line-strong); }
+  &::-moz-range-track { height: 4px; border-radius: 4px; background: var(--color-line-strong); }
+  &::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--color-ink); border: 3px solid var(--color-sheet); box-shadow: 0 0 0 1px var(--color-line-strong); }
+  &::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--color-ink); border: 3px solid var(--color-sheet); box-shadow: 0 0 0 1px var(--color-line-strong); }
+}

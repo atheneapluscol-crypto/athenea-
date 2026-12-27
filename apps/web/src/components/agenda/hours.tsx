@@ -68,7 +68,7 @@ export function HoursView({ days, today, now, shown, loading, narrow, onOpen, on
             <span aria-hidden />
             {days.map((day) => { const { weekday } = dateParts(noon(day)); return (
               <button key={day} type="button" onClick={() => onDay(day)} aria-label={`${longDate(noon(day))}${day === today ? ', hoy' : ''}, ver el día`} className="group/head flex min-w-0 items-center justify-center gap-1.5 border-l border-line py-1.5 text-muted -outline-offset-2 max-md:flex-col max-md:gap-0">
-                <span className="text-xs">{weekday.slice(0, 3)}</span><span className={cx('tnum grid size-7 place-items-center rounded-full text-base font-semibold transition-colors duration-150', day === today ? 'bg-ink text-white' : cx(day < today ? 'text-muted' : 'text-ink', 'group-hover/head:bg-ink/6'))}>{Number(day.slice(8))}</span>
+                <span className="text-xs">{weekday.slice(0, 3)}</span><span className={cx('tnum grid size-7 place-items-center rounded-full text-base font-semibold transition-colors duration-150', day === today ? 'bg-ink text-sheet' : cx(day < today ? 'text-muted' : 'text-ink', 'group-hover/head:bg-ink/6'))}>{Number(day.slice(8))}</span>
               </button>); })}
           </div>
           <div ref={strip} className="grid" style={cols}>
@@ -96,7 +96,7 @@ export function HoursView({ days, today, now, shown, loading, narrow, onOpen, on
                     <div key={s.key} data-item={s.key} onPointerDown={(e) => { if (!echo && canMove(s, now)) grab(e, { mode: 'move', shown: s, grab: ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60 }); }}
                       style={{ top: px(toMinutes(s.time!)) + 1, height, left: `calc(${(at / of) * 100}% + 2px)`, width: `calc(${100 / of}% - 5px)` }}
                       className={cx('@container absolute flex overflow-hidden rounded-md text-xs leading-tight transition-[box-shadow,background-color] duration-150 [-webkit-touch-callout:none]', lookOf(s, now), canMove(s, now) && !echo && 'cursor-grab', held && 'z-10 shadow-float!', echo && 'border border-dashed border-ink/40 bg-transparent! text-text!')}>
-                      {s.kind === 'session' && !draft ? <span aria-hidden className={cx('my-0.5 ml-0.5 w-0.75 shrink-0 rounded-full', live ? 'bg-white' : over ? 'bg-ink/20' : urgent ? 'bg-warn' : 'bg-brand')} /> : null}
+                      {s.kind === 'session' && !draft ? <span aria-hidden className={cx('my-0.5 ml-0.5 w-0.75 shrink-0 rounded-full', live ? 'bg-sheet' : over ? 'bg-ink/20' : urgent ? 'bg-warn' : 'bg-brand')} /> : null}
                       {s.kind === 'task' && s.item ? <span className="grid shrink-0 place-items-center pl-1.5"><Check done={Boolean(done)} title={s.title} onToggle={() => onToggle(s.item!)} className="size-3.5!" /></span> : null}
                       <button type="button" disabled={draft} aria-label={draft ? undefined : spoken(s, now)} title={urgent ? 'Falta el enlace' : undefined} onClick={() => onOpen(s.key)} className={cx('min-w-0 flex-1 cursor-[inherit] px-1.5 text-left', short ? 'flex items-center gap-1.5' : 'flex flex-col items-start justify-start py-1')}>
                         {s.title ? <span className={cx('font-medium [overflow-wrap:anywhere]', short ? 'truncate' : height > 88 ? 'line-clamp-3' : height > 60 ? 'line-clamp-2' : 'line-clamp-1', done && 'line-through')}>{s.title}</span> : null}

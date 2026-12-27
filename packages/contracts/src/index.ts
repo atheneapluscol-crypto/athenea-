@@ -32,11 +32,34 @@ const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
 export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
 export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
-export interface SessionUser { id: string; name: string; email: string; /** La cuenta de Google con la que también entra. */ google: string | null }
-/** Formas de entrar al panel, además de la contraseña. */
-export interface AuthOptions { google: boolean }
-/** Por qué no se pudo con Google. "otra": esa cuenta no es la del panel. */
-export type GoogleProblem = 'otra' | 'cancelado' | 'fallo';
+/** Cambiar el correo cambia con qué se entra: pide la contraseña. */
+export const ProfileInput = z.object({ name: text(80), email: Email, current: z.string().max(128).optional() });
+/** JPG en base64, ya recortado. */
+export const PhotoInput = z.object({ image: z.base64().max(200_000).startsWith('/9j/', 'Usa una foto JPG') });
+
+export const THEMES = ['light', 'dark', 'auto'] as const, ACCENTS = ['azul', 'turquesa', 'indigo', 'violeta', 'fucsia', 'grafito'] as const, SIZES = ['s', 'm', 'l'] as const;
+export const SECTIONS = ['consultas', 'referidos', 'productos', 'categorias', 'carga', 'capacitaciones', 'sesiones'] as const;
+export const BLOCKS = ['cifras', 'grafico', 'consultas', 'pendientes'] as const;
+export type Section = (typeof SECTIONS)[number];
+export type Block = (typeof BLOCKS)[number];
+/** Un orden completo: sin repetidos y, al final, lo que falte. Así una sección nueva aparece aunque ya hubiera un orden guardado. */
+const order = <T extends string>(all: readonly T[]) => z.array(z.enum(all)).max(50).transform((list): T[] => [...new Set([...(list as T[]), ...all])]);
+const some = <T extends string>(all: readonly T[]) => z.array(z.enum(all)).max(50).transform((list): T[] => [...new Set(list as T[])]);
+/** El panel al gusto de quien lo usa. */
+export const Preferences = z.object({
+  theme: z.enum(THEMES), accent: z.enum(ACCENTS), size: z.enum(SIZES),
+  menu: order(SECTIONS), menuHidden: some(SECTIONS), blocks: order(BLOCKS), blocksHidden: some(BLOCKS),
+  start: z.enum(['resumen', ...SECTIONS]), chart: z.enum(['DAY', 'WEEK', 'MONTH']), calendar: z.enum(['mes', 'semana', 'dia']),
+});
+export type Preferences = z.output<typeof Preferences>;
+export const USUAL: Preferences = { theme: 'light', accent: 'azul', size: 'm', menu: [...SECTIONS], menuHidden: [], blocks: [...BLOCKS], blocksHidden: [], start: 'resumen', chart: 'DAY', calendar: 'mes' };
+/** Lo guardado, con lo de siempre en lo que falte o ya no exista. */
+export function readPreferences(saved: unknown): Preferences {
+  const from = (saved ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(Preferences.shape).map(([key, field]) => { const r = field.safeParse(from[key]); return [key, r.success ? r.data : USUAL[key as keyof Preferences]]; })) as Preferences;
+}
+
+export interface SessionUser { id: string; name: string; email: string; /** Dirección de su foto; cambia cuando la foto cambia. */ photo: string | null; since: string; preferences: Preferences }
 
 // ---------- Catálogo ----------
 export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);

@@ -9,6 +9,7 @@ import { VIEWS, byTime, daysOf, isDay, rangeTitle, sessionItem, startOf, stepDay
 import { api } from '@/lib/api';
 import { useUnsavedGuard, without } from '@/lib/hooks';
 import { addDays, countdown, dayKey, longDate, monthOf, toField, upcoming } from '@/lib/live';
+import { useTaste } from '@/lib/taste';
 import { LeaveDialog, useSubmitKey } from '../leave';
 import { Button, Dialog, Failed, cx } from '../ui';
 import { useMedia, useNow } from './drag';
@@ -32,7 +33,7 @@ export function Planner() {
   const client = useQueryClient(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const live = useQuery({ queryKey: ['live'], queryFn: () => api<AdminLiveSession[]>('/admin/training/live'), refetchInterval: 60_000 }), notes = useQuery({ queryKey: ['tasks'], queryFn: () => api<Task[]>('/admin/tasks'), refetchInterval: 60_000 });
   const now = useNow(), today = dayKey(now), narrow = useMedia('(width < 48rem)');
-  const view = VIEWS.find((v) => v === params.get('vista')) ?? 'mes', asked = params.get('dia'), day = isDay(asked) ? asked : today;
+  const home = useTaste().calendar, view = VIEWS.find((v) => v === params.get('vista')) ?? home, asked = params.get('dia'), day = isDay(asked) ? asked : today;
   const days = daysOf(view, day, narrow, today);
   const sessions = useMemo(() => live.data ?? [], [live.data]), items = useMemo(() => [...sessions.map(sessionItem), ...(notes.data ?? []).map(taskItem)], [sessions, notes.data]);
   const [draft, setDraft] = useState<Draft>(), [form, setForm] = useState<Form>({ ...EMPTY, day }), [errors, setErrors] = useState<Errors>({}), [saving, setSaving] = useState(false);
@@ -44,7 +45,7 @@ export function Planner() {
 
   const go = (change: { vista?: View; dia?: string }) => {
     const next = new URLSearchParams(window.location.search), to = { vista: view, dia: day, ...change };
-    for (const [key, value, usual] of [['vista', to.vista, 'mes'], ['dia', to.dia, today]] as const) if (value === usual) next.delete(key); else next.set(key, value);
+    for (const [key, value, usual] of [['vista', to.vista, home], ['dia', to.dia, today]] as const) if (value === usual) next.delete(key); else next.set(key, value);
     window.history.replaceState(null, '', `${pathname}${next.size ? `?${next}` : ''}`);
   };
   const seen = (d: string) => { if (!days.includes(d) || (view === 'mes' && monthOf(d) !== monthOf(day))) go({ dia: d }); };

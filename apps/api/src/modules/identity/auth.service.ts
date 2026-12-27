@@ -1,5 +1,5 @@
-import { ForbiddenException, HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-import type { ChangePasswordInput, LoginInput, ResetPasswordInput, SessionUser } from '@athenea/contracts';
+import { BadRequestException, ForbiddenException, HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { readPreferences, type ChangePasswordInput, type LoginInput, type Preferences, type ProfileInput, type ResetPasswordInput, type SessionUser } from '@athenea/contracts';
 import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -7,15 +7,15 @@ import { REDIS } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { sha256 } from '../../platform/text.js';
 import { newToken } from './access-link.js';
-import type { GoogleAccount } from './google.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const SESSION_DAYS = 30;
 const MAX_FAILURES = 10;
 const LOCK_SECONDS = 900;
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
-const PUBLIC_USER = { id: true, name: true, email: true, googleEmail: true } as const;
-const asUser = ({ id, name, email, googleEmail }: { id: string; name: string; email: string; googleEmail: string | null }): SessionUser => ({ id, name, email, google: googleEmail });
+const PUBLIC_USER = { id: true, name: true, email: true, photoAt: true, createdAt: true, preferences: true } as const;
+const asUser = ({ id, name, email, photoAt, createdAt, preferences }: { id: string; name: string; email: string; photoAt: Date | null; createdAt: Date; preferences: unknown }): SessionUser =>
+  ({ id, name, email, photo: photoAt && `/auth/photo?v=${photoAt.getTime()}`, since: createdAt.toISOString(), preferences: readPreferences(preferences) });
 
 @Injectable()
 export class AuthService {
@@ -49,16 +49,21 @@ export class AuthService {
     return asUser(session.user);
   }
 
-  /** Entra quien ya tiene la cuenta; aquí nunca se crea una. La primera vez basta con que sea el mismo correo, si Google responde por él. */
-  async loginWithGoogle({ id, email, sure }: GoogleAccount): Promise<string | undefined> {
-    const user = await this.db.user.findUnique({ where: { googleId: id } }) ?? (sure ? await this.db.user.findFirst({ where: { email, googleId: null } }) : null);
-    if (user?.status !== 'ACTIVE') return undefined;
-    if (user.googleId !== id || user.googleEmail !== email) await this.linkGoogle(user.id, { id, email });
-    return this.openSession(user.id);
+  async saveProfile(userId: string, { name, email, current }: z.output<typeof ProfileInput>) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (email !== user.email && !(await verifyPassword(user.passwordHash, current ?? ''))) throw new UnauthorizedException('La contraseña actual no coincide');
+    return asUser(await this.db.user.update({ where: { id: userId }, data: { name, email } }));
   }
-  async linkGoogle(userId: string, account: Pick<GoogleAccount, 'id' | 'email'> | null) {
-    await this.db.user.update({ where: { id: userId }, data: { googleId: account?.id ?? null, googleEmail: account?.email ?? null } });
+  async savePreferences(userId: string, preferences: Preferences) {
+    return asUser(await this.db.user.update({ where: { id: userId }, data: { preferences } }));
   }
+  /** null la quita. */
+  async savePhoto(userId: string, image: string | null) {
+    const photo = image === null ? null : Buffer.from(image, 'base64');
+    if (photo && !(photo[0] === 0xff && photo[1] === 0xd8 && photo[2] === 0xff)) throw new BadRequestException('Usa una foto JPG');
+    return asUser(await this.db.user.update({ where: { id: userId }, data: { photo, photoAt: photo && new Date() } }));
+  }
+  async photo(userId: string) { return (await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { photo: true } })).photo; }
 
   async logout(token: string) {
     await this.db.session.deleteMany({ where: { tokenHash: sha256(token) } });
