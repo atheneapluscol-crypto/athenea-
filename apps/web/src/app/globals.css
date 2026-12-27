@@ -137,13 +137,32 @@ html[data-theme='dark'] {
   --shadow-float: 0 4px 12px oklch(0 0 0 / 0.35), 0 20px 48px -16px oklch(0 0 0 / 0.75), 0 0 0 1px oklch(0.4 0.036 262 / 0.6);
 }
 
-/* La ola del cambio de tema (lib/wave.ts). Entre la página de antes y la nueva se ve este fondo: es la cresta */
-@property --ola-r { syntax: '<length>'; inherits: true; initial-value: 0px; }
-html[data-ola] *, html[data-ola] ::before, html[data-ola] ::after { transition: none !important; }
-html[data-ola]::view-transition { pointer-events: none; }
-html[data-ola]::view-transition-group(root) { animation: none; background: radial-gradient(circle at var(--ola-x) var(--ola-y), oklch(0.95 0.05 210) calc(var(--ola-r) - var(--ola-w) * 1.1), oklch(0.8 0.13 220) calc(var(--ola-r) - var(--ola-w) * 0.75), oklch(0.6 0.17 248) calc(var(--ola-r) - var(--ola-w) * 0.2), oklch(0.4 0.15 260) calc(var(--ola-r) + var(--ola-w) * 0.35)); }
-html[data-ola]::view-transition-image-pair(root) { isolation: auto; }
-html[data-ola]::view-transition-old(root), html[data-ola]::view-transition-new(root) { animation: none; mix-blend-mode: normal; will-change: clip-path; }
+/* El cambio de tema: una gota cae y se extiende (lib/drop.ts). Las ondas son donde la página nueva deja ver la de antes */
+@property --gota-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --gota-onda { syntax: '<number>'; inherits: false; initial-value: 0; }
+.gota {
+  position: fixed; z-index: 50; width: 13px; height: 17px; margin: -9px 0 0 -6.5px; pointer-events: none; view-transition-name: gota;
+  border-radius: 50% 50% 50% 50% / 64% 64% 38% 38%; background: radial-gradient(circle at 36% 62%, oklch(0.92 0.06 220), oklch(0.7 0.14 235) 70%);
+}
+html[data-gota] *, html[data-gota] ::before, html[data-gota] ::after { transition: none !important; }
+html[data-gota]::view-transition { pointer-events: none; }
+html[data-gota]::view-transition-group(*), html[data-gota]::view-transition-old(*), html[data-gota]::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+html[data-gota]::view-transition-new(root) {
+  --paso: calc(22px + var(--gota-r) * 0.085);
+  mask: radial-gradient(circle at var(--gota-x) var(--gota-y),
+    #000 calc(var(--gota-r) - var(--paso) * 3.12), #000 calc(var(--gota-r) - var(--paso) * 3.02), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.05)) calc(var(--gota-r) - var(--paso) * 2.92),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.13)) calc(var(--gota-r) - var(--paso) * 2.82), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.22)) calc(var(--gota-r) - var(--paso) * 2.72), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.29)) calc(var(--gota-r) - var(--paso) * 2.62),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.29)) calc(var(--gota-r) - var(--paso) * 2.52), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.24)) calc(var(--gota-r) - var(--paso) * 2.42), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.14)) calc(var(--gota-r) - var(--paso) * 2.32),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.04)) calc(var(--gota-r) - var(--paso) * 2.22), #000 calc(var(--gota-r) - var(--paso) * 2.12), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.05)) calc(var(--gota-r) - var(--paso) * 2.02),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.18)) calc(var(--gota-r) - var(--paso) * 1.92), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.36)) calc(var(--gota-r) - var(--paso) * 1.82), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.53)) calc(var(--gota-r) - var(--paso) * 1.72),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.62)) calc(var(--gota-r) - var(--paso) * 1.62), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.58)) calc(var(--gota-r) - var(--paso) * 1.52), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.44)) calc(var(--gota-r) - var(--paso) * 1.42),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.24)) calc(var(--gota-r) - var(--paso) * 1.32), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.07)) calc(var(--gota-r) - var(--paso) * 1.22), #000 calc(var(--gota-r) - var(--paso) * 1.12),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.07)) calc(var(--gota-r) - var(--paso) * 1.02), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.28)) calc(var(--gota-r) - var(--paso) * 0.92), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.54)) calc(var(--gota-r) - var(--paso) * 0.82),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.77)) calc(var(--gota-r) - var(--paso) * 0.72), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.88)) calc(var(--gota-r) - var(--paso) * 0.62), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.82)) calc(var(--gota-r) - var(--paso) * 0.52),
+    rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.61)) calc(var(--gota-r) - var(--paso) * 0.42), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.33)) calc(var(--gota-r) - var(--paso) * 0.32), rgb(0 0 0 / calc(1 - var(--gota-onda) * 0.09)) calc(var(--gota-r) - var(--paso) * 0.22),
+    #000 calc(var(--gota-r) - var(--paso) * 0.12),
+    #000 calc(var(--gota-r) - 3px), transparent var(--gota-r));
+}
 
 /* Muestras en Personalización: cada color y cada tema con lo suyo, sea cual sea el que está puesto */
 .dye { --dye: oklch(0.53 var(--c) var(--h)); background: var(--dye); }

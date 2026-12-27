@@ -7,18 +7,18 @@ import { toast } from 'sonner';
 import { SECTION_ICONS } from '@/components/shell';
 import { Button, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
+import { drop } from '@/lib/drop';
 import { place, useDrag } from '@/lib/arrange';
 import { ACCENT_NAMES, BLOCK_NAMES, GROUPS, SECTION_NAMES, flip, isUsual, moveSection, paired, shade, step, useChangeTaste, useTaste, visible, wear } from '@/lib/taste';
 import { RANGES, type By } from '@/lib/trend';
-import { wave } from '@/lib/wave';
 
 const THEME_NAMES: Record<Preferences['theme'], string> = { light: 'Claro', dark: 'Oscuro', auto: 'Como el equipo' }, SIZE_NAMES: Record<Preferences['size'], string> = { s: 'Pequeño', m: 'Normal', l: 'Grande' };
 const PART = 'border-t border-line pt-7 pb-9 first-of-type:border-0 first-of-type:pt-0 last-of-type:pb-0';
 
 export default function Personalize() {
   const taste = useTaste(), change = useChangeTaste();
-  /** Si cambia el tema, llega como una ola desde donde se tocó. */
-  const dress = (next: Preferences, from: Element) => { if (shade(next.theme) === document.documentElement.dataset.theme) change(next); else void wave(from, () => { wear(next); change(next); }); };
+  /** Si cambia el tema, cae como una gota sobre lo que se tocó. */
+  const dress = (next: Preferences, from: Element) => { if (shade(next.theme) === document.documentElement.dataset.theme) change(next); else void drop(from, () => { wear(next); change(next); }); };
   const reset = (from: Element) => { const before = taste; dress(USUAL, from); toast.success('El panel volvió a como venía', { action: { label: 'Deshacer', onClick: (e) => dress(before, e.currentTarget) } }); };
   return (
     <>
