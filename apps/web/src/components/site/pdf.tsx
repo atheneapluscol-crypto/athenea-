@@ -13,6 +13,8 @@ function Page({ doc, number, first }: { doc: PDFDocumentProxy; number: number; f
   useEffect(() => {
     const node = canvas.current!;
     let task: RenderTask | undefined, near = false;
+    // Cancelar a medio dibujo puede fallar por dentro del lector: eso no debe tumbar la página
+    const drop = () => { try { task?.cancel(); } catch { /* ya no importa */ } task = undefined; };
     const draw = async () => {
       const page = await doc.getPage(number);
       const { width, height } = page.getViewport({ scale: 1 });
@@ -32,10 +34,10 @@ function Page({ doc, number, first }: { doc: PDFDocumentProxy; number: number; f
       near = entry!.isIntersecting;
       // Cancelar un dibujo a medias rechaza su promesa: no es un error
       if (near) draw().catch(() => undefined);
-      else { task?.cancel(); task = undefined; node.width = node.height = 0; }
+      else { drop(); node.width = node.height = 0; }
     }, { rootMargin: '1000px 0px' });
     watch.observe(node);
-    return () => { near = false; watch.disconnect(); task?.cancel(); };
+    return () => { near = false; watch.disconnect(); drop(); };
   }, [doc, number]);
   return (
     <li>
@@ -58,7 +60,7 @@ export function Pdf({ url }: { url: string }) {
       GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString();
       if (!current) return;
       const loading = getDocument({ url });
-      stop = () => { void loading.destroy(); };
+      stop = () => { loading.destroy().catch(() => undefined); };
       const doc = await loading.promise;
       const { width, height } = (await doc.getPage(1)).getViewport({ scale: 1 });
       if (current) setState({ doc, first: width / height });

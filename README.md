@@ -35,6 +35,8 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 - Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
 - Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Sin eso puede tardar alrededor de un minuto.
 - Al publicar una versión, primero la API (con `prisma migrate deploy`) y luego la web, siempre con `npm run build`: así ninguna arranca con respuestas guardadas por la versión anterior.
+- Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
+- Para publicar sin cortes, compila aparte, deja en la versión nueva los archivos de `.next/static` de la anterior y cambia al final. Así siguen funcionando las pestañas que ya estaban abiertas.
 - Las guías en PDF se leen dentro de la página. Para eso el almacenamiento (R2) debe permitir `GET` y `PUT` desde la dirección del sitio en su configuración de CORS. Un PDF de otro sitio que no lo permita se ofrece para abrir aparte.
 - Con varias copias de la web, el aviso llega solo a una: las demás se ponen al día solas.
 - Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
