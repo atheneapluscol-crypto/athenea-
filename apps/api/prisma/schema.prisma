@@ -38,6 +38,9 @@ model User {
   email        String          @unique
   name         String
   passwordHash String          @map("password_hash")
+  /// La cuenta de Google con la que también entra. Se reconoce por su número: el correo puede cambiar
+  googleId     String?         @unique @map("google_id")
+  googleEmail  String?         @map("google_email")
   status       UserStatus      @default(ACTIVE)
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)

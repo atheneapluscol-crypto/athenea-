@@ -32,7 +32,11 @@ const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
 export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
 export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
 export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
-export interface SessionUser { id: string; name: string; email: string }
+export interface SessionUser { id: string; name: string; email: string; /** La cuenta de Google con la que también entra. */ google: string | null }
+/** Formas de entrar al panel, además de la contraseña. */
+export interface AuthOptions { google: boolean }
+/** Por qué no se pudo con Google. "otra": esa cuenta no es la del panel. */
+export type GoogleProblem = 'otra' | 'cancelado' | 'fallo';
 
 // ---------- Catálogo ----------
 export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);

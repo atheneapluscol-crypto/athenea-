@@ -7,11 +7,12 @@ import type { SessionUser } from '@athenea/contracts';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 import { count } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
-import { PasswordDialog } from './password';
+import { AccountDialog } from './account';
+import { GOOGLE_PROBLEMS } from './google';
 import { Button, Failed, cx } from './ui';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -79,14 +80,14 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
 
 function Account({ user }: { user: SessionUser }) {
   const router = useRouter();
-  const [leaving, setLeaving] = useState(false), [changing, setChanging] = useState(false);
+  const [leaving, setLeaving] = useState(false), [open, setOpen] = useState(false);
   const leave = async () => { setLeaving(true); await api('/auth/logout', { method: 'POST' }).catch(() => undefined); router.replace('/panel/entrar'); };
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-line bg-sheet p-2 pl-3">
       <div className="min-w-0 flex-1"><p className="truncate font-medium text-ink">{user.name}</p><p className="truncate text-xs text-muted">{user.email}</p></div>
-      <span className="flex shrink-0"><Button variant="ghost" size="icon" aria-label="Cambiar la contraseña" title="Cambiar la contraseña" onClick={() => setChanging(true)}><IconKey size={17} /></Button>
+      <span className="flex shrink-0"><Button variant="ghost" size="icon" aria-label="Tu cuenta" title="Contraseña y Google" onClick={() => setOpen(true)}><IconKey size={17} /></Button>
       <Button variant="ghost" size="icon" loading={leaving} aria-label="Cerrar sesión" title="Cerrar sesión" onClick={leave}>{leaving ? null : <IconLogout size={17} />}</Button></span>
-      {changing ? <PasswordDialog onClose={() => setChanging(false)} /> : null}
+      {open ? <AccountDialog user={user} onClose={() => setOpen(false)} /> : null}
     </div>
   );
 }
@@ -97,6 +98,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data: user, error, refetch } = useQuery({ queryKey: ['me'], queryFn: () => api<SessionUser>('/auth/me'), staleTime: 60_000, refetchOnWindowFocus: 'always' });
   const expired = error instanceof ApiError && error.status === 401;
   useEffect(() => { if (expired) router.replace(`/panel/entrar?volver=${encodeURIComponent(window.location.pathname + window.location.search)}`); }, [expired, router]);
+  // De vuelta de Google, después de conectarlo desde la cuenta
+  const inside = Boolean(user);
+  useEffect(() => {
+    const url = new URL(window.location.href), result = url.searchParams.get('google');
+    if (!inside || !result) return;
+    url.searchParams.delete('google'); window.history.replaceState(null, '', url);
+    if (result === 'listo') toast.success('Google conectado', { description: 'Desde ahora puedes entrar con esa cuenta.' }); else toast.error(GOOGLE_PROBLEMS[result] ?? GOOGLE_PROBLEMS.fallo!);
+  }, [inside]);
   if (error && !expired) return <main className="grid min-h-dvh place-items-center"><Failed error={error} retry={() => void refetch()} /></main>;
   if (!user || expired) return <main className="min-h-dvh" aria-busy="true" />;
   return (

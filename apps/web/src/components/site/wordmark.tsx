@@ -27,6 +27,16 @@ const FACETS: [string, string][] = [
   ['M131.3 37.2L102 37.3L124.2 44.8z', '#037fe1'], ['M131.3 37.2L102 37.3L124.2 29.6z', '#0bd4f9'],
 ];
 
+/** El emblema solo, por piezas y con los mismos colores, para quien lo dibuje de otra forma (`entry-art.tsx`). `along`: de dónde a dónde va el degradado. */
+export const EMBLEM: { name: 'shafts' | 'lintel' | 'cap' | 'a' | 'swoosh' | 'star'; along: [number, number, number, number]; shapes: [string, string][] }[] = [
+  { name: 'a', along: [106, 63, 106, 234], shapes: [[A, '#ffffff #fdfdfe #f4f5f8 #dfe4ee']] },
+  { name: 'shafts', along: [215, 118, 215, 233], shapes: SHAFTS.map((d) => [d, '#01e0ff #0098ef #0089ea #00b5f7 #02c4fd #0068d6']) },
+  { name: 'lintel', along: [169, 112, 264, 112], shapes: [[LINTEL, '#0296f3 #00c1fc #00f0ff #00dcfe #00b6fa #008ce8']] },
+  { name: 'cap', along: [161, 87, 272, 87], shapes: [[CAP, '#0296f3 #00c1fc #00f0ff #00dcfe #00b6fa #008ce8']] },
+  { name: 'swoosh', along: [20, 240, 190, 200], shapes: [[SWOOSH, '#0a5fc6 #0297f3 #03b3fc #0166d8 #0097f0 #03c6fe #01e8f8 #01b6ff #0aa2ef #4fd0f5']] },
+  { name: 'star', along: [102, 4, 160.5, 70.5], shapes: FACETS },
+];
+
 const Stops = ({ of }: { of: string }) => <>{of.split(' ').map((color, i, all) => <stop key={i} offset={i / (all.length - 1)} stopColor={color} />)}</>;
 const at = (start: number, seconds: number, extra: Record<string, string> = {}) => ({ '--at': `${start}s`, '--for': `${seconds}s`, ...extra }) as CSSProperties;
 const Glow = ({ x, y, rx, ry, start, turn }: { x: number; y: number; rx: number; ry: number; start: number; turn?: number }) => <ellipse transform={turn ? `rotate(${turn})` : undefined} className="hw-glow" cx={x} cy={y} rx={rx} ry={ry} fill="url(#hw-halo)" style={at(start, 0.9)} />;

@@ -7,13 +7,15 @@ import { REDIS } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { sha256 } from '../../platform/text.js';
 import { newToken } from './access-link.js';
+import type { GoogleAccount } from './google.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 export const SESSION_DAYS = 30;
 const MAX_FAILURES = 10;
 const LOCK_SECONDS = 900;
 const days = (n: number) => new Date(Date.now() + n * 86_400_000);
-const PUBLIC_USER = { id: true, name: true, email: true } as const;
+const PUBLIC_USER = { id: true, name: true, email: true, googleEmail: true } as const;
+const asUser = ({ id, name, email, googleEmail }: { id: string; name: string; email: string; googleEmail: string | null }): SessionUser => ({ id, name, email, google: googleEmail });
 
 @Injectable()
 export class AuthService {
@@ -35,8 +37,7 @@ export class AuthService {
     }
     if (user.status !== 'ACTIVE') throw new ForbiddenException('Cuenta suspendida');
     await this.redis.del(lockKey).catch(() => undefined);
-    const { id, name } = user;
-    return { user: { id, name, email } satisfies SessionUser, token: await this.openSession(id) };
+    return { user: asUser(user), token: await this.openSession(user.id) };
   }
 
   async resolve(token: string): Promise<SessionUser | undefined> {
@@ -45,8 +46,18 @@ export class AuthService {
       select: { expiresAt: true, user: { select: { ...PUBLIC_USER, status: true } } },
     });
     if (!session || session.expiresAt <= new Date() || session.user.status !== 'ACTIVE') return undefined;
-    const { status: _, ...user } = session.user;
-    return user;
+    return asUser(session.user);
+  }
+
+  /** Entra quien ya tiene la cuenta; aquí nunca se crea una. La primera vez basta con que sea el mismo correo, si Google responde por él. */
+  async loginWithGoogle({ id, email, sure }: GoogleAccount): Promise<string | undefined> {
+    const user = await this.db.user.findUnique({ where: { googleId: id } }) ?? (sure ? await this.db.user.findFirst({ where: { email, googleId: null } }) : null);
+    if (user?.status !== 'ACTIVE') return undefined;
+    if (user.googleId !== id || user.googleEmail !== email) await this.linkGoogle(user.id, { id, email });
+    return this.openSession(user.id);
+  }
+  async linkGoogle(userId: string, account: Pick<GoogleAccount, 'id' | 'email'> | null) {
+    await this.db.user.update({ where: { id: userId }, data: { googleId: account?.id ?? null, googleEmail: account?.email ?? null } });
   }
 
   async logout(token: string) {

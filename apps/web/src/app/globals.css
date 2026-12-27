@@ -95,6 +95,9 @@
   @media (pointer: coarse) { font-size: 1rem; }
 }
 
+/* La noche de la entrada al panel, con la luz detrás del emblema */
+.entry { background: radial-gradient(70% 46% at 50% 45%, rgb(0 104 224 / 0.34), rgb(0 62 160 / 0.14) 55%, transparent), linear-gradient(#020713, #040c1f 50%, #030917); }
+
 /* Mientras se arrastra algo en el calendario */
 [data-dragging] * { cursor: grabbing !important; user-select: none; }
 
