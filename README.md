@@ -72,6 +72,16 @@ Para una versión nueva, los mismos pasos. Con solo cambios en la web, `docker c
 
 `backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
 
+## Vista previa en Vercel
+
+Una copia provisional para que el dueño vea los avances: https://athenea-plus.vercel.app. No es producción: el plan gratis de Vercel es para uso no comercial, y Supabase apaga una base gratis tras una semana sin visitas.
+
+```bash
+sh deploy/vista-previa.sh        # API y web. Con "api" o "web", solo una
+```
+
+Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la base y las fotos. Allí no hay Redis ni proceso de tareas: `apps/api/src/preview.ts` cambia esas piezas, y nada de eso toca lo que corre en `deploy/`. `NOINDEX=1` la mantiene fuera de Google. Una migración nueva se aplica antes de subir, con `DATABASE_URL` apuntando a esa base: `npx prisma migrate deploy` en `apps/api`.
+
 ## Qué pasa cuando algo falla
 
 | Falla | Qué ve quien visita | Cómo se recupera |

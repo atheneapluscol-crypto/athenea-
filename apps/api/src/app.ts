@@ -8,6 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { Redis } from 'ioredis';
 import { AppModule } from './app.module.js';
 import { REDIS } from './platform/cache.service.js';
 import { CONFIG, type ConfigValues } from './platform/config.js';
@@ -16,9 +17,15 @@ import { ErrorFilter } from './platform/http.js';
 const MEDIA = '/media/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+export const createAdapter = (trustedProxies: string[]) => new FastifyAdapter({ trustProxy: trustedProxies.length ? trustedProxies : false, bodyLimit: 1024 * 1024, requestTimeout: 30_000 });
+
 export async function createApp(trustedProxies: string[]): Promise<NestFastifyApplication> {
-  const adapter = new FastifyAdapter({ trustProxy: trustedProxies.length ? trustedProxies : false, bodyLimit: 1024 * 1024, requestTimeout: 30_000 });
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { logger: process.env.LOG_LEVEL === 'silent' ? false : ['error', 'warn', 'log'] });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter(trustedProxies), { logger: process.env.LOG_LEVEL === 'silent' ? false : ['error', 'warn', 'log'] });
+  return setUp(app, app.get<Redis>(REDIS));
+}
+
+/** Seguridad, límites y errores. Sin Redis, cada copia lleva su propia cuenta de solicitudes por IP. */
+export async function setUp(app: NestFastifyApplication, redis?: Redis): Promise<NestFastifyApplication> {
   const config = app.get<ConfigValues>(CONFIG);
 
   await app.register(helmet);
@@ -27,7 +34,7 @@ export async function createApp(trustedProxies: string[]): Promise<NestFastifyAp
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 } });
   await app.register(etag);
   await app.register(rateLimit, {
-    max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', redis: app.get(REDIS), skipOnError: true,
+    max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', ...(redis ? { redis } : {}), skipOnError: true,
     allowList: (req) => req.url.startsWith('/health/')
       || req.url.startsWith(MEDIA) || (!!config.WEB_SERVER_KEY && req.method === 'GET' && req.headers['x-web-key'] === config.WEB_SERVER_KEY),
     errorResponseBuilder: () => ({ statusCode: 429, message: 'Demasiadas solicitudes. Espera un minuto.' }),

@@ -6,7 +6,7 @@ import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { Access, zod } from '../../platform/http.js';
 import { bunnyEmbedUrl, isYouTube, presignUpload, youTubeEmbedUrl } from './signing.js';
 
-const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'application/pdf': 'pdf' };
+export const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'application/pdf': 'pdf' };
 const PLAYBACK_SECONDS = 4 * 3600;
 
 @Injectable()
