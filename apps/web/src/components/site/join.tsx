@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { plain } from '@/lib/copy';
 import { finished, joined, useKept, useMember } from '@/lib/progress';
 import { courseMeta, lessonMeta, lessonPath } from '@/lib/training';
+import { Already, DOCUMENT_ERROR, isDocument } from './already';
 import { Contact } from './channels';
 import { Consent, Field, PHONE_ERROR, focusWrong, phoneDigits, type Errors } from './form';
 import { Glyph } from './glyphs';
@@ -17,16 +18,15 @@ import { Prose } from './prose';
 const TITLE = 'Únete a ATHENEA+';
 const HEADING = 'font-display text-part text-balance text-ink outline-none';
 
-/** Dos pasos para empezar a vender: ver la capacitación y registrarse. Dónde va cada quien lo sabe su navegador: puede cerrar y seguir después. */
+/** Dos pasos para empezar a vender: ver la capacitación y registrarse. Siempre se llega a la capacitación, también quien ya la vio: al registro se pasa con un botón, o al terminar la última pieza. */
 export function Join({ course, privacy }: { course: CourseCard; privacy: string }) {
   const kept = useKept();
-  // Quien la vio en otro equipo, o tiene la memoria del navegador cerrada, pasa por su cuenta
   const [passed, setPassed] = useState(false);
   // Registrar a otra persona no le quita lo suyo a quien ya se registró aquí
   const [another, setAnother] = useState(false);
   useEffect(() => { if (location.hash === '#datos') setPassed(true); }, []);
 
-  const member = useMember(), step = member && !another ? 3 : another || passed || finished(course, kept) ? 2 : 1;
+  const member = useMember(), step = member && !another ? 3 : another || passed ? 2 : 1;
   const steps = [
     ['Mira la capacitación', `Es corta y gratis: ${courseMeta(course.lessons)}.`],
     ['Regístrate', 'Dos preguntas de un toque y tus datos. Con eso ya haces parte de ATHENEA+.'],
@@ -59,14 +59,14 @@ export function Join({ course, privacy }: { course: CourseCard; privacy: string 
         </div>
         <div ref={sheet} onClickCapture={() => { acted.current = true; }} className="min-w-0 rounded-3xl bg-white p-5 text-text sm:p-8 lg:p-10">
           {step < 3 ? <p className="tnum mb-2 lg:hidden">Paso {step} de {steps.length}</p> : null}
-          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => { joined(); setAnother(false); }} /> : <Welcome onAgain={() => setAnother(true)} />}
+          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} done={finished(course, kept)} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => { joined(); setAnother(false); }} /> : <Welcome onAgain={() => setAnother(true)} />}
         </div>
       </Wrap>
     </div>
   );
 }
 
-function Watch({ course, seen, onPass }: { course: CourseCard; seen: string[]; onPass: () => void }) {
+function Watch({ course, seen, done, onPass }: { course: CourseCard; seen: string[]; done: boolean; onPass: () => void }) {
   const { lessons } = course, next = lessons.find((l) => !seen.includes(l.id)) ?? lessons[0]!;
   return (
     <>
@@ -86,9 +86,14 @@ function Watch({ course, seen, onPass }: { course: CourseCard; seen: string[]; o
         ))}
       </ul>
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Link href={lessonPath(course, next)} className={siteButton('ink', 'group max-sm:w-full')}>{seen.some((id) => lessons.some((l) => l.id === id)) ? 'Continuar' : 'Empezar'}<Arrow /></Link>
-        <button type="button" onClick={onPass} className="min-h-11 font-medium text-brand hover:text-ink hover:underline max-sm:mx-auto">Ya la vi, seguir</button>
+        {done ? <button type="button" onClick={onPass} className={siteButton('ink', 'group max-sm:w-full')}>Ir al registro<Arrow /></button> : (
+          <>
+            <Link href={lessonPath(course, next)} className={siteButton('ink', 'group max-sm:w-full')}>{seen.some((id) => lessons.some((l) => l.id === id)) ? 'Continuar' : 'Empezar'}<Arrow /></Link>
+            <button type="button" onClick={onPass} className="min-h-11 font-medium text-brand hover:text-ink hover:underline max-sm:mx-auto">Ya la vi, seguir</button>
+          </>
+        )}
       </div>
+      <div className="mt-8 border-t border-line pt-5"><Already /></div>
     </>
   );
 }
@@ -97,11 +102,11 @@ const EMPTY = { name: '', phone: '', document: '' };
 type Answers = Partial<Record<(typeof JOIN_QUESTIONS)[number]['id'], string>>;
 /** Lo que se puede avisar sin ir al servidor. Él lo revisa todo de nuevo. */
 function check(answers: Answers, form: typeof EMPTY, consent: boolean): Errors {
-  const errors: Errors = {}, id = form.document.replace(/[\s.]/g, '');
+  const errors: Errors = {};
   for (const q of JOIN_QUESTIONS) if (!answers[q.id]) errors[q.id] = 'Elige una opción';
   if (!form.name.trim()) errors.name = 'Escribe tu nombre';
   if (phoneDigits(form.phone).length < 10) errors.phone = PHONE_ERROR;
-  if (!/^\d{5,12}$/.test(id)) errors.document = 'Escribe el número, sin letras';
+  if (!isDocument(form.document)) errors.document = DOCUMENT_ERROR;
   if (!consent) errors.consent = 'Necesitamos tu autorización para registrarte';
   return errors;
 }
@@ -173,8 +178,8 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
 
 const Welcome = ({ onAgain }: { onAgain: () => void }) => (
   <div className="receipt">
-    <h2 tabIndex={-1} className={`max-w-[20ch] ${HEADING}`}>Listo, ya haces parte de ATHENEA+</h2>
-    <p className="mt-4 max-w-[48ch] text-lead text-pretty">Mira lo que puedes vender y escríbenos cuando tengas tu primer cliente.</p>
+    <h2 tabIndex={-1} className={`max-w-[20ch] ${HEADING}`}>¡Felicidades! Ya eres parte de ATHENEA+</h2>
+    <p className="mt-4 max-w-[48ch] text-lead text-pretty">Ya puedes empezar a vender. Mira lo que tenemos y escríbenos cuando tengas tu primer cliente. ¡Mucha suerte!</p>
     <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
       <Link href="/catalogo" className={siteButton('ink', 'group')}>Ver catálogo<Arrow /></Link>
       <Contact message="Hola ATHENEA+, ya me registré para vender." className={siteButton('outline')}>Escríbenos</Contact>

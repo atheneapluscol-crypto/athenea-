@@ -20,7 +20,7 @@ import { goToSurvey } from './survey';
 const afterIn = (course: CourseCard, lesson: LessonCard, member: boolean | null) => {
   if (!course.initial) return null;
   const next = course.lessons[course.lessons.findIndex((l) => l.id === lesson.id) + 1];
-  return next ? { href: lessonPath(course, next), title: next.title } : member ? { href: '/capacitaciones', title: 'Las demás capacitaciones' } : { href: '/unirme', title: 'Dos preguntas y tus datos' };
+  return next ? { href: lessonPath(course, next), title: next.title } : member ? { href: '/capacitaciones', title: 'Las demás capacitaciones' } : { href: '/unirme#datos', title: 'Dos preguntas y tus datos' };
 };
 
 /** Siempre a la vista, aunque el video no avise que terminó: nadie se queda sin cómo seguir. En una guía escrita, seguir es haberla leído. */

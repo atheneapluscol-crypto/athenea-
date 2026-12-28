@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { JOIN_QUESTIONS, type ApplicantInput, type ReferralPatch, type ReferralQuery } from '@athenea/contracts';
+import { JOIN_QUESTIONS, type ApplicantInput, type MemberInput, type ReferralPatch, type ReferralQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { SiteService } from '../site/index.js';
@@ -14,6 +14,11 @@ export class ApplicantsService {
   async create({ consent: _, visitor, answers, ...data }: z.output<typeof ApplicantInput>): Promise<void> {
     const [trained, { version }] = await Promise.all([this.progress.trained(visitor), this.site.get('legal')]);
     await this.db.applicant.createMany({ data: { ...data, trained, policy: version, answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })) }, skipDuplicates: true });
+  }
+
+  /** Solo sí o no: ni el nombre ni nada más sale de aquí. */
+  async known({ document }: z.output<typeof MemberInput>): Promise<{ registered: boolean }> {
+    return { registered: (await this.db.applicant.findFirst({ where: { document }, select: { id: true } })) !== null };
   }
 
   /** `first`: un registro anterior con la misma cédula o el mismo número. `referredBy`: quién presentó a esa persona, si alguien lo hizo. */

@@ -53,6 +53,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const BODIES: Record<string, [url: string, body: unknown][]> = {
     'POST /orders': [['/orders', { idempotencyKey: randomUUID(), items: [{ variantId: saved.variants[0].id, quantity: 1 }] }]],
     'POST /applicants': [['/applicants', applicant]],
+    'POST /applicants/known': [['/applicants/known', { document: '1.234.567' }]],
     'PATCH /admin/applicants/:id': [[`/admin/applicants/${applicantId}`, { status: 'JOINED' }]],
     'POST /referrals': [['/referrals', referral]],
     'POST /training/lessons/:id/visit': [[`/training/lessons/${lesson.id}/visit`, { visitor: randomUUID(), done: true }]],

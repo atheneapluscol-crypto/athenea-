@@ -149,6 +149,14 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await visit.getByRole('heading', { name: 'Confirma' }).scrollIntoViewIfNeeded();
   await visit.getByRole('region', { name: 'Lo que sigue' }).getByRole('link', { name: 'Continuar' }).click();
 
+  // Volver a "Únete" siempre muestra la capacitación, aunque ya la haya visto, y de ahí se sigue al registro
+  await expect(visit).toHaveURL(`${SITIO}/unirme#datos`);
+  await expect(visit.getByRole('button', { name: 'Registrarme' })).toBeVisible();
+  await visit.goto(`${SITIO}/capacitaciones`);
+  await visit.getByRole('link', { name: 'Unirme', exact: true }).click();
+  await expect(visit.getByRole('heading', { name: title })).toBeVisible();
+  await visit.getByRole('button', { name: 'Ir al registro' }).click();
+
   // Las preguntas y los datos, en una sola hoja; se queja de lo primero que falta
   await visit.getByRole('button', { name: 'Registrarme' }).click();
   await expect(visit.getByRole('group', { name: '¿Te quedó claro' }).getByRole('radio', { name: 'Sí' })).toBeFocused();
@@ -165,13 +173,24 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await expect(policy).toBeHidden();
   await visit.getByRole('checkbox').check();
   await visit.getByRole('button', { name: 'Registrarme' }).click();
-  await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeFocused();
+  await expect(visit.getByRole('heading', { name: '¡Felicidades! Ya eres parte de ATHENEA+' })).toBeFocused();
   await visit.reload();
-  await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeVisible();
+  await expect(visit.getByRole('heading', { name: '¡Felicidades! Ya eres parte de ATHENEA+' })).toBeVisible();
   // Y le quedan abiertas, con la que acaba de ver
   await visit.getByRole('link', { name: 'Ver capacitaciones' }).click();
   await expect(visit.locator(`a[href="/capacitaciones/${slug}"]`)).toBeVisible();
   expect(bad).toEqual([]);
+
+  // En otro equipo no hay memoria: entra con su cédula, y con una que no está no
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`${SITIO}/capacitaciones`);
+  await other.getByRole('button', { name: 'Ya me registré en otro equipo' }).click();
+  await other.getByLabel('Tu cédula').fill('99.999.999.999');
+  await other.getByRole('button', { name: 'Entrar' }).click();
+  await expect(other.getByText('No encontramos esa cédula')).toBeVisible();
+  await other.getByLabel('Tu cédula').fill(cedula);
+  await other.getByRole('button', { name: 'Entrar' }).click();
+  await expect(other.locator(`a[href="/capacitaciones/${slug}"]`)).toBeVisible();
 
   await page.goto(`${PANEL}/panel/aspirantes?q=${encodeURIComponent(who)}`);
   await page.getByRole('button', { name: who }).click();

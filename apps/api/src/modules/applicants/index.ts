@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { ApplicantInput, ReferralPatch, ReferralQuery } from '@athenea/contracts';
+import { ApplicantInput, MemberInput, ReferralPatch, ReferralQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
 import { SiteModule } from '../site/index.js';
@@ -13,6 +13,9 @@ class ApplicantsController {
   /** Una sala entera puede registrarse por la misma red. */
   @Post() @Access('public') @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } }) @HttpCode(204)
   create(@Body(zod(ApplicantInput)) body: z.output<typeof ApplicantInput>) { return this.applicants.create(body); }
+  /** Pocas por minuto: nadie debe poder probar cédulas para saber quién está. */
+  @Post('known') @Access('public') @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } }) @HttpCode(200)
+  known(@Body(zod(MemberInput)) body: z.output<typeof MemberInput>) { return this.applicants.known(body); }
 }
 
 @Controller('admin/applicants') @Access('admin')

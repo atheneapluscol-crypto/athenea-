@@ -225,6 +225,8 @@ export const ApplicantInput = z.object({
   /** Ley 1581: sin su autorización no se guarda nada. */
   consent: z.literal(true, 'Acepta el uso de tus datos para registrarte'),
 });
+/** Quien ya se registró y entra desde otro equipo: con su cédula se le abren las capacitaciones. */
+export const MemberInput = z.object({ document: Document });
 /** Lo que respondió, con la pregunta como estaba ese día. */
 export interface ApplicantAnswer { question: string; answer: string }
 export interface OrderReceipt { code: string; total: number; message: string }

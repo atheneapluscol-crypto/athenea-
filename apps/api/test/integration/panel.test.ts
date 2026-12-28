@@ -168,6 +168,17 @@ describe('aspirantes', () => {
     expect(Object.fromEntries((await h.db.applicant.findMany()).map((a) => [a.document, a.trained]))).toEqual({ 111111: false, 222222: true, 333333: false, 444444: false });
   });
 
+  it('quien ya se registró entra desde otro equipo con su cédula: se responde sí o no, y pocas veces por minuto', async () => {
+    await join(ana);
+    const known = async (document: unknown) => { const r = await h.call('POST', '/applicants/known', { body: { document } }); return r.status === 200 ? r.body : r.status; };
+    expect(await known('1234567890')).toEqual({ registered: true });
+    expect(await known('1.234.567.890')).toEqual({ registered: true });
+    expect(await known('1234567891')).toEqual({ registered: false });
+    for (const bad of ['', 'AB12345', '1234', null, 1234567890, ['1234567890'], "1' OR '1'='1"]) expect(await known(bad)).toBe(400);
+    // Van diez en este minuto: ni siquiera con la correcta se sigue preguntando
+    expect(await known('1234567890')).toBe(429);
+  });
+
   it('repetirlo a la vez no crea otro', async () => {
     expect(new Set(await Promise.all(Array.from({ length: 8 }, () => join(ana))))).toEqual(new Set([204]));
     expect(await h.db.applicant.count()).toBe(1);

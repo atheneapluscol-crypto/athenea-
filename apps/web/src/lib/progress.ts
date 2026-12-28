@@ -49,7 +49,7 @@ export async function sendSurvey(course: string, answers: Record<string, string 
 }
 
 const listen = (update: () => void) => { window.addEventListener(EVENT, update); window.addEventListener('storage', update); return () => { window.removeEventListener(EVENT, update); window.removeEventListener('storage', update); }; };
-/** Ya dejó sus datos en Únete: se le abren las capacitaciones. Sin cuentas, lo recuerda su navegador; en otro equipo se registra de nuevo y no queda repetido. */
+/** Ya dejó sus datos en Únete: se le abren las capacitaciones. Sin cuentas, lo recuerda su navegador; en otro equipo entra con su cédula (`Already`). */
 const MEMBER = 'athenea-registro';
 let member = false;
 const isMember = () => { try { return localStorage.getItem(MEMBER) !== null; } catch { return member; } };
