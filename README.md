@@ -136,7 +136,7 @@ sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
 | La web estaba apagada cuando el dueño guardó un cambio | El cambio, al volver | La API anota qué cambió y la web lo pregunta |
 | El sitio de donde venía una foto desaparece | Nada: la copia es nuestra | |
 | Una foto no llega al navegador | Se vuelve a pedir sola, 3 veces | También al volver el internet |
-| Avalancha a la misma página | Nada: nginx la pide una vez cada 2 s y la reparte | |
+| Avalancha a la misma página | Nada: nginx la pide una vez por segundo y la reparte | |
 | Avalancha de una sola persona o robot | A ella, 429. A los demás, nada | Límites por IP en nginx y en la API |
 | Más solicitudes de las que la API puede atender | 503 al instante, en vez de dejar a todos esperando | `MAX_IN_FLIGHT` |
 | Robots que inventan direcciones | Nada: no dejan archivos en disco, y la memoria tiene tope | |

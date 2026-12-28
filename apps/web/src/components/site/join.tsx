@@ -18,7 +18,7 @@ const TITLE = 'Únete a ATHENEA+';
 const HEADING = 'font-display text-part text-balance text-ink outline-none';
 
 /** Dos pasos para empezar a vender: ver la capacitación y registrarse. Dónde va cada quien lo sabe su navegador: puede cerrar y seguir después. */
-export function Join({ course, privacy, more }: { course: CourseCard; privacy: string; more: boolean }) {
+export function Join({ course, privacy }: { course: CourseCard; privacy: string }) {
   const kept = useKept();
   // Quien la vio en otro equipo, o tiene la memoria del navegador cerrada, pasa por su cuenta
   const [passed, setPassed] = useState(false);
@@ -59,7 +59,7 @@ export function Join({ course, privacy, more }: { course: CourseCard; privacy: s
         </div>
         <div ref={sheet} onClickCapture={() => { acted.current = true; }} className="min-w-0 rounded-3xl bg-white p-5 text-text sm:p-8 lg:p-10">
           {step < 3 ? <p className="tnum mb-2 lg:hidden">Paso {step} de {steps.length}</p> : null}
-          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => { joined(); setAnother(false); }} /> : <Welcome more={more} onAgain={() => setAnother(true)} />}
+          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => { joined(); setAnother(false); }} /> : <Welcome onAgain={() => setAnother(true)} />}
         </div>
       </Wrap>
     </div>
@@ -171,7 +171,7 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
   );
 }
 
-const Welcome = ({ more, onAgain }: { more: boolean; onAgain: () => void }) => (
+const Welcome = ({ onAgain }: { onAgain: () => void }) => (
   <div className="receipt">
     <h2 tabIndex={-1} className={`max-w-[20ch] ${HEADING}`}>Listo, ya haces parte de ATHENEA+</h2>
     <p className="mt-4 max-w-[48ch] text-lead text-pretty">Mira lo que puedes vender y escríbenos cuando tengas tu primer cliente.</p>
@@ -180,12 +180,8 @@ const Welcome = ({ more, onAgain }: { more: boolean; onAgain: () => void }) => (
       <Contact message="Hola ATHENEA+, ya me registré para vender." className={siteButton('outline')}>Escríbenos</Contact>
     </div>
     <div className="mt-10 border-t border-line pt-7">
-      {more ? (
-        <>
-          <h3 className="font-display text-item text-ink">Ya tienes abiertas las capacitaciones</h3>
-          <p className="mt-1.5 max-w-[48ch] text-pretty">Para vender más y conseguir clientes. Son opcionales, y ahí queda también la que acabas de ver. <Link href="/capacitaciones" className="font-medium text-brand hover:text-ink hover:underline">Ver capacitaciones</Link></p>
-        </>
-      ) : null}
+      <h3 className="font-display text-item text-ink">Ya tienes abiertas las capacitaciones</h3>
+      <p className="mt-1.5 max-w-[48ch] text-pretty">Ahí queda la que acabas de ver, y las que vayamos publicando para vender más y conseguir clientes. Son opcionales. <Link href="/capacitaciones" className="font-medium text-brand hover:text-ink hover:underline">Ver capacitaciones</Link></p>
       <button type="button" onClick={onAgain} className="mt-3 min-h-11 font-medium text-brand hover:text-ink hover:underline">Registrar a otra persona</button>
     </div>
   </div>
