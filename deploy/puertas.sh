@@ -1,6 +1,6 @@
 #!/bin/sh
 # Revisa desde afuera que la página y el panel sigan separados. Solo mira: no entra ni cambia nada.
-#   sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
+#   sh deploy/puertas.sh https://atheneaplus.com https://panel.ejemplo.com
 site=${1:?Falta la dirección de la página}; panel=${2:?Falta la del panel}; bad=0
 ask() { curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}' --path-as-is "$@"; }
 check() { case "$3" in $2) echo "bien  $1";; *) echo "MAL   $1: respondió $3"; bad=1;; esac; }
@@ -20,4 +20,11 @@ check 'el panel abre' '200*' "$first"
 check 'su raíz lleva al panel' "302 $panel/panel" "$(ask "$panel/")"
 check 'sin sesión no entrega nada' '401*' "$(ask "$panel/api/admin/dashboard")"
 check 'lo que es de la página se abre en la página' "302 $site/catalogo?a=1" "$(ask "$panel/catalogo?a=1")"
+check 'ni sus consultas se reciben por el panel' "302 $site/api/orders" "$(ask -X POST -H 'content-type: application/json' -d '{}' "$panel/api/orders")"
+host=${site#*://}
+case "$site" in https:*)
+  names=$(openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName)
+  case "$names" in *"${panel#*://}"*) names=ambos;; *"$host"*) names=aparte;; esac
+  check 'el certificado de la página no nombra al panel' 'aparte' "$names";;
+esac
 exit $bad

@@ -95,7 +95,7 @@ docker compose up -d
 
 Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`). Al final, `velocidad.sh` mide cuánto tarda el servidor en entregar cada vista y avisa de las lentas; también sirve sola: `ssh athenea 'sh /srv/athenea/deploy/velocidad.sh'`.
 
-**Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES` y `WEB_ADDRESS`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
+**Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES` y `WEB_ADDRESS`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://administrar.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
 `backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas; `publicar.sh` guarda otra antes de cada versión. Fuera del servidor están las copias que Hostinger hace de toda la máquina (hPanel, VPS, *Snapshots & Backups*). Para volver a una de las nuestras: `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
 
@@ -104,7 +104,7 @@ Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: gua
 Cuando cambie algo de `deploy/` (Docker, nginx, los guiones), además se arma aquí igual que en producción y se usa desde un navegador, como el dueño y como un visitante:
 
 ```bash
-sh e2e/montar.sh && sh deploy/puertas.sh http://localhost:4800 http://panel.localhost:4800
+sh e2e/montar.sh && sh deploy/puertas.sh http://localhost:4800 http://administrar.localhost:4800
 cd e2e && npm test
 ```
 
@@ -115,16 +115,18 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 | Dominio | Qué hay |
 |---|---|
 | `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
-| `panel.atheneaplus.com` | El panel, con la contraseña del dueño. "Ver en la página" abre en el otro dominio |
+| El del panel, uno propio (`PANEL_URL`) | El panel, con la contraseña del dueño. "Ver en la página" abre en el otro dominio |
 
-La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
+La separación está dos veces: en nginx, donde cada dominio es una puerta con su certificado (`nginx/nginx.conf` y `nginx/panel.conf`), y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
 
-Solo se atienden los dominios de `HTTPS_NAMES`; a cualquier otro, y a la IP pelada, no se le responde nada. Para publicar el panel: su registro DNS (tipo A, a la IP del servidor) y su nombre en `HTTPS_NAMES`.
+Solo se atienden los dominios de `HTTPS_NAMES`; a cualquier otro, y a la IP pelada, no se le responde nada. Para publicar el panel: su registro DNS (tipo A, a la IP del servidor), su dirección en `PANEL_URL`, su nombre en `HTTPS_NAMES`, y `npm run publicar`.
+
+Se hablan por la base, nunca de un dominio al otro: lo que el dueño guarda sale en la página en unos 2 segundos, y lo que llega de la página (consultas, referidos, aspirantes) aparece en el panel en máximo 15, sin recargar (`INCOMING`).
 
 Después de publicar, y cada vez que se toque algo de esto, desde cualquier equipo:
 
 ```bash
-sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
+sh deploy/puertas.sh https://atheneaplus.com https://el-del-panel
 ```
 
 ## Qué pasa cuando algo falla

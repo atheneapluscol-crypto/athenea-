@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { api, query } from '@/lib/api';
 import { ago, dateTime } from '@/lib/format';
-import { useSave, useUrlState } from '@/lib/hooks';
+import { INCOMING, useSave, useUrlState } from '@/lib/hooks';
 import type { Counted, RStatus } from '@/lib/types';
 import { REFERRAL_STATUS } from './labels';
 import { Badge, Button, Confirm, Empty, Failed, Frame, PageHeader, Pagination, Search, SkeletonRows, Tabs, buttonClass, cx } from './ui';
@@ -31,7 +31,7 @@ export function People<T extends Person>({ title, description, path, cache, one,
   const [params, set] = useUrlState();
   const status = params.get('estado') ?? '', q = params.get('q') ?? '', page = Number(params.get('page')) || 1;
   const url = `${path}${query({ status, q, page, pageSize: PAGE_SIZE })}`;
-  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: [cache, url], queryFn: () => api<Counted<T, RStatus>>(url), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: [cache, url], queryFn: () => api<Counted<T, RStatus>>(url), placeholderData: keepPreviousData, refetchInterval: INCOMING });
   const [open, setOpen] = useState<string>();
   const [removing, setRemoving] = useState<T>();
   const refresh = [cache, 'dashboard'], Name = one[0]!.toUpperCase() + one.slice(1);

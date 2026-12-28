@@ -35,7 +35,9 @@ export function useSave<I, O = void>(run: (input: I) => Promise<O>, { done, refr
 }
 
 export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: () => api<Category[]>('/admin/catalog/categories') });
-export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/admin/dashboard'), refetchInterval: 60_000 });
+/** Cada cuánto pregunta el panel, mientras se está mirando, por lo que llega de la página. */
+export const INCOMING = 15_000;
+export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/admin/dashboard'), refetchInterval: INCOMING });
 
 /** Los avisos que quedan después de tocar esos campos: lo que se corrige deja de estar en rojo enseguida. */
 export const without = (errors: Record<string, string>, touched: object) => (Object.keys(touched).some((key) => key in errors) ? Object.fromEntries(Object.entries(errors).filter(([key]) => !(key in touched))) : errors);

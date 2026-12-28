@@ -5,7 +5,7 @@ import { Ranking } from '@/components/ranking';
 import { Button, Empty, Failed, Frame, PageHeader, Pagination, Search, SkeletonRows, Tabs, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { cop, dateTime, pastDay, timeOfDay } from '@/lib/format';
-import { useUrlState } from '@/lib/hooks';
+import { INCOMING, useUrlState } from '@/lib/hooks';
 import type { Counted, Order, Period } from '@/lib/types';
 
 const PAGE_SIZE = 25;
@@ -17,7 +17,7 @@ export default function Orders() {
   const [params, set] = useUrlState();
   const period = params.get('periodo') ?? '', q = params.get('q') ?? '', page = Number(params.get('page')) || 1;
   const url = `/admin/orders${query({ period, q, page, pageSize: PAGE_SIZE })}`;
-  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', url], queryFn: () => api<Counted<Order, Period | 'ALL'>>(url), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', url], queryFn: () => api<Counted<Order, Period | 'ALL'>>(url), placeholderData: keepPreviousData, refetchInterval: INCOMING });
   const { data: top } = useQuery({ queryKey: ['orders', 'top', period], queryFn: () => api<Top[]>(`/admin/orders/top${query({ period })}`), placeholderData: keepPreviousData, refetchInterval: 60_000 });
   const days = [...Map.groupBy(data?.items ?? [], (o) => pastDay(o.createdAt))];
   return (

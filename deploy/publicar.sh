@@ -43,10 +43,10 @@ docker compose build --quiet web1
 warm || true
 swap web1 web2 web3
 say 'Web cambiada'
+# Un error en la configuración de nginx se sabe aquí, en una copia aparte, antes de tocar la que atiende
+docker compose run --rm -T --no-deps nginx sh -c 'sh /etc/nginx/athenea/entrada.sh && nginx -t -q -c /etc/nginx/athenea/nginx.conf'
 docker compose up -d --wait --remove-orphans
-# Con un error en su configuración, `-t` lo dice y sigue atendiendo con la que tenía
 docker compose exec -T nginx sh /etc/nginx/athenea/entrada.sh
-docker compose exec -T nginx nginx -t -q -c /etc/nginx/athenea/nginx.conf
 docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf
 host=$(sed -n 's#^SITE_URL=.*//##p' .env); set -- -H "Host: $host" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo"
 # Con dominio, por https y revisando el certificado, igual que un navegador

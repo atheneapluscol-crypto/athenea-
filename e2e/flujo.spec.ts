@@ -97,7 +97,10 @@ test('un producto que se pide por formulario lleva a él, y no pregunta cantidad
   await expect(page.getByRole('button', { name: 'Consultar por chat' })).toBeVisible();
 });
 
-test('presenta a alguien, y repetirlo no lo duplica', async ({ page }) => {
+test('presenta a alguien: al panel abierto le llega solo, y repetirlo no lo duplica', async ({ page, context }) => {
+  const desk = await context.newPage();
+  await entrar(desk);
+  await desk.goto(`${PANEL}/panel/referidos`);
   await page.goto(`${SITIO}/referidos`);
   const phone = (n: number) => `3${n}${String(Date.now()).slice(-8)}`;
   const mine = phone(0), theirs = phone(1);
@@ -113,6 +116,7 @@ test('presenta a alguien, y repetirlo no lo duplica', async ({ page }) => {
   };
   await fill();
   await expect(page.getByRole('heading', { name: `Referido ${mark} quedó en la lista` })).toBeVisible();
+  await expect(desk.getByText(`Referido ${mark}`).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Registrar a otra persona' }).click();
   await fill();
   await expect(page.getByRole('heading', { name: /Ya habías registrado/ })).toBeVisible();

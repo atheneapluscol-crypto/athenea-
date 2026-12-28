@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export const SITIO = process.env.SITIO ?? 'http://localhost:4800', PANEL = process.env.PANEL ?? 'http://panel.localhost:4800';
+export const SITIO = process.env.SITIO ?? 'http://localhost:4800', PANEL = process.env.PANEL ?? 'http://administrar.localhost:4800';
 export const CORREO = process.env.CORREO ?? 'dueno@athenea.test', CLAVE = process.env.CLAVE ?? 'clave-de-prueba-e2e';
 
 export async function entrar(page: Page) {

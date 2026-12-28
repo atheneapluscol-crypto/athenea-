@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../deploy"
 [ ! -e .env ] || { echo 'Aquí ya hay un proyecto montado (deploy/.env)'; exit 1; }
-sed -e 's|^SITE_URL=.*|SITE_URL=http://localhost:4800|' -e 's|^PANEL_URL=.*|PANEL_URL=http://panel.localhost:4800|' -e 's|^HTTP_PORT=.*|HTTP_PORT=4800|' \
+sed -e 's|^SITE_URL=.*|SITE_URL=http://localhost:4800|' -e 's|^PANEL_URL=.*|PANEL_URL=http://administrar.localhost:4800|' -e 's|^HTTP_PORT=.*|HTTP_PORT=4800|' \
   -e 's|^HTTPS_PORT=.*|HTTPS_PORT=4843|' -e 's|^HTTPS_NAMES=.*|HTTPS_NAMES=|' -e 's|^WEB_ADDRESS=.*|WEB_ADDRESS=127.0.0.1|' \
   -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" -e "s|^WEB_SERVER_KEY=.*|WEB_SERVER_KEY=$(openssl rand -hex 16)|" .env.example > .env
 sh publicar.sh

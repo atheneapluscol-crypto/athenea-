@@ -31,7 +31,7 @@ test('las listas que alguien tiene a la vista ya llegaron: abren aunque se corte
     await page.context().setOffline(true);
     await link.click();
     await expect(page).toHaveURL(`${SITIO}${href}`);
-    const products = page.locator('#contenido li a[href^="/producto/"]'), photos = products.locator('img');
+    const products = page.locator('#contenido li a[href^="/producto/"]'), photos = products.locator('img:not([src^="/figuras/"])');
     await expect(products.first()).toBeVisible();
     for (let i = 0; i < Math.min(4, await photos.count()); i++) {
       await expect(photos.nth(i)).toHaveAttribute('style', /data:image\/webp/);
