@@ -107,21 +107,21 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 
 | Dominio | Qué hay |
 |---|---|
-| `atheneaplusdistribuidores.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
-| `panel.atheneaplusdistribuidores.com` | El panel. Cloudflare pide un código al correo del dueño antes de mostrar nada, y después va su contraseña. "Ver en la página" abre en el otro dominio |
+| `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
+| `panel.atheneaplus.com` | El panel. Cloudflare pide un código al correo del dueño antes de mostrar nada, y después va su contraseña. "Ver en la página" abre en el otro dominio |
 
 La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar y en la vista previa) todo comparte dominio.
 
 En Cloudflare, con el dominio ya allá, una sola vez:
 
-1. **Access, antes que el túnel**, para que el panel nunca quede a la vista: una aplicación *self-hosted* para `panel.atheneaplusdistribuidores.com`, con el código por correo (*One-time PIN*) y una política *Allow* con el correo del dueño y el de quien desarrolla. La sesión, de un mes: así no lo pide a cada rato.
+1. **Access, antes que el túnel**, para que el panel nunca quede a la vista: una aplicación *self-hosted* para `panel.atheneaplus.com`, con el código por correo (*One-time PIN*) y una política *Allow* con el correo del dueño y el de quien desarrolla. La sesión, de un mes: así no lo pide a cada rato.
 2. **El túnel**: créalo, copia su clave en `TUNNEL_TOKEN` y dale dos direcciones públicas, la de la página y la del panel, ambas a `http://nginx:80`. En la del panel activa *Protect with Access*: el túnel rechaza lo que no haya pasado por el código.
 3. En el servidor, cierra en el cortafuegos todo menos SSH. nginx ya solo atiende al propio servidor.
 
 Después de publicar, y cada vez que se toque algo de esto, desde cualquier equipo:
 
 ```bash
-sh deploy/puertas.sh https://atheneaplusdistribuidores.com https://panel.atheneaplusdistribuidores.com
+sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
 ```
 
 ## Vista previa en Vercel

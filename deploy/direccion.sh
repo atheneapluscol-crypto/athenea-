@@ -1,6 +1,6 @@
 #!/bin/sh
 # Cambia la dirección de la página y la del panel en un servidor ya montado: las claves, las fotos guardadas y la web compilada.
-#   sh direccion.sh https://atheneaplusdistribuidores.com https://panel.atheneaplusdistribuidores.com
+#   sh direccion.sh https://atheneaplus.com https://panel.atheneaplus.com
 set -eu
 cd "$(dirname "$0")"
 new=${1:?Falta la dirección de la página}; panel=${2:?Falta la del panel}; old=$(sed -n 's/^SITE_URL=//p' .env)

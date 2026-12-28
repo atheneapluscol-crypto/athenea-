@@ -4,7 +4,7 @@
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs bajar contenido.json
 //   API=https://… CORREO=… CLAVE=… node deploy/contenido.mjs subir contenido.json
 //
-// En producción se corre en el mismo servidor, con API=http://127.0.0.1:4000 y PANEL=panel.atheneaplusdistribuidores.com:
+// En producción se corre en el mismo servidor, con API=http://127.0.0.1:4000 y PANEL=panel.atheneaplus.com:
 // las rutas del panel solo existen con ese nombre, y desde afuera Cloudflare pide además el código del correo.
 //
 // Las líneas de contacto van en `channels`, en el orden en que se ofrecen:

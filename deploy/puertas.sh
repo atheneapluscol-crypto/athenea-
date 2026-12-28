@@ -1,6 +1,6 @@
 #!/bin/sh
 # Revisa desde afuera que la página y el panel sigan separados. Solo mira: no entra ni cambia nada.
-#   sh deploy/puertas.sh https://atheneaplusdistribuidores.com https://panel.atheneaplusdistribuidores.com
+#   sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
 site=${1:?Falta la dirección de la página}; panel=${2:?Falta la del panel}; bad=0
 ask() { curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}' --path-as-is "$@"; }
 check() { case "$3" in $2) echo "bien  $1";; *) echo "MAL   $1: respondió $3"; bad=1;; esac; }
