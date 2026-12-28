@@ -22,16 +22,17 @@ El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 ```bash
 npm install
 npm run infra:up                          # Postgres :55432 y Redis :56379
-cp apps/api/.env.example apps/api/.env    # define SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD (mínimo 12)
+cp apps/api/.env.example apps/api/.env
 npx turbo run build --filter=@athenea/api
 cd apps/api
 node --env-file=.env ../../node_modules/.bin/prisma migrate deploy
-npm run db:seed                           # categorías, preguntas frecuentes y primer administrador
+npm run db:seed                           # categorías
+npm run acceso                            # el código para entrar al panel
 cd ../..
 npm run dev                               # sitio en :3100, panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
-El panel lo maneja una sola persona, el dueño. En **Perfil** cambia su nombre, su foto, el correo con el que entra y la contraseña; en **Personalización**, el tema, el color, el tamaño, el orden del menú y del Resumen, y cómo abre cada cosa. Se guarda en su cuenta (`users.preferences`), así que lo sigue a cualquier equipo. Si la olvida, en `apps/api` corre `npm run acceso -- su@correo`: da un enlace de un solo uso para enviarle por WhatsApp. En una base sin cuentas, el mismo comando crea la suya.
+El panel lo maneja una sola persona, el dueño. Entra con un único código de doce signos, que inventa el sistema. En **Perfil** cambia su nombre, su foto y crea otro código (el anterior deja de servir y se cierran los demás equipos); en **Personalización**, el tema, el color, el tamaño, el orden del menú y del Resumen, y cómo abre cada cosa. Se guarda en su cuenta (`users.preferences`), así que lo sigue a cualquier equipo. La primera vez, o si pierde el código, en `apps/api` corre `npm run acceso`: muestra uno nuevo, una sola vez. En producción: `ssh athenea 'cd /srv/athenea/deploy && docker compose exec -T api1 node dist/access.js'`.
 
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
 
@@ -114,8 +115,8 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 
 | Dominio | Qué hay |
 |---|---|
-| `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
-| El del panel, uno propio (`PANEL_URL`) | El panel, con la contraseña del dueño. "Ver en la página" abre en el otro dominio |
+| `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar un código |
+| El del panel, uno propio (`PANEL_URL`) | El panel, con el código del dueño. "Ver en la página" abre en el otro dominio |
 
 La separación está dos veces: en nginx, donde cada dominio es una puerta con su certificado (`nginx/nginx.conf` y `nginx/panel.conf`), y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
 
@@ -179,7 +180,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 
 | Módulo | Responsabilidad |
 |---|---|
-| `identity` | La cuenta del panel, que es una sola: contraseña, perfil y personalización |
+| `identity` | La cuenta del panel, que es una sola: código de acceso, perfil y personalización |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |

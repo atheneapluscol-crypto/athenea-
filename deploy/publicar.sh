@@ -3,7 +3,8 @@
 # `e2e/montar.sh` arma con esto mismo el proyecto completo, para probarlo.
 set -eu
 cd "$(dirname "$0")"
-mkdir -p respaldos
+# Los respaldos traen los datos de la gente: solo los lee el administrador del servidor
+mkdir -p respaldos; chmod 700 respaldos
 exec 9> /var/lock/athenea-publicar; flock 9
 say() { echo "[$(date +%T)] $*"; }
 # De a una. nginx tarda hasta 5 s en saber dónde quedó la copia nueva: hasta entonces no se toca la otra

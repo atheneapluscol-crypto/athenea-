@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Post, Put, Req as Request, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import { ChangePasswordInput, LoginInput, PhotoInput, Preferences, ProfileInput, ResetPasswordInput, type SessionUser } from '@athenea/contracts';
+import { LoginInput, NewCodeInput, PhotoInput, Preferences, ProfileInput, type SessionUser } from '@athenea/contracts';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
@@ -8,7 +8,7 @@ import { Access, CurrentUser, zod, type Req } from '../../platform/http.js';
 import { SESSION_COOKIE } from './access.guard.js';
 import { AuthService, SESSION_DAYS } from './auth.service.js';
 
-const AUTH_LIMIT = { rateLimit: { max: 30, timeWindow: '1 minute' } };
+const AUTH_LIMIT = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
 @Controller('auth')
 export class AuthController {
@@ -28,18 +28,17 @@ export class AuthController {
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 
-  @Post('reset-password') @HttpCode(204) @Access('public') @RouteConfig(AUTH_LIMIT)
-  reset(@Body(zod(ResetPasswordInput)) body: z.output<typeof ResetPasswordInput>) { return this.auth.resetPassword(body); }
-
-  @Post('password') @HttpCode(204) @RouteConfig(AUTH_LIMIT)
-  async password(@CurrentUser() user: SessionUser, @Body(zod(ChangePasswordInput)) body: z.output<typeof ChangePasswordInput>, @Res({ passthrough: true }) res: FastifyReply) {
-    this.setCookie(res, await this.auth.changePassword(user.id, body));
+  @Post('code') @HttpCode(200) @RouteConfig(AUTH_LIMIT)
+  async code(@CurrentUser() user: SessionUser, @Body(zod(NewCodeInput)) body: z.output<typeof NewCodeInput>, @Res({ passthrough: true }) res: FastifyReply) {
+    const { code, token } = await this.auth.newCode(user.id, body);
+    this.setCookie(res, token);
+    return { code };
   }
 
   @Get('me')
   me(@CurrentUser() user: SessionUser) { return user; }
 
-  @Put('profile') @RouteConfig(AUTH_LIMIT)
+  @Put('profile')
   profile(@CurrentUser() user: SessionUser, @Body(zod(ProfileInput)) body: z.output<typeof ProfileInput>) { return this.auth.saveProfile(user.id, body); }
 
   @Put('preferences')
@@ -53,7 +52,7 @@ export class AuthController {
     void res.header('cache-control', 'private, max-age=31536000, immutable').type('image/jpeg');
     return Buffer.from(photo);
   }
-  @Put('photo') @RouteConfig(AUTH_LIMIT)
+  @Put('photo') @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute' } })
   setPhoto(@CurrentUser() user: SessionUser, @Body(zod(PhotoInput)) { image }: z.output<typeof PhotoInput>) { return this.auth.savePhoto(user.id, image); }
   @Delete('photo')
   removePhoto(@CurrentUser() user: SessionUser) { return this.auth.savePhoto(user.id, null); }

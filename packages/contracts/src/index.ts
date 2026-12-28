@@ -22,7 +22,6 @@ export interface Page<T> { items: T[]; total: number; page: number; pageSize: nu
 
 // ---------- Cuentas del panel ----------
 // Los distribuidores no tienen cuenta: navegan y consultan por WhatsApp.
-const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 /** Colombia: acepta "300 123 4567" o "+57 300..." y normaliza a 573001234567. */
 export const Phone = z.string().transform((v, ctx) => {
   const digits = v.replace(/\D/g, '');
@@ -42,13 +41,12 @@ export const Document = z.string().transform((v, ctx) => {
   }
   return digits;
 });
-const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
+/** El código con el que se entra al panel. Da igual si llega en minúscula, con guiones o con espacios. */
+const AccessCode = z.string().max(64).transform((v) => v.replace(/[\s-]/g, '').toUpperCase());
 
-export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
-export const ResetPasswordInput = z.object({ token: z.string().min(20).max(100), password: Password });
-export const ChangePasswordInput = z.object({ current: z.string().min(1).max(128), password: Password });
-/** Cambiar el correo cambia con qué se entra: pide la contraseña. */
-export const ProfileInput = z.object({ name: text(80), email: Email, current: z.string().max(128).optional() });
+export const LoginInput = z.object({ code: AccessCode });
+export const NewCodeInput = z.object({ current: AccessCode });
+export const ProfileInput = z.object({ name: text(80) });
 /** JPG en base64, ya recortado. */
 export const PhotoInput = z.object({ image: z.base64().max(200_000).startsWith('/9j/', 'Usa una foto JPG') });
 
@@ -74,7 +72,7 @@ export function readPreferences(saved: unknown): Preferences {
   return Object.fromEntries(Object.entries(Preferences.shape).map(([key, field]) => { const r = field.safeParse(from[key]); return [key, r.success ? r.data : USUAL[key as keyof Preferences]]; })) as Preferences;
 }
 
-export interface SessionUser { id: string; name: string; email: string; /** Dirección de su foto; cambia cuando la foto cambia. */ photo: string | null; since: string; preferences: Preferences }
+export interface SessionUser { id: string; name: string; /** Dirección de su foto; cambia cuando la foto cambia. */ photo: string | null; since: string; preferences: Preferences }
 
 // ---------- Catálogo ----------
 export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CLAVE, CORREO, PANEL, SITIO, entrar, quejas } from './comun';
+import { CODIGO, PANEL, SITIO, entrar, quejas } from './comun';
 
 /** Un día de trabajo: el dueño sube el catálogo y lo corrige; un visitante lo ve, consulta y presenta a alguien; el dueño se entera. */
 test.describe.configure({ mode: 'serial' });
@@ -9,14 +9,13 @@ let slug = '', code = '';
 test('la página no deja ver el panel', async ({ page }) => {
   expect((await page.goto(`${SITIO}/panel`))!.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'Esta página ya no está' })).toBeVisible();
-  expect((await page.request.post(`${SITIO}/api/auth/login`, { data: { email: CORREO, password: CLAVE } })).status()).toBe(404);
+  expect((await page.request.post(`${SITIO}/api/auth/login`, { data: { code: CODIGO } })).status()).toBe(404);
 });
 
-test('sin sesión, el panel solo muestra la entrada; con la clave equivocada, tampoco se entra', async ({ page }) => {
+test('sin sesión, el panel solo muestra la entrada; con un código equivocado, tampoco se entra', async ({ page }) => {
   await page.goto(`${PANEL}/panel/productos`);
   await expect(page).toHaveURL(/\/panel\/entrar/);
-  await page.getByLabel('Correo').fill(CORREO);
-  await page.getByLabel('Contraseña', { exact: true }).fill('no-es-esta-clave');
+  await page.getByLabel('Código de acceso').fill('PRBA-2345-WXYA');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.locator('[aria-invalid=true]')).toBeVisible();
   await expect(page).toHaveURL(/\/panel\/entrar/);

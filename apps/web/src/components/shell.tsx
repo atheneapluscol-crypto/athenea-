@@ -82,7 +82,7 @@ function Account({ user, onNavigate }: { user: SessionUser; onNavigate?: () => v
     <div className="flex items-center gap-1 rounded-xl border border-line bg-sheet p-1.5">
       <Link href="/panel/perfil" onClick={onNavigate} title="Tu perfil" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors duration-150 hover:bg-ink/5">
         <Avatar user={user} className="size-8 rounded-lg text-xs" />
-        <span className="min-w-0"><span className="block truncate font-medium text-ink">{user.name}</span><span className="block truncate text-xs text-muted">{user.email}</span></span>
+        <span className="min-w-0"><span className="block truncate font-medium text-ink">{user.name}</span><span className="block truncate text-xs text-muted">Tu perfil</span></span>
       </Link>
       <Button variant="ghost" size="icon" loading={leaving} aria-label="Cerrar sesión" title="Cerrar sesión" onClick={leave}>{leaving ? null : <IconLogout size={17} />}</Button>
     </div>

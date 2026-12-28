@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { USUAL } from '@athenea/contracts';
-import { PASSWORD, startApp, type Harness, type Method } from './harness.js';
+import { startApp, type Harness, type Method } from './harness.js';
 
 /** Lo peor que puede llegar, en cada campo de cada ruta. Nada de esto puede tumbar la API: o se rechaza, o se guarda limpio. */
 let h: Harness;
@@ -57,10 +57,9 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /referrals': [['/referrals', referral]],
     'POST /training/lessons/:id/visit': [[`/training/lessons/${lesson.id}/visit`, { visitor: randomUUID(), done: true }]],
     'POST /training/courses/:id/survey': [[`/training/courses/${course.id}/survey`, { visitor: randomUUID(), answers: { sirvio: 3, listo: 'Sí', falto: 'nada' } }]],
-    'POST /auth/login': [['/auth/login', { email: 'nadie@test.co', password: 'x' }]],
-    'POST /auth/reset-password': [['/auth/reset-password', { token: 'x'.repeat(40), password: 'otra-clave-1' }]],
-    'POST /auth/password': [['/auth/password', { current: 'mala', password: 'otra-clave-1' }]],
-    'PUT /auth/profile': [['/auth/profile', { name: 'Ana', email: 'admin@test.co', current: PASSWORD }]],
+    'POST /auth/login': [['/auth/login', { code: 'x' }]],
+    'POST /auth/code': [['/auth/code', { current: 'malo' }]],
+    'PUT /auth/profile': [['/auth/profile', { name: 'Ana' }]],
     'PUT /auth/preferences': [['/auth/preferences', USUAL]],
     'PUT /auth/photo': [['/auth/photo', { image: '/9j/AAAA' }]],
     'POST /admin/catalog/products': [['/admin/catalog/products', { ...product, sku: 'P-2' }]],
@@ -95,7 +94,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
 }, 60_000);
 
 it('ninguna dirección absurda tumba ninguna ruta', async () => {
-  const { cookie } = await h.admin('dos@test.co');
+  const { cookie } = await h.admin();
   const ids = ['%00', '%', '%ff', '..%2f..', 'x'.repeat(300), '-1', '0', randomUUID(), 'null', '%F0%9F%9A%80', "'"], values = ['%00', '%25%5F%5C', 'x'.repeat(5_000), '-1', '1e3', '0x10', 'NaN', '__proto__', '', '%F0%9F%9A%80', '999999999999999999999', '10000'];
   const names = ['q', 'page', 'pageSize', 'sort', 'category', 'status', 'issue', 'period', 'by', 'following', 'constructor', 'q[]', 'q[a]'];
   const calls = h.routes().filter((r) => ['GET', 'DELETE'].includes(r.method)).flatMap(({ method, path }) => {
@@ -108,7 +107,7 @@ it('ninguna dirección absurda tumba ninguna ruta', async () => {
 }, 60_000);
 
 it('un cuerpo que ni siquiera es lo que dice ser tampoco', async () => {
-  const { cookie } = await h.admin('tres@test.co'), json = 'application/json', part = 'multipart/form-data', bad: string[] = [];
+  const { cookie } = await h.admin(), json = 'application/json', part = 'multipart/form-data', bad: string[] = [];
   for (const [type, payload] of [[json, '{'], [json, 'null'], [json, '"x"'], [json, '{"__proto__":{"a":1}}'], [json, '{"constructor":{"prototype":{"a":1}}}'], [json, '['.repeat(50_000)], [json, ' '.repeat(2 * 1024 * 1024)], ['text/plain', 'x'], ['application/xml', '<a/>'], [part, 'x'], [`${part}; boundary=a`, '--a\r\n'], [`${part}; boundary=a`, '--a\r\nContent-Disposition: form-data; name="f"; filename="a\0.csv"\r\n\r\nsku;nombre\r\n--a--\r\n'], [`${part}; boundary=a`, ''], ['', 'x']] as const) {
     for (const { method, path } of h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method) && r.path !== '/auth/logout')) {
       const res = await h.app.inject({ method, url: path.replace(/:\w+/g, randomUUID()), payload, remoteAddress: ip(), headers: { cookie, ...(type ? { 'content-type': type } : {}) } });

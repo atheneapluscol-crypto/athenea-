@@ -19,9 +19,7 @@ export class CleanupService implements OnApplicationBootstrap, OnModuleDestroy {
   onModuleDestroy() { clearInterval(this.timer); }
 
   async run(now = Date.now()) {
-    const expired = { where: { expiresAt: { lt: new Date(now) } } };
-    await this.db.session.deleteMany(expired);
-    await this.db.passwordReset.deleteMany(expired);
+    await this.db.session.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
     await this.db.importJob.deleteMany({ where: { status: 'READY', createdAt: { lt: new Date(now - KEEP_DRAFTS_MS) } } });
   }
 }

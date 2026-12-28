@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { USUAL } from '@athenea/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { accessLink } from '../../src/modules/identity/index.js';
-import { PASSWORD, startApp, type Harness } from './harness.js';
+import { giveCode } from '../../src/modules/identity/index.js';
+import { CODE, startApp, type Harness } from './harness.js';
 
 let h: Harness;
 beforeAll(async () => { h = await startApp(); });
@@ -28,36 +28,42 @@ describe('cuentas', () => {
   it('no existe registro público', async () => expect((await h.call('POST', '/auth/register', { body: {} })).status).toBe(404));
   it('sesión y cierre', async () => {
     const { cookie } = await h.admin();
-    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), name: 'Admin', email: 'admin@test.co', photo: null, since: expect.any(String), preferences: USUAL });
+    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), name: 'Admin', photo: null, since: expect.any(String), preferences: USUAL });
     await h.call('POST', '/auth/logout', { cookie });
     expect((await h.call('GET', '/auth/me', { cookie })).status).toBe(401);
   });
-  it('el panel es de una persona: el comando le da su enlace y no abre otra cuenta', async () => {
-    const token = await accessLink(h.db, 'dueno@test.co');
-    expect((await h.call('POST', '/auth/reset-password', { body: { token, password: 'mi-clave-propia' } })).status).toBe(204);
-    expect((await h.call('POST', '/auth/login', { body: { email: 'Dueno@Test.co', password: 'mi-clave-propia' } })).status).toBe(200);
-    await expect(accessLink(h.db, 'otro@test.co')).rejects.toThrow('dueno@test.co');
-    expect(await h.db.user.count()).toBe(1);
+  const login = async (code: string, ip?: string) => h.call('POST', '/auth/login', { body: { code }, ip });
+  const inside = async (cookie: string) => (await h.call('GET', '/auth/me', { cookie })).status;
+  it('el comando da el código: crea la cuenta una sola vez, y cada código nuevo jubila al anterior y cierra las sesiones', async () => {
+    const first = await giveCode(h.db);
+    expect(first).toMatch(/^([2-9A-HJKMNP-TV-Z]{4}-){2}[2-9A-HJKMNP-TV-Z]{4}$/);
+    const entered = await login(first), cookie = h.cookieOf(entered.headers);
+    expect([entered.status, await inside(cookie)]).toEqual([200, 200]);
+    const second = await giveCode(h.db);
+    expect([second === first, await h.db.user.count(), await inside(cookie), (await login(first)).status, (await login(second)).status]).toEqual([false, 1, 401, 401, 200]);
   });
-  it('cambia su contraseña con la actual, sale de los demás equipos y sigue adentro en este', async () => {
-    const { cookie, email } = await h.admin(), other = h.cookieOf((await h.call('POST', '/auth/login', { body: { email, password: PASSWORD } })).headers);
-    const change = (current: string) => h.call('POST', '/auth/password', { cookie, body: { current, password: 'otra-clave-nueva' } });
-    expect((await change('no-es-esa')).body.message).toBe('La contraseña actual no coincide');
-    const done = await change(PASSWORD);
-    expect(done.status).toBe(204);
-    const inside = async (c: string) => (await h.call('GET', '/auth/me', { cookie: c })).status;
+  it('se puede escribir en minúscula, con espacios o sin guiones', async () => {
+    await h.admin();
+    for (const typed of ['prba-2345-wxyz', ' PRBA 2345 WXYZ ', 'prba2345wxyz']) expect((await login(typed)).status, typed).toBe(200);
+  });
+  it('desde el perfil pide el actual, da otro, saca a los demás equipos y sigue adentro en este', async () => {
+    const { cookie } = await h.admin(), other = h.cookieOf((await login(CODE)).headers), change = (current: string) => h.call('POST', '/auth/code', { cookie, body: { current } });
+    const wrong = await change('PRBA-2345-WXYA');
+    expect([wrong.status, wrong.body.message, await inside(other)]).toEqual([401, 'Ese no es el código actual', 200]);
+    const done = await change(CODE);
     expect([await inside(h.cookieOf(done.headers)), await inside(cookie), await inside(other)]).toEqual([200, 401, 401]);
+    expect([(await login(CODE)).status, (await login(done.body.code)).status]).toEqual([401, 200]);
   });
-  it('bloquea tras 10 fallos y responde igual si el correo no existe', async () => {
-    await h.admin('a@test.co');
-    const login = (email: string, password: string) => h.call('POST', '/auth/login', { body: { email, password } });
-    expect((await login('a@test.co', 'mala')).body).toEqual((await login('nadie@test.co', 'mala')).body);
-    for (let i = 0; i < 9; i++) await login('a@test.co', 'mala');
-    expect((await login('a@test.co', PASSWORD)).status).toBe(429);
+  it('responde lo mismo con un código equivocado, uno mal escrito y sin ninguna cuenta', async () => {
+    const none = await login(CODE); await h.admin();
+    const answers = [none, await login('PRBA-2345-WXYA'), await login('x'), await login('')].map((r) => [r.status, r.body.message]);
+    expect(new Set(answers.map(String))).toEqual(new Set(['401,Código incorrecto']));
   });
-  it('limita los intentos por IP', async () => {
-    const all = await Promise.all(Array.from({ length: 35 }, (_, i) => h.call('POST', '/auth/login', { body: { email: `x${i}@test.co`, password: 'x' } })));
-    expect(all.filter((r) => r.status === 429)).toHaveLength(5);
+  it('limita los intentos de cada IP, y equivocarse a propósito no le cierra la puerta al dueño', async () => {
+    await h.admin();
+    const all = await Promise.all(Array.from({ length: 40 }, () => login('PRBA-2345-WXYA', '9.9.9.9')));
+    expect(all.filter((r) => r.status === 429)).toHaveLength(30);
+    expect((await login(CODE, '9.9.9.8')).status).toBe(200);
   });
   it('las lecturas del servidor web no gastan el límite por IP; todo lo demás sí', async () => {
     const limited = async (method: 'GET' | 'POST', url: string, key: string) => 'x-ratelimit-limit' in (await h.call(method, url, { headers: { 'x-web-key': key }, body: method === 'POST' ? {} : undefined })).headers;
@@ -69,33 +75,20 @@ describe('cuentas', () => {
     const user = await h.admin();
     await h.db.user.update({ where: { id: user.id }, data: { status: 'SUSPENDED' } });
     expect((await h.call('GET', '/auth/me', { cookie: user.cookie })).status).toBe(401);
-    expect((await h.call('POST', '/auth/login', { body: { email: user.email, password: PASSWORD } })).status).toBe(403);
-  });
-  it('el enlace de recuperación sirve una vez y cierra las sesiones', async () => {
-    const user = await h.admin(), token = await accessLink(h.db, user.email);
-    const reset = () => h.call('POST', '/auth/reset-password', { body: { token, password: 'otra-clave-nueva' } });
-    expect((await Promise.all([reset(), reset(), reset()])).map((r) => r.status).sort()).toEqual([204, 401, 401]);
-    expect((await h.call('GET', '/auth/me', { cookie: user.cookie })).status).toBe(401);
-    expect((await h.call('POST', '/auth/login', { body: { email: user.email, password: 'otra-clave-nueva' } })).status).toBe(200);
+    expect((await login(CODE)).status).toBe(401);
   });
   it('no guarda tokens de sesión en claro', async () => {
-    const { cookie } = await h.admin('otro@test.co');
+    const { cookie } = await h.admin();
     expect((await h.db.session.findFirstOrThrow()).tokenHash).not.toBe(cookie.split('=')[1]);
   });
 });
 
 describe('perfil y personalización', () => {
   const me = async (cookie: string) => (await h.call('GET', '/auth/me', { cookie })).body;
-  it('el nombre se cambia sin más; el correo pide la contraseña y desde ahí se entra con él', async () => {
-    const { cookie, email } = await h.admin(), save = (body: object) => h.call('PUT', '/auth/profile', { cookie, body });
-    expect((await save({ name: '  Ana  ', email })).body).toMatchObject({ name: 'Ana', email });
-    expect((await save({ name: 'Ana', email: 'nuevo@test.co' })).body.message).toBe('La contraseña actual no coincide');
-    expect((await save({ name: 'Ana', email: 'nuevo@test.co', current: 'no-es-esa' })).status).toBe(401);
-    expect((await save({ name: '', email })).status).toBe(400);
-    expect((await save({ name: 'Ana', email: 'Nuevo@Test.co', current: PASSWORD })).status).toBe(200);
-    expect((await me(cookie)).email).toBe('nuevo@test.co');
-    const login = async (e: string) => (await h.call('POST', '/auth/login', { body: { email: e, password: PASSWORD } })).status;
-    expect([await login(email), await login('nuevo@test.co')]).toEqual([401, 200]);
+  it('el nombre se cambia sin más', async () => {
+    const { cookie } = await h.admin(), save = (name: string) => h.call('PUT', '/auth/profile', { cookie, body: { name } });
+    expect((await save('  Ana  ')).body).toMatchObject({ name: 'Ana' });
+    expect([(await save('')).status, (await me(cookie)).name]).toEqual([400, 'Ana']);
   });
   it('la foto se pone, se sirve solo a su dueño y se quita', async () => {
     const { cookie } = await h.admin(), jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500)]).toString('base64');

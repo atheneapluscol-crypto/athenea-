@@ -5,11 +5,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { initials } from '@/components/avatar';
-import { PasswordInput } from '@/components/login';
+import { CodeInput } from '@/components/login';
 import { PhotoCrop } from '@/components/photo-crop';
 import { Button, Field, Input, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { useUnsavedGuard, without } from '@/lib/hooks';
+import { useUnsavedGuard } from '@/lib/hooks';
 import { useMe } from '@/lib/taste';
 
 const SINCE = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'America/Bogota' });
@@ -21,20 +21,20 @@ export default function Profile() {
 }
 
 function Sheet({ user }: { user: SessionUser }) {
-  const [name, setName] = useState(user.name), [email, setEmail] = useState(user.email);
+  const [name, setName] = useState(user.name);
   return (
     <>
       <h1 className="text-xl tracking-[-0.015em]">Perfil</h1>
       <div className="mt-6 grid gap-x-12 gap-y-9 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <Card user={user} name={name.trim() || user.name} email={email.trim() || user.email} />
-        <div className="@container min-w-0 max-w-[46rem]"><Details user={user} name={name} email={email} onName={setName} onEmail={setEmail} /><Password /></div>
+        <Card user={user} name={name.trim() || user.name} />
+        <div className="@container min-w-0 max-w-[46rem]"><Details user={user} name={name} onName={setName} /><Code /></div>
       </div>
     </>
   );
 }
 
 /** El carné: cambia mientras se escribe. */
-function Card({ user, name, email }: { user: SessionUser; name: string; email: string }) {
+function Card({ user, name }: { user: SessionUser; name: string }) {
   const client = useQueryClient(), file = useRef<HTMLInputElement>(null);
   const [image, setImage] = useState<HTMLImageElement>(), [over, setOver] = useState(false);
   const save = useMutation({
@@ -59,7 +59,7 @@ function Card({ user, name, email }: { user: SessionUser; name: string; email: s
           {user.photo ? <img src={`/api${user.photo}`} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-[2.75rem] font-semibold tracking-[-0.03em]">{initials(name)}</span>}
           <span aria-hidden className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-night/80 transition-colors duration-150 group-hover:bg-night"><IconCamera size={17} /></span>
         </button>
-        <div className="min-w-0"><p className="line-clamp-2 text-xl leading-tight font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">{name}</p><p className="mt-1 truncate text-mist" title={email}>{email}</p><p className="mt-3 text-xs text-mist">Aquí desde {SINCE.format(new Date(user.since))}</p></div>
+        <div className="min-w-0"><p className="line-clamp-2 text-xl leading-tight font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">{name}</p><p className="mt-3 text-xs text-mist">Aquí desde {SINCE.format(new Date(user.since))}</p></div>
       </div>
       <input ref={file} type="file" accept="image/*" className="hidden" aria-hidden tabIndex={-1} onChange={(e) => void pick(e.target.files?.[0])} />
       <p className="mt-3 flex gap-2"><Button size="sm" onClick={() => file.current?.click()}>{user.photo ? 'Cambiar foto' : 'Poner una foto'}</Button>{user.photo ? <Button size="sm" variant="ghost" loading={save.isPending && save.variables === null} onClick={() => save.mutate(null)}>Quitar</Button> : null}</p>
@@ -68,61 +68,57 @@ function Card({ user, name, email }: { user: SessionUser; name: string; email: s
   );
 }
 
-function Details({ user, name, email, onName, onEmail }: { user: SessionUser; name: string; email: string; onName: (v: string) => void; onEmail: (v: string) => void }) {
-  const client = useQueryClient(), [errors, setErrors] = useState<Record<string, string>>({}), [current, setCurrent] = useState(''), [saving, setSaving] = useState(false);
-  const moved = email.trim().toLowerCase() !== user.email, dirty = moved || name.trim() !== user.name;
+function Details({ user, name, onName }: { user: SessionUser; name: string; onName: (v: string) => void }) {
+  const client = useQueryClient(), [error, setError] = useState<string>(), [saving, setSaving] = useState(false);
+  const dirty = name.trim() !== user.name;
   useUnsavedGuard(dirty);
-  const touch = (key: string) => setErrors((e) => without(e, { [key]: '' }));
-  const reset = () => { onName(user.name); onEmail(user.email); setCurrent(''); setErrors({}); };
+  const change = (v: string) => { onName(v); setError(undefined); };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setErrors({ name: 'Escribe tu nombre' });
-    setSaving(true); setErrors({});
+    if (!name.trim()) return setError('Escribe tu nombre');
+    setSaving(true);
     try {
-      const me = await api<SessionUser>('/auth/profile', { method: 'PUT', body: { name, email, ...(moved ? { current } : {}) } });
-      client.setQueryData<SessionUser>(['me'], (old) => old && { ...old, name: me.name, email: me.email });
-      onName(me.name); onEmail(me.email); setCurrent('');
-      toast.success('Perfil guardado', moved ? { description: `Desde ahora entras con ${me.email}` } : undefined);
-    } catch (cause) {
-      const error = cause as ApiError;
-      if (error.status === 401) setErrors({ current: error.message }); else if (error.issues?.some((i) => i.path === 'email')) setErrors({ email: 'Escribe un correo válido' }); else if (error.status === 409) setErrors({ email: 'Ese correo ya está en uso' }); else toast.error(error.message);
-    }
+      const me = await api<SessionUser>('/auth/profile', { method: 'PUT', body: { name } });
+      client.setQueryData<SessionUser>(['me'], (old) => old && { ...old, name: me.name });
+      onName(me.name); toast.success('Perfil guardado');
+    } catch (cause) { toast.error((cause as Error).message); }
     setSaving(false);
   };
   return (
     <form method="post" noValidate onSubmit={(e) => void submit(e)} className={ROW}>
       <h2 className="text-base">Tus datos</h2>
       <div className="flex max-w-md flex-col gap-4">
-        <Field label="Nombre" error={errors.name}>{(p) => <Input {...p} name="name" autoComplete="name" maxLength={80} value={name} onChange={(e) => { onName(e.target.value); touch('name'); }} />}</Field>
-        <Field label="Correo" error={errors.email} hint="Con este correo entras al panel.">{(p) => <Input {...p} name="email" type="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => { onEmail(e.target.value); touch('email'); }} />}</Field>
-        {moved ? <Field label="Contraseña actual" error={errors.current} hint="Para confirmar que eres tú quien cambia el correo.">{(p) => <PasswordInput {...p} className="h-9" name="current" autoComplete="current-password" maxLength={128} value={current} onChange={(e) => { setCurrent(e.target.value); touch('current'); }} />}</Field> : null}
-        <p className="flex gap-2"><Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty || (moved && !current)} loading={saving}>Guardar cambios</Button>{dirty ? <Button variant="ghost" onClick={reset}>Descartar</Button> : null}</p>
+        <Field label="Nombre" error={error}>{(p) => <Input {...p} name="name" autoComplete="name" maxLength={80} value={name} onChange={(e) => change(e.target.value)} />}</Field>
+        <p className="flex gap-2"><Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} loading={saving}>Guardar cambios</Button>{dirty ? <Button variant="ghost" onClick={() => change(user.name)}>Descartar</Button> : null}</p>
       </div>
     </form>
   );
 }
 
-function Password() {
-  const [errors, setErrors] = useState<{ current?: string; password?: string; again?: string }>({}), [saving, setSaving] = useState(false), [ready, setReady] = useState(false);
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget, { current, password, again } = Object.fromEntries(new FormData(form)) as Record<string, string>;
-    if (password!.length < 8) return setErrors({ password: 'Usa al menos 8 caracteres' });
-    if (password !== again) return setErrors({ again: 'Las contraseñas no coinciden' });
-    setSaving(true); setErrors({});
-    try { await api('/auth/password', { method: 'POST', body: { current, password } }); form.reset(); setReady(false); toast.success('Contraseña cambiada', { description: 'Se cerró la sesión en los demás equipos.' }); }
-    catch (cause) { if (cause instanceof ApiError && cause.status === 401) setErrors({ current: cause.message }); else toast.error((cause as Error).message); }
+/** El código nuevo lo inventa el sistema y se ve una sola vez, aquí. */
+function Code() {
+  const [current, setCurrent] = useState(''), [error, setError] = useState<string>(), [saving, setSaving] = useState(false), [fresh, setFresh] = useState<string>();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setSaving(true);
+    try { setFresh((await api<{ code: string }>('/auth/code', { method: 'POST', body: { current } })).code); setCurrent(''); }
+    catch (cause) { if (cause instanceof ApiError && cause.status === 401) setError(cause.message); else toast.error((cause as Error).message); }
     setSaving(false);
   };
   return (
-    <form method="post" noValidate onSubmit={(e) => void submit(e)} onChange={(e) => { setErrors({}); setReady([...new FormData(e.currentTarget).values()].every(Boolean)); }} className={ROW}>
-      <div><h2 className="text-base">Contraseña</h2><p className="mt-1 text-muted">Al cambiarla se cierra la sesión en los demás equipos.</p></div>
-      <div className="flex max-w-md flex-col gap-4">
-        <Field label="Contraseña actual" error={errors.current}>{(p) => <PasswordInput {...p} className="h-9" name="current" autoComplete="current-password" maxLength={128} />}</Field>
-        <Field label="Contraseña nueva" error={errors.password} hint="Mínimo 8 caracteres">{(p) => <PasswordInput {...p} className="h-9" name="password" autoComplete="new-password" maxLength={128} />}</Field>
-        <Field label="Repítela" error={errors.again}>{(p) => <PasswordInput {...p} className="h-9" name="again" autoComplete="new-password" maxLength={128} />}</Field>
-        <p><Button type="submit" variant={ready ? 'primary' : 'secondary'} disabled={!ready} loading={saving}>Cambiar contraseña</Button></p>
-      </div>
+    <form method="post" noValidate onSubmit={(e) => void submit(e)} className={ROW}>
+      <div><h2 className="text-base">Código de acceso</h2><p className="mt-1 text-muted">Es lo único que se pide para entrar. Si crees que alguien más lo tiene, crea otro.</p></div>
+      {fresh ? (
+        <div role="status" className="flex max-w-md flex-col gap-4">
+          <p className="text-muted">Este es tu código nuevo. Guárdalo ahora, porque no se vuelve a mostrar. El anterior ya no sirve y se cerró la sesión en los demás equipos.</p>
+          <p className="tnum rounded-xl border border-line bg-wash px-4 py-3 text-lg font-semibold tracking-[0.06em] text-ink select-all">{fresh}</p>
+          <p className="flex gap-2"><Button variant="primary" onClick={() => void navigator.clipboard.writeText(fresh).then(() => toast.success('Código copiado'))}>Copiar código</Button><Button variant="ghost" onClick={() => setFresh(undefined)}>Ya lo guardé</Button></p>
+        </div>
+      ) : (
+        <div className="flex max-w-md flex-col gap-4">
+          <Field label="Código actual" error={error} hint="Para confirmar que eres tú quien lo cambia.">{(p) => <CodeInput {...p} className="h-9" name="current" value={current} onChange={(e) => { setCurrent(e.target.value); setError(undefined); }} />}</Field>
+          <p><Button type="submit" variant={current ? 'primary' : 'secondary'} disabled={!current} loading={saving}>Crear código nuevo</Button></p>
+        </div>
+      )}
     </form>
   );
 }

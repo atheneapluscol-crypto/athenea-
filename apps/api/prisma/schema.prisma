@@ -63,6 +63,7 @@ model Session {
   @@map("sessions")
 }
 
+/// Sin uso desde que se entra con un código. Se quita, igual que `users.email`, en una versión posterior a esa
 model PasswordReset {
   tokenHash String   @id @map("token_hash")
   userId    String   @map("user_id") @db.Uuid

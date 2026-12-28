@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { PASSWORD, startApp, type Harness, type Method } from './harness.js';
+import { CODE, startApp, type Harness, type Method } from './harness.js';
 
 /** El panel en su propio dominio: desde el de la página no existe, y ninguno de los dos puede escribir en lo del otro. */
-const SITE = 'web.test', PANEL = 'panel.web.test', EMAIL = 'dueno@test.co';
+const SITE = 'web.test', PANEL = 'panel.web.test';
 const DOORS: Record<string, string>[] = [{ host: SITE }, { host: SITE, 'x-forwarded-host': PANEL, forwarded: `host=${PANEL}` }, { host: `${PANEL}.malo.test` }];
 let h: Harness, cookie: string;
 beforeAll(async () => { process.env.PANEL_URL = `https://${PANEL}/`; h = await startApp(); });
 afterAll(async () => { delete process.env.PANEL_URL; await h.app.close(); });
 beforeEach(async () => {
   await h.reset();
-  await h.admin(EMAIL);
+  await h.admin();
   cookie = h.cookieOf((await login(PANEL)).headers);
 });
 
-const login = (host: string) => h.call('POST', '/auth/login', { headers: { host }, body: { email: EMAIL, password: PASSWORD } });
+const login = (host: string) => h.call('POST', '/auth/login', { headers: { host }, body: { code: CODE } });
 const inPanel = (path: string) => /^\/(admin|auth)(\/|$)/.test(path);
 const all = () => h.routes().map((r) => ({ ...r, url: r.path.replace(/:\w+/g, randomUUID()) }));
 

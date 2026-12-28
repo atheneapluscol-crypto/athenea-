@@ -9,5 +9,4 @@ import { AuthController } from './identity.controller.js';
   providers: [AuthService, { provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class IdentityModule {}
-export { accessLink } from './access-link.js';
-export { hashPassword } from './password.js';
+export { giveCode, hashCode } from './access-code.js';

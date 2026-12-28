@@ -1,11 +1,11 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Redis } from 'ioredis';
 import { createApp } from '../../src/app.js';
-import { hashPassword } from '../../src/modules/identity/index.js';
+import { hashCode } from '../../src/modules/identity/index.js';
 import { CacheService, REDIS } from '../../src/platform/cache.service.js';
 import { PrismaService } from '../../src/platform/prisma.service.js';
 
-export const PASSWORD = 'clave-de-prueba-1';
+export const CODE = 'PRBA-2345-WXYZ';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function startApp() {
@@ -14,7 +14,7 @@ export async function startApp() {
   await app.getHttpAdapter().getInstance().ready();
   const db = app.get(PrismaService);
   const redis = app.get<Redis>(REDIS);
-  const passwordHash = await hashPassword(PASSWORD);
+  const passwordHash = await hashCode(CODE.replaceAll('-', ''));
 
   const call = async (method: Method, url: string, options: { body?: unknown; cookie?: string; headers?: Record<string, string>; ip?: string } = {}) => {
     const res = await app.inject({
@@ -58,10 +58,10 @@ export async function startApp() {
       });
       return { category, admin, create, product: (await create()).body };
     },
-    async admin(email = 'admin@test.co') {
-      const user = await db.user.create({ data: { email, name: 'Admin', passwordHash } });
-      const res = await call('POST', '/auth/login', { body: { email, password: PASSWORD } });
-      return { id: user.id, email, cookie: cookieOf(res.headers) };
+    async admin() {
+      const user = await db.user.findFirst() ?? await db.user.create({ data: { email: 'dueno', name: 'Admin', passwordHash } });
+      const res = await call('POST', '/auth/login', { body: { code: CODE } });
+      return { id: user.id, cookie: cookieOf(res.headers) };
     },
     upload(url: string, cookie: string, filename: string, content: Buffer | string, type = 'application/octet-stream') {
       const boundary = 'X-LIMITE';

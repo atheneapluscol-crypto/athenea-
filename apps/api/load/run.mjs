@@ -36,7 +36,7 @@ await db.query(`INSERT INTO products (id, sku, slug, name, description, image_ur
   SELECT gen_random_uuid(), 'P'||i, 'producto-'||i, 'PRODUCTO '||i, repeat('descripcion ', 40), ARRAY['https://a.co/'||i], (SELECT id FROM categories WHERE slug = 'cat-'||(1+i%48)), i*100, i*300, 3,
   (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,50000) i`);
 await db.query(`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), p.id, n||' DIAS', p.min_price*n, n FROM products p, generate_series(1,3) n`);
-const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('clave-de-carga', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
+const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('CARGA2345678', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
 // Un par de años de consultas: el panel debe abrir igual de rápido que el primer día
 await db.query(`INSERT INTO orders (id, code, idempotency_key, total, created_at)
   SELECT gen_random_uuid(), 'V'||lpad(i::text, 7, '0'), gen_random_uuid(), 1000, now() - i * interval '7 minutes' FROM generate_series(1,100000) i`);
@@ -60,7 +60,7 @@ try {
     if (i > 100) throw new Error('La API no arrancó');
     await new Promise((r) => setTimeout(r, 100));
   }
-  const login = await fetch(`${URL_}/auth/login`, { method: 'POST', headers: json, body: JSON.stringify({ email: 'carga@test.co', password: 'clave-de-carga' }) });
+  const login = await fetch(`${URL_}/auth/login`, { method: 'POST', headers: json, body: JSON.stringify({ code: 'CARGA2345678' }) });
   const cookie = login.headers.getSetCookie()[0].split(';')[0];
 
   const get = (path) => (req) => ({ ...req, method: 'GET', path: path(), headers: { ...req.headers, 'x-forwarded-for': ip() } });
@@ -93,7 +93,7 @@ try {
     busqueda: { connections: 50, p99: 500, requests: [{ setupRequest: get(search) }] },
     sesion: { connections: 50, p99: 250, requests: [{ setupRequest: (req) => ({ ...get(() => '/auth/me')(req), headers: { cookie, 'x-forwarded-for': ip() } }) }] },
     pedidos: { connections: 50, p99: 500, requests: [{ setupRequest: order }] },
-    login: { connections: 20, p99: 1500, requests: [{ setupRequest: (req) => ({ ...req, method: 'POST', path: '/auth/login', headers: { ...json, 'x-forwarded-for': ip() }, body: JSON.stringify({ email: 'carga@test.co', password: 'clave-de-carga' }) }) }] },
+    login: { connections: 20, p99: 1500, requests: [{ setupRequest: (req) => ({ ...req, method: 'POST', path: '/auth/login', headers: { ...json, 'x-forwarded-for': ip() }, body: JSON.stringify({ code: 'CARGA2345678' }) }) }] },
     // Robots con direcciones que no existen: ninguna puede quedar guardada ni frenar a los demás
     inventado: { connections: 100, p99: 800, missing: true, requests: [{ setupRequest: get(() => `/catalog/products/no-existe-${n(1e9)}`) }, { setupRequest: get(() => `/catalog/products?page=${n(9000) + 900}`) }] },
     panel: { connections: 5, p99: 1500, requests: ['/admin/dashboard', '/admin/orders?page=3', '/admin/orders?period=MONTH', '/admin/orders/trend?by=MONTH', '/admin/catalog/products', '/admin/referrals', '/admin/training/stats', '/admin/orders?q=V0050123', '/admin/orders?q=producto%201234'].map((path) => ({ setupRequest: (req) => ({ ...req, method: 'GET', path, headers: { cookie, 'x-forwarded-for': ip() } }) })) },

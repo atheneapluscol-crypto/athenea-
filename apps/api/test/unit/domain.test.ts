@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contracts';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl } from '../../src/modules/media/signing.js';
-import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
+import { hashCode, matches } from '../../src/modules/identity/access-code.js';
 import { since, trendRange } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/message.js';
 import { CONTENT } from '@athenea/contracts/contenido';
@@ -36,11 +36,12 @@ describe('mensaje de una consulta', () => {
   });
 });
 
-describe('contraseñas', () => {
-  it('verifica, rechaza y no confunde una cuenta inexistente', async () => {
-    const stored = await hashPassword('correcta');
+describe('código de acceso', () => {
+  it('verifica, rechaza, y lo que no tiene forma de código ni se compara', async () => {
+    const stored = await hashCode('PRBA2345WXYZ');
     expect(stored).toMatch(/^\$argon2id\$/);
-    expect(await Promise.all([verifyPassword(stored, 'correcta'), verifyPassword(stored, 'otra'), verifyPassword(undefined, 'cuenta-inexistente')])).toEqual([true, false, false]);
+    expect(await Promise.all([matches(stored, 'PRBA2345WXYZ'), matches(stored, 'PRBA2345WXYA'), matches(undefined, 'PRBA2345WXYZ')])).toEqual([true, false, false]);
+    expect(await matches(await hashCode('corto'), 'corto')).toBe(false);
   });
 });
 
