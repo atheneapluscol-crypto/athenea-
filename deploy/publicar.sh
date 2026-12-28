@@ -4,6 +4,8 @@ set -eu
 cd "$(dirname "$0")"
 exec 9> /var/lock/athenea-publicar; flock 9
 say() { echo "[$(date +%T)] $*"; }
+# De a una. nginx tarda hasta 5 s en saber dónde quedó la copia nueva: hasta entonces no se toca la otra
+swap() { for copy in "$@"; do docker compose up -d --no-deps --wait "$copy"; sleep 6; done; }
 version=$(git rev-parse --short HEAD)
 
 for image in api web; do docker image inspect "athenea-$image" >/dev/null 2>&1 && docker tag "athenea-$image" "athenea-$image:anterior"; done
@@ -22,11 +24,11 @@ docker compose up -d --wait postgres redis
 docker compose exec -T postgres pg_dump -U athenea -Fc athenea > respaldos/en-camino && mv respaldos/en-camino "respaldos/antes-de-$version.dump"
 docker compose run --rm --no-deps migrate > /tmp/migrate.txt 2>&1 || { cat /tmp/migrate.txt; exit 1; }
 say 'Base al día'
-for copy in api1 api2 worker; do docker compose up -d --no-deps --wait "$copy"; done
+swap api1 api2 worker
 say 'API nueva'
 # La web se compila preguntándole a la API nueva; mientras tanto atiende la anterior
 docker compose build --quiet web1
-for copy in web1 web2; do docker compose up -d --no-deps --wait "$copy"; done
+swap web1 web2
 say 'Web nueva'
 docker compose up -d --wait --remove-orphans
 # Con un error en su configuración, `-t` lo dice y sigue atendiendo con la que tenía
