@@ -1,19 +1,15 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import writeExcel from 'write-excel-file/node';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma.service.js';
-import { CatalogWriteService, pathKey, type BulkColumns, type BulkProduct } from '../catalog/index.js';
-import { DEFAULT_VARIANT, HEADERS, STATUS_LABELS, parseTable, readTable } from './parse.js';
+import { pathKey } from '../../platform/text.js';
+import { CatalogWriteService, type BulkColumns, type BulkProduct } from '../catalog/index.js';
+import { inThread, type Reading } from './sheets.js';
 
 export const IMPORT_QUEUE = 'catalog-import';
 const QUEUE_TIMEOUT_MS = 3000;
 const asJson = (value: unknown) => value as Prisma.InputJsonValue;
-const STATUS_NAMES = Object.fromEntries(Object.entries(STATUS_LABELS).map(([es, en]) => [en, es]));
-/** Un texto que empieza por = + - @ podría ejecutarse como fórmula en Excel; como celda de texto es inerte. */
-const sheet = (rows: (string | number | null)[][]) =>
-  writeExcel([HEADERS.map((value) => ({ value, fontWeight: 'bold' as const })), ...rows.map((r) => r.map((value) => (value === null ? null : typeof value === 'number' ? { value, type: Number } : { value, type: String })))]).toBuffer();
 
 @Injectable()
 export class ImportsService {
@@ -27,20 +23,23 @@ export class ImportsService {
   /** Lee y valida, sin tocar el catálogo. El dueño revisa el resumen y confirma. */
   async preview(file: Buffer, fileName: string, userId: string) {
     if (!/\.(xlsx|csv)$/i.test(fileName)) throw new BadRequestException('Sube un archivo .xlsx o .csv');
-    const table = await readTable(file, fileName).catch(() => { throw new BadRequestException('No se pudo leer el archivo. ¿Está dañado o protegido?'); });
-    const { products, columns, errors, rows } = parseTable(table);
-    const [known, paths] = await Promise.all([this.catalog.knownSkus(products.map((p) => p.sku)), this.catalog.categoryPaths()]);
-    const newCategories = new Set(products.filter((p) => p.categoryPath.length && !paths.has(pathKey(p.categoryPath))).map((p) => p.categoryPath.join(' > ')));
-    const updated = products.filter((p) => known.has(p.sku)).length;
-    const job = await this.db.importJob.create({
-      data: {
-        fileName: fileName.slice(0, 200), createdBy: userId, status: errors.length ? 'INVALID' : 'READY',
-        payload: asJson(errors.length ? {} : { products, columns }), errors: asJson(errors),
-        summary: { rows, products: products.length, created: products.length - updated, updated, newCategories: [...newCategories].slice(0, 100) },
-      },
-      omit: { payload: true },
-    });
-    return job;
+    const read = await inThread<Reading>({ do: 'read', file, name: fileName });
+    if (read.unreadable) throw new BadRequestException('No se pudo leer el archivo. ¿Está dañado o protegido?');
+    const { rows, errors, skus, paths, payload } = read;
+    const [updated, known] = await Promise.all([this.catalog.countKnown(skus), this.catalog.categoryPaths()]);
+    const newCategories = paths.filter((path) => !known.has(pathKey(path))).map((path) => path.join(' > '));
+    return this.db.$transaction(async (tx) => {
+      const job = await tx.importJob.create({
+        data: {
+          fileName: fileName.slice(0, 200), createdBy: userId, status: errors.length ? 'INVALID' : 'READY', payload: {}, errors: asJson(errors),
+          summary: { rows, products: skus.length, created: skus.length - updated, updated, newCategories: newCategories.slice(0, 100) },
+        },
+        omit: { payload: true },
+      });
+      // Ya viene en texto: son decenas de MB que este proceso no tiene por qué armar de nuevo
+      await tx.$executeRaw`UPDATE import_jobs SET payload = ${payload}::jsonb WHERE id = ${job.id}::uuid`;
+      return job;
+    }, { timeout: 30_000 });
   }
 
   async confirm(id: string) {
@@ -107,7 +106,7 @@ export class ImportsService {
   }
 
   template() {
-    return sheet([
+    return this.sheet([
       ['NETFLIX-PANTALLA', 'NETFLIX PANTALLA', 'SERVICIOS DIGITALES > STREAMING', 'Descripción del producto', 'DURACIÓN', '30 DIAS', 15000, 'https://ejemplo.com/imagen.jpg', 'activo'],
       ['NETFLIX-PANTALLA', 'NETFLIX PANTALLA', 'SERVICIOS DIGITALES > STREAMING', 'Descripción del producto', 'DURACIÓN', '60 DIAS', 29000, 'https://ejemplo.com/imagen.jpg', 'activo'],
       ['HOTELES', 'HOTELES Y ALOJAMIENTO', 'VIAJES Y TURISMO', 'Sin precio aparece como "Consultar"', null, null, null, null, 'activo'],
@@ -115,10 +114,9 @@ export class ImportsService {
   }
 
   /** Mismo formato que la plantilla: exportar, editar en Excel y volver a subir. */
-  async export() {
-    const [paths, products] = await this.catalog.exportRows();
-    return sheet(products.flatMap((p) => p.variants.map((v) => [
-      p.sku, p.name, paths.get(p.categoryId) ?? '', p.description, p.optionName, v.label === DEFAULT_VARIANT ? null : v.label, v.price, p.imageUrls.join(' '), STATUS_NAMES[p.status] ?? 'activo',
-    ])));
+  export() { return this.sheet(() => this.catalog.exportRows()); }
+
+  private async sheet(rows: unknown[][] | (() => AsyncIterable<string>)) {
+    return Buffer.from(await inThread<Uint8Array>({ do: 'write' }, Array.isArray(rows) ? async function* () { yield JSON.stringify(rows); } : rows));
   }
 }

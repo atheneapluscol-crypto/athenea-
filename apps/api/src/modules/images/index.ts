@@ -30,7 +30,8 @@ export class ImagesWatcher implements OnApplicationBootstrap, OnModuleDestroy {
     if (now === this.seen && Date.now() - this.last < ANYWAY_EVERY_MS) return;
     // Se anota antes de revisar: lo que se guarde mientras tanto provoca otra vuelta
     this.seen = now; this.last = Date.now();
-    await this.images.sync().catch((error) => { this.seen = undefined; this.log.error(error); });
+    const { more } = await this.images.sync().catch((error) => { this.log.error(error); return { more: true }; });
+    if (more) this.seen = undefined;
   }
 }
 

@@ -3,6 +3,8 @@ import pg from 'pg';
 import { TEST_DB, WORKERS } from './env.js';
 
 export default async function setup() {
+  // Los Excel se leen en un hilo aparte, que corre el código compilado: que sea el de ahora
+  execFileSync('npx', ['swc', 'src', '-d', 'dist', '--strip-leading-paths', '-q']);
   const url = new URL(TEST_DB);
   const name = url.pathname.slice(1);
   // Este archivo borra la base: solo si es inequívocamente de pruebas

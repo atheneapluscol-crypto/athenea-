@@ -12,6 +12,7 @@ import { TasksModule } from './modules/tasks/index.js';
 import { TrainingModule } from './modules/training/index.js';
 import { CleanupService } from './platform/cleanup.service.js';
 import { ConfigModule, PlatformModule } from './platform/platform.module.js';
+import { WarmerService } from './platform/warmer.service.js';
 
 const CORE = [ConfigModule, PlatformModule];
 
@@ -19,5 +20,5 @@ const CORE = [ConfigModule, PlatformModule];
 export class AppModule {}
 
 /** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */
-@Module({ imports: [...CORE, ImportsModule, ImagesModule], providers: [ImportsProcessor, ImagesWatcher, CleanupService] })
+@Module({ imports: [...CORE, ImportsModule, ImagesModule], providers: [ImportsProcessor, ImagesWatcher, CleanupService, WarmerService] })
 export class WorkerModule {}

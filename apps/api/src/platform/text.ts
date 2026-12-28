@@ -14,3 +14,5 @@ export const formatCop = (value: number | bigint) => `$ ${value.toString().repla
 // Sin 0/O ni 1/I/L: el código se dicta y se escribe a mano
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const shortCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+/** Compara rutas de categorías sin importar tildes, mayúsculas ni espacios de más. */
+export const pathKey = (path: string[]) => path.map(normalize).join('>');

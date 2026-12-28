@@ -9,4 +9,4 @@ sh publicar.sh
 docker compose run --rm --no-deps -e SEED_ADMIN_EMAIL=dueno@athenea.test -e SEED_ADMIN_PASSWORD=clave-de-prueba-e2e worker node dist/seed.js
 # Lo que se agregó por fuera del panel no avisó a nadie
 docker compose exec -T redis redis-cli flushdb >/dev/null
-docker compose restart api1 api2 web1 web2 >/dev/null 2>&1; docker compose up -d --wait >/dev/null 2>&1
+docker compose restart api1 api2 web1 web2 web3 >/dev/null 2>&1; docker compose up -d --wait >/dev/null 2>&1

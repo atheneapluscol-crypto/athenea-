@@ -49,7 +49,7 @@ class Counters {
 class NoCache {
   constructor(@Inject(NOTIFY_WEB) private readonly notifyWeb?: NotifyWeb) {}
   async json(_space: CacheSpace, _key: string, load: () => Promise<unknown>) { return JSON.stringify(await load()); }
-  async invalidate(space: CacheSpace) { this.notifyWeb?.(space); }
+  async invalidate(space: CacheSpace, tags: string[] = [space]) { if (tags.length) this.notifyWeb?.(tags); }
 }
 
 /** El almacén de archivos de Supabase, en la carpeta pública `media`. */

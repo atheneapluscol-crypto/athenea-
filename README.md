@@ -38,7 +38,8 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 ## Página pública
 
 - Portada, fichas, capacitaciones y textos legales se sirven ya hechos. Por eso **la API debe estar encendida al compilar la web**; si luego se cae, se sigue mostrando la última versión buena.
-- Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Con varias copias de la web, `WEB_URL` lleva todas, separadas por coma. Sin el aviso, un cambio puede tardar unos 5 minutos.
+- Cuando el dueño guarda algo, la API avisa a la web (`WEB_URL` y `WEB_SERVER_KEY` en `apps/api/.env`, la misma clave en `apps/web/.env.local`) y el cambio sale en la siguiente visita. Con varias copias de la web, `WEB_URL` lleva todas, separadas por coma. El aviso dice qué páginas cambian (`catalogTag`): un precio rehace su ficha y las listas donde sale, no todo el catálogo. En producción la web además pregunta cada 5 segundos, por si se perdió uno.
+- Las páginas ya hechas se guardan en disco (`apps/web/paginas.mjs`, `PAGES_DIR`) y las comparten todas las copias. El proceso de tareas las deja listas de antemano recorriendo el mapa del sitio (`warmer.service.ts`): unos 40 minutos para 50.000 productos después de publicar.
 - Los textos de la página (portada, contacto, líneas de WhatsApp, Telegram y Discord, preguntas, gestiones y legales) no están en el panel: los cambia quien desarrolla con `deploy/contenido.mjs`, que los baja a un archivo JSON y sube solo lo que cambió. `PROBAR=1` dice qué cambiaría sin tocar nada. La sección del fundador es la excepción: su texto y su foto están en el código (`components/site/founder.tsx`).
 - Al publicar una versión, primero la API (con `prisma migrate deploy`) y luego la web, siempre con `npm run build`: así ninguna arranca con respuestas guardadas por la versión anterior.
 - Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
@@ -82,7 +83,7 @@ docker compose build web1
 docker compose up -d
 ```
 
-Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A mano es lo mismo: `git push servidor main` y allá `sh publicar.sh`. Guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior.
+Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A mano es lo mismo: `git push servidor main` y allá `sh publicar.sh`. Guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`).
 
 **Sin dominio todavía**, se deja `COMPOSE_PROFILES` vacío, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
@@ -140,7 +141,9 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | Redis caído o trabado | Nada: la API responde de memoria y de la base | Solo |
 | Postgres caído o trabado | Todo lo ya visitado. Una página que nadie había abierto muestra la de espera | Solo |
 | API caída o trabada | Igual. Una búsqueda nueva ofrece escribir por chat | Hay dos copias. A la trabada la cierra su chequeo de salud en cerca de un minuto, y Docker la levanta |
-| Web caída o trabada | nginx sigue mostrando la última versión buena | Igual, con dos copias |
+| Web caída o trabada | nginx sigue mostrando la última versión buena | Igual, con tres copias |
+| Todas las copias demoradas a la vez, por exceso de gente | Más lento, pero responde: a ninguna se la da por muerta | Primero se suelta lo que el navegador adelanta por si acaso |
+| La web estaba apagada cuando el dueño guardó un cambio | El cambio, al volver | La API anota qué cambió y la web lo pregunta |
 | El sitio de donde venía una foto desaparece | Nada: la copia es nuestra | |
 | Una foto no llega al navegador | Se vuelve a pedir sola, 3 veces | También al volver el internet |
 | Avalancha a la misma página | Nada: nginx la pide una vez cada 2 s y la reparte | |
@@ -198,7 +201,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 - Lo que sea del panel va en `/admin/…` o `/auth/…`: por eso queda solo en su dominio. `test/integration/puertas.test.ts` recorre todas las rutas y lo exige.
 - Los precios son pesos enteros; `null` es "Consultar". El servidor nunca confía en precios del navegador.
 - Lo que un visitante puede inventar (búsquedas, páginas) se guarda en la caché solo con tope: `{ local: true }`.
-- Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché.
+- Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché. En el catálogo, `write()` ya lo hace, y dice qué páginas.
 - En una carga masiva, las filas de un SKU son la lista completa de sus variantes: las que no estén se eliminan.
 - Detrás de un proxy o CDN define `TRUSTED_PROXIES`; si no, todos los usuarios comparten un mismo límite.
 

@@ -17,5 +17,5 @@ export function listingUrl({ category, q, sort = 'default', page = 1 }: Listing)
   return sort === 'default' && page === 1 ? base : `${base}/${SORTS[sort].slug}/${page}`;
 }
 
-/** Un número de página bien escrito; si no, null. */
-export const pageFrom = (text: string) => (/^[1-9]\d{0,2}$/.test(text) ? Number(text) : null);
+/** Un número de página bien escrito; si no, null. Hasta 9.999: 50.000 productos son más de 2.000 páginas. */
+export const pageFrom = (text: string) => (/^[1-9]\d{0,3}$/.test(text) ? Number(text) : null);

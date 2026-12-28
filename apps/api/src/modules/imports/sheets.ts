@@ -1,0 +1,31 @@
+import { Worker } from 'node:worker_threads';
+import { PayloadTooLargeException } from '@nestjs/common';
+import type { RowError } from './parse.js';
+
+export type SheetTask = { do: 'read'; file: Uint8Array; name: string } | { do: 'write' };
+export type Reading = { unreadable: true } | { unreadable: false; rows: number; errors: RowError[]; skus: string[]; paths: string[][]; payload: string };
+
+/** En las pruebas corre el ya compilado: un hilo no pasa por el traductor de Vitest. */
+const FILE = new URL('./sheet.worker.js', import.meta.url.replace(/\/src\/(modules\/.*\.ts)$/, '/dist/$1'));
+let turn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Leer o armar un Excel de miles de filas ocupa el procesador varios segundos. En un hilo aparte nadie más espera,
+ * y si se queda sin memoria muere ese hilo y no la API. De a uno: dos a la vez no caben en este proceso.
+ */
+export function inThread<T>(task: SheetTask, chunks: () => AsyncIterable<string> = async function* () {}): Promise<T> {
+  const mine = turn.catch(() => undefined).then(() => run<T>(task, chunks()));
+  turn = mine;
+  return mine;
+}
+
+async function run<T>(task: SheetTask, chunks: AsyncIterable<string>): Promise<T> {
+  const thread = new Worker(FILE, { workerData: task, resourceLimits: { maxOldGenerationSizeMb: 900 } });
+  const answer = new Promise<T>((resolve, reject) => { thread.once('message', resolve); thread.once('error', reject); thread.once('exit', () => reject(new Error('El hilo terminó sin responder'))); });
+  answer.catch(() => undefined);
+  try {
+    for await (const chunk of chunks) thread.postMessage(chunk);
+    if (task.do === 'write') thread.postMessage('');
+    return await answer.catch((error: NodeJS.ErrnoException) => { throw error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new PayloadTooLargeException('El archivo tiene demasiado contenido. Divídelo en varios.') : error; });
+  } finally { await thread.terminate(); }
+}

@@ -30,7 +30,7 @@ export async function setUp(app: NestFastifyApplication, redis?: Redis): Promise
 
   await app.register(helmet);
   await app.register(cookie);
-  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 } });
+  await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 0 } });
   await app.register(etag);
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', ...(redis ? { redis } : {}), skipOnError: true,

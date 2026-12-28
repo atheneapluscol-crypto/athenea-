@@ -16,6 +16,8 @@ const intParam = (def: number, max: number) => z.coerce.number().int().min(1).ma
 const Slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(160);
 
 export const Paging = z.object({ page: intParam(1, 10_000), pageSize: intParam(24, 100) });
+/** Cómo se llama cada pieza guardada del catálogo. Al cambiar algo, la API dice cuáles y la web rehace solo esas páginas; `catalog` a secas son todas. */
+export const catalogTag = { tree: 'catalog:arbol', list: (category = '') => `catalog:en:${category}`, product: (slug: string) => `catalog:p:${slug}` };
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
 
 // ---------- Cuentas del panel ----------

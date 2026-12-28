@@ -1,5 +1,5 @@
 /** Aparte del resto y sin zod: lo usa el navegador, que no debe descargar las validaciones. */
-const WIDTHS = [160, 320, 640, 960, 1280, 1920];
+const WIDTHS = [160, 320, 480, 640, 960, 1280, 1920];
 
 /** Anchos en los que se guarda una imagen: nunca más grande que la original. */
 export function imageWidths(width: number): number[] {

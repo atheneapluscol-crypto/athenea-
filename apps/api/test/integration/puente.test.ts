@@ -9,8 +9,8 @@ afterAll(() => h.app.close());
 
 const web = globSync('../web/src/**/*.{ts,tsx}').map((file) => ({ file, code: readFileSync(file, 'utf8') }));
 const API = /['"`](?:\/api)?(\/(?:admin|auth|catalog|orders|referrals|site|training)(?:\/(?:\$\{[^}]*\}|[\w:-]+))*)(?=['"`?]|\$\{)/g;
-/** Los textos se suben con un guion (`deploy/contenido.mjs`), la foto es una dirección que da la sesión, y la salud la mira el servidor. */
-const NOT_FROM_WEB = new Set(['PUT /admin/site/:key', 'GET /auth/photo', 'GET /health/live', 'GET /health/ready']);
+/** Los textos se suben con un guion (`deploy/contenido.mjs`), la foto es una dirección que da la sesión, la salud la mira el servidor, y los cambios los pregunta `paginas.mjs`. */
+const NOT_FROM_WEB = new Set(['GET /cambios', 'PUT /admin/site/:key', 'GET /auth/photo', 'GET /health/live', 'GET /health/ready']);
 
 it('cada dirección que usa la web existe en la API, y no hay rutas que nadie use', () => {
   const routes = h.routes(), fits = (path: string, used: string) => new RegExp(`^${path.replace(/:\w+/g, '(?:[^/]+)')}$`).test(used);

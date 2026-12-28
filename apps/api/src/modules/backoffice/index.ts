@@ -1,9 +1,11 @@
-import { Controller, Get, Inject, Injectable, Logger, Module, ServiceUnavailableException, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
+import { Controller, Get, Headers, Inject, Injectable, Logger, Module, NotFoundException, Query, ServiceUnavailableException, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import type { Redis } from 'ioredis';
 import { mergeMap } from 'rxjs';
-import { REDIS } from '../../platform/cache.service.js';
-import { Access, type Req } from '../../platform/http.js';
+import { z } from 'zod';
+import { CacheService, REDIS } from '../../platform/cache.service.js';
+import { CONFIG, type ConfigValues } from '../../platform/config.js';
+import { Access, zod, type Req } from '../../platform/http.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { OrdersModule, OrdersService } from '../orders/index.js';
 
@@ -49,6 +51,16 @@ class BackofficeController {
   }
 }
 
+/** Lo que la web pregunta cada pocos segundos: qué páginas guardadas ya no sirven. Solo para ella. */
+@Controller('cambios') @Access('public')
+class ChangesController {
+  constructor(private readonly cache: CacheService, @Inject(CONFIG) private readonly config: ConfigValues) {}
+  @Get() changes(@Headers('x-web-key') key: string | undefined, @Query('desde', zod(z.coerce.number().int().min(0).default(0))) since: number) {
+    if (!this.config.WEB_SERVER_KEY || key !== this.config.WEB_SERVER_KEY) throw new NotFoundException('No encontrado');
+    return this.cache.changes(since);
+  }
+}
+
 /** Quien pregunta por la salud no puede quedarse esperando: tardar también es estar mal. */
 const answers = (check: Promise<unknown>) => Promise.race([check.then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), 1_500).unref())]);
 
@@ -67,5 +79,5 @@ class HealthController {
   }
 }
 
-@Module({ imports: [OrdersModule], controllers: [BackofficeController, HealthController], providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }] })
+@Module({ imports: [OrdersModule], controllers: [BackofficeController, ChangesController, HealthController], providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }] })
 export class BackofficeModule {}

@@ -13,9 +13,9 @@ import { SITE_URL } from '@/lib/env';
 import { priceRange } from '@/lib/format';
 import { optionsLine, productName } from '@/lib/product';
 import { shared } from '@/lib/picture';
-import { getProduct, getProducts } from '@/lib/public-api';
+import { getProduct, getRelated } from '@/lib/public-api';
 
-export const revalidate = 300;
+export const revalidate = 21600;
 /** Ninguno al compilar: cada ficha se genera en su primera visita y desde ahí se sirve ya hecha. */
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string }> };
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: Props) {
   const product = await getProduct(slug);
   if (!product) notFound();
   const { title, detail, full } = productName(product.name), category = sentenceCase(product.category.name);
-  const related = (await getProducts(new URLSearchParams({ category: product.category.slug, pageSize: '5', page: '1', sort: 'default' })))?.items.filter((p) => p.id !== product.id).slice(0, 4) ?? [];
+  const related = (await getRelated(product.category.slug)).filter((p) => p.id !== product.id).slice(0, 4);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured(product, full) }} />
@@ -84,7 +84,7 @@ export default async function ProductPage({ params }: Props) {
               <H2 inner id="parecidos">Más en {category}</H2>
               <Link href={`/categoria/${product.category.slug}`} className="group inline-flex items-center gap-2 font-medium text-brand underline-offset-4 hover:underline">Ver todo<Arrow /></Link>
             </div>
-            <ul className={`${SHELF} grid-cols-2 lg:grid-cols-4`}>{related.map((p) => <Card key={p.id} product={p} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 lg:grid-cols-4`}>{related.map((p) => <Card key={p.id} product={p} eager={false} />)}</ul>
           </Wrap>
         </section>
       ) : null}

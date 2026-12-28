@@ -11,7 +11,7 @@ import { shared } from '@/lib/picture';
 import { getCourse, getCourses, getLesson } from '@/lib/public-api';
 import { fills, lessonPath, upNext } from '@/lib/training';
 
-export const revalidate = 300;
+export const revalidate = 21600;
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string; pieza: string }> };
 

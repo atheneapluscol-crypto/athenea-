@@ -8,15 +8,16 @@ import { NoPhoto, Photo } from './parts';
 /** Rejilla de productos. Foto, nombre y precio comparten renglón con las tarjetas vecinas, sin huecos a mano. */
 export const SHELF = 'grid gap-x-3 gap-y-4 md:gap-x-5 md:gap-y-6';
 
-export function Card({ product, eager }: { product: ProductCard; eager?: boolean }) {
+export function Card({ product, eager }: { product: ProductCard; eager: boolean | 'soon' }) {
   const { title, detail } = productName(product.name);
   const { minPrice: min, maxPrice: max } = product;
   const days = terms(product.options), options = days ? '' : optionsLine(product.options);
   return (
     <li className="row-span-3 grid grid-rows-subgrid gap-y-0">
-      <Link href={`/producto/${product.slug}`} className="card group row-span-3 grid grid-rows-subgrid gap-y-0 rounded-[1.375rem] border border-line bg-white p-1.5 sm:p-2">
+      {/* Sin adelantar la ficha: son 24 por lista, casi nadie abre más de una, y al tocarla llega en un solo viaje */}
+      <Link href={`/producto/${product.slug}`} prefetch={false} className="card group row-span-3 grid grid-rows-subgrid gap-y-0 rounded-[1.375rem] border border-line bg-white p-1.5 sm:p-2">
         <span className="relative block aspect-square overflow-hidden rounded-2xl bg-night">
-          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} upTo={640} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, 50vw" /> : <NoPhoto category={product.category.name} />}
+          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} upTo={640} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, calc(50vw - 2.375rem)" /> : <NoPhoto category={product.category.name} />}
         </span>
         <span className="block px-2 pt-3 sm:px-2.5 sm:pt-4">
           <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand">{title}</span>

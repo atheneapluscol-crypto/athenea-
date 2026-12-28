@@ -1,5 +1,5 @@
 import { InjectQueue, OnWorkerEvent, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
-import { BadRequestException, Controller, Get, Header, HttpCode, Module, Param, Post, Req as Request, StreamableFile, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, HttpCode, Module, Param, PayloadTooLargeException, Post, Req as Request, StreamableFile, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import { storable, type SessionUser } from '@athenea/contracts';
 import type { Job, Queue } from 'bullmq';
 import { Access, CurrentUser, uuid, type Req } from '../../platform/http.js';
@@ -21,7 +21,10 @@ class ImportsController {
   async upload(@Request() req: Req, @CurrentUser() user: SessionUser) {
     const file = req.isMultipart() ? await req.file().catch(() => undefined) : undefined;
     if (!file) throw new BadRequestException('Adjunta un archivo .xlsx o .csv');
-    return this.imports.preview(await file.toBuffer(), storable(file.filename), user.id);
+    const content = await file.toBuffer();
+    // Si el tope cae en el último trozo, el archivo llega recortado y sin error: faltarían productos sin que nadie lo note
+    if (file.file.truncated) throw new PayloadTooLargeException('El archivo pesa demasiado. Divídelo en varios.');
+    return this.imports.preview(content, storable(file.filename), user.id);
   }
   @Post(':id/confirm') @HttpCode(202) confirm(@Param('id', uuid) id: string) { return this.imports.confirm(id); }
 }

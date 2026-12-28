@@ -51,11 +51,11 @@ export function Search({ action, label, className = '', children, ...input }: { 
 }
 
 /**
- * Una foto que llena su espacio. `eager`: a la vista al llegar. `upTo`: el ancho más grande que hace falta ahí.
+ * Una foto que llena su espacio. `eager`: a la vista al llegar; `soon`: todavía no, pero enseguida. `upTo`: el ancho más grande que hace falta ahí.
  * Las eager van en un <picture>: sin él, React descarga las fotos de cada página que apenas se adelanta, aunque nadie la abra.
  */
-export function Photo({ src, alt, sizes, upTo, className = '', eager }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean }) {
-  const img = <img {...picture(src, sizes, upTo)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />;
+export function Photo({ src, alt, sizes, upTo, className = '', eager }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean | 'soon' }) {
+  const img = <img {...picture(src, sizes, upTo)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager === true ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />;
   return eager ? <picture className="contents">{img}</picture> : img;
 }
 

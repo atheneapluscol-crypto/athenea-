@@ -15,8 +15,8 @@ import { picture } from '@/lib/picture';
 import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
 import { courseMeta } from '@/lib/training';
 
-// La portada se sirve ya hecha y se rehace, como mucho, cada 5 minutos: si el dueño guarda algo, la API avisa y es al instante
-export const revalidate = 300;
+// Se sirve ya hecha. Si el dueño guarda algo, la API avisa y se rehace al instante; si no, cada seis horas. Igual en todas las páginas
+export const revalidate = 21600;
 export const metadata: Metadata = {
   title: { absolute: 'ATHENEA+ Distribuidores' }, alternates: { canonical: '/' },
   description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por chat y capacítate gratis.',

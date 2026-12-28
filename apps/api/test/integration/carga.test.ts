@@ -79,8 +79,23 @@ describe('carga masiva', () => {
     const { cookie } = await h.admin();
     expect((await h.upload('/admin/imports', cookie, 'a.exe', 'x')).status).toBe(400);
     expect((await h.upload('/admin/imports', cookie, 'a.xlsx', 'no soy excel')).status).toBe(400);
-    expect((await h.upload('/admin/imports', cookie, 'a.csv', Buffer.alloc(11 * 1024 * 1024, 'a'))).status).toBe(413);
+    // Aunque solo se pase por unos bytes: recortado, le faltarían productos y nadie lo notaría
+    for (const extra of [10, 1024 * 1024]) expect((await h.upload('/admin/imports', cookie, 'a.csv', HEAD + 'N1;A;B;;1;\n'.repeat(1) + 'x'.repeat(20 * 1024 * 1024 + extra))).status, String(extra)).toBe(413);
+    expect(await h.db.importJob.count()).toBe(0);
   });
+  it('un catálogo de 12.000 productos y 36.000 filas entra, sale en Excel y vuelve a entrar igual, sin hacer esperar a nadie', async () => {
+    const admin = await h.admin();
+    const rows = Array.from({ length: 12_000 }, (_, i) => ['30 DIAS', '60 DIAS', '90 DIAS'].map((v, n) => `P${i};PRODUCTO ${i};LINEA ${i % 9} > SECCION ${i % 60};${v};${1000 * (n + 1)};Texto`)).flat();
+    let worst = 0, busy = true;
+    const visits = (async () => { while (busy) { const t = performance.now(); await h.call('GET', '/health/live'); worst = Math.max(worst, performance.now() - t); await new Promise((r) => setTimeout(r, 5)); } })();
+    const { body } = await upload(HEAD + rows.join('\n'), admin.cookie);
+    expect(body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 12_000 } });
+    await h.db.importJob.update({ where: { id: body.id }, data: { status: 'QUEUED' } }); await apply(body.id);
+    const file = await h.call('GET', '/admin/imports/export', { cookie: admin.cookie });
+    expect((await h.upload('/admin/imports', admin.cookie, 'p.xlsx', file.raw)).body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 0, updated: 12_000, newCategories: [] } });
+    busy = false; await visits;
+    expect(worst).toBeLessThan(1_000);
+  }, 60_000);
   it('el proceso de tareas retoma al arrancar lo que quedó a medias', async () => {
     const admin = await h.admin();
     const { body } = await upload(`${HEAD}N1;A;NUEVA;;1000;`, admin.cookie);

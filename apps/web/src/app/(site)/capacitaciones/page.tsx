@@ -6,7 +6,7 @@ import { Live } from '@/components/site/live';
 import { PageHead, siteButton, Wrap } from '@/components/site/parts';
 import { getCourses, getLive } from '@/lib/public-api';
 
-export const revalidate = 300;
+export const revalidate = 21600;
 export const metadata: Metadata = { title: 'Capacitaciones', alternates: { canonical: '/capacitaciones' }, description: 'Sesiones en línea, videos y guías gratis para aprender a vender los productos de ATHENEA+.' };
 
 export default async function CoursesPage() {

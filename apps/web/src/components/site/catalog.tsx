@@ -90,7 +90,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           </div>
 
           {result.items.length ? (
-            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3 || 'soon'} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-piece text-ink">{failed ? 'No pudimos buscar en este momento' : q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>

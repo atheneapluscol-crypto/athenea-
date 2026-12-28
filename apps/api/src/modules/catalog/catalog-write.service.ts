@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput } from '@athenea/contracts';
+import { catalogTag, type AdminProductQuery, type BulkProductPatch, type CategoryInput, type CategoryOrder, type ProductInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService, type Tx } from '../../platform/prisma.service.js';
-import { normalize, sha256, slugify } from '../../platform/text.js';
+import { normalize, pathKey, sha256, slugify } from '../../platform/text.js';
 import { ORDER_BY, searchWhere } from './catalog.service.js';
 import { createsCycle } from './tree.js';
 
@@ -15,7 +15,12 @@ export interface BulkProduct {
 /** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. */
 export type BulkColumns = Record<'description' | 'optionName' | 'imageUrls' | 'status', boolean>;
 
-const CHUNK = 1000;
+const CHUNK = 1000, EXPORT_CHUNK = 5000;
+/** Lo que se rehace en la web: solo el árbol, que va en todas las listas; o todo. */
+const TREE = { tags: [catalogTag.tree] }, EVERYTHING = {};
+type OnSale = { slug: string; categoryId: string };
+/** Solo lo publicado se ve en la web: editar borradores no obliga a rehacer nada. */
+const onSale = (tx: Tx, ids: string[]): Promise<OnSale[]> => tx.product.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { slug: true, categoryId: true } });
 /** Los cambios del catálogo van de a uno. A la vez podrían formar un ciclo de categorías que ninguno ve, o esperarse el uno al otro sin fin. */
 const takeTurn = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
 /** El sufijo sale del SKU: es estable y distingue productos con el mismo nombre. */
@@ -60,19 +65,18 @@ export class CatalogWriteService {
   async create(input: z.output<typeof ProductInput>) {
     const { variants, ...data } = input;
     const sku = input.sku ?? slugify(input.name).toUpperCase();
-    const id = await this.write(async (tx) => {
-      const product = await tx.product.create({
-        data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku) }, select: { id: true },
-      });
-      await this.setVariants(tx, [product.id], variants.map((v, position) => ({ ...v, position, product_id: product.id })));
-      return product.id;
+    const ids: string[] = [];
+    await this.write(ids, async (tx) => {
+      const { id } = await tx.product.create({ data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku) }, select: { id: true } });
+      ids.push(id);
+      await this.setVariants(tx, ids, variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
-    return this.get(id);
+    return this.get(ids[0]!);
   }
 
   async update(id: string, input: z.output<typeof ProductInput>) {
     const { variants, sku: newSku, ...data } = input;
-    await this.write(async (tx) => {
+    await this.write([id], async (tx) => {
       const current = await tx.product.findUniqueOrThrow({ where: { id }, select: { sku: true } });
       const sku = newSku ?? current.sku;
       // El slug no cambia: los enlaces compartidos por WhatsApp y Google siguen sirviendo
@@ -82,10 +86,10 @@ export class CatalogWriteService {
     return this.get(id);
   }
 
-  async remove(id: string) { await this.write((tx) => tx.product.delete({ where: { id } })); }
+  async remove(id: string) { await this.write([id], (tx) => tx.product.delete({ where: { id } })); }
 
   async patchMany({ ids, status, categoryId, priceChangePercent }: z.output<typeof BulkProductPatch>) {
-    return this.write(async (tx) => {
+    return this.write(ids, async (tx) => {
       const { count } = await tx.product.updateMany({ where: { id: { in: ids } }, data: { status, categoryId } });
       if (priceChangePercent) {
         const factor = 1 + priceChangePercent / 100;
@@ -110,7 +114,7 @@ export class CatalogWriteService {
   }
 
   createCategory({ slug, ...data }: z.output<typeof CategoryInput>) {
-    return this.write(async (tx) => {
+    return this.write(TREE, async (tx) => {
       // "Hogar" puede existir en dos líneas: la segunda dirección lleva también el nombre de la suya
       const own = slug ?? slugify(data.name);
       const taken = !slug && data.parentId ? await tx.category.findUnique({ where: { slug: own }, select: { id: true } }) : null;
@@ -121,7 +125,7 @@ export class CatalogWriteService {
 
   /** Todo o nada: ordenar o mudar varias nunca deja el árbol a medias. */
   async orderCategories({ parentId, ids }: z.output<typeof CategoryOrder>) {
-    await this.write(async (tx) => {
+    await this.write(TREE, async (tx) => {
       const parents = new Map((await tx.category.findMany({ select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
       if (ids.some((id) => !parents.has(id)) || (parentId && !parents.has(parentId))) throw new NotFoundException('Una de las categorías ya no existe');
       if (ids.some((id) => createsCycle(parents, id, parentId))) throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
@@ -132,7 +136,7 @@ export class CatalogWriteService {
   }
 
   updateCategory(id: string, { slug, ...data }: z.output<typeof CategoryInput>) {
-    return this.write(async (tx) => {
+    return this.write(EVERYTHING, async (tx) => {
       const all = await tx.category.findMany({ select: { id: true, parentId: true } });
       if (createsCycle(new Map(all.map((c) => [c.id, c.parentId])), id, data.parentId)) {
         throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
@@ -145,7 +149,7 @@ export class CatalogWriteService {
     const used = await this.db.category.findUnique({ where: { id }, select: { _count: { select: { products: true, children: true } } } });
     if (!used) throw new NotFoundException('No encontrado');
     if (used._count.products || used._count.children) throw new ConflictException('Mueve primero sus productos y subcategorías');
-    await this.write((tx) => tx.category.delete({ where: { id } }));
+    await this.write(TREE, (tx) => tx.category.delete({ where: { id } }));
   }
 
   // ---- Carga masiva ----
@@ -178,19 +182,27 @@ export class CatalogWriteService {
     }
   }
 
-  published() { return this.cache.invalidate('catalog'); }
+  published(tags?: string[]) { return this.cache.invalidate('catalog', tags); }
 
   // ---- Imágenes ----
+  /** Primero las de lo último que se guardó; dentro de una misma carga, en el orden en que se ven. */
   async imageUrls() {
     const rows = await this.db.$queryRaw<{ url: string }[]>`
-      SELECT unnest(image_urls) AS url FROM products UNION SELECT image_url FROM categories WHERE image_url IS NOT NULL`;
+      SELECT url FROM (
+        SELECT unnest(image_urls) AS url, updated_at, position FROM products UNION ALL SELECT image_url, now(), 0 FROM categories WHERE image_url IS NOT NULL) all_of_them
+      GROUP BY url ORDER BY max(updated_at) DESC, min(position)`;
     return rows.map((r) => r.url);
   }
 
   /** Cambia cada enlace por el nuestro, sin tocar el orden ni lo que alguien haya editado mientras tanto. */
   async replaceImages(urls: Map<string, string>) {
     const map = JSON.stringify(Object.fromEntries(urls)), sources = [...urls.keys()];
-    await this.write(async (tx) => {
+    const [products, categories] = await Promise.all([
+      this.db.$queryRaw<{ id: string }[]>`SELECT id FROM products WHERE image_urls && ${sources}::text[] LIMIT ${CHUNK}`,
+      this.db.$queryRaw<{ id: string }[]>`SELECT id FROM categories WHERE image_url = ANY(${sources}::text[]) LIMIT 1`,
+    ]);
+    if (!products.length && !categories.length) return;
+    await this.write(categories.length || products.length === CHUNK ? EVERYTHING : products.map((p) => p.id), async (tx) => {
       await tx.$executeRaw`
         UPDATE products p SET image_urls = ARRAY(
           SELECT COALESCE(${map}::jsonb ->> u.url, u.url) FROM unnest(p.image_urls) WITH ORDINALITY AS u(url, n) ORDER BY u.n)
@@ -199,9 +211,10 @@ export class CatalogWriteService {
     });
   }
 
-  async knownSkus(skus: string[]) {
-    const rows = await this.db.product.findMany({ where: { sku: { in: skus } }, select: { sku: true } });
-    return new Set(rows.map((r) => r.sku));
+  /** Cuántos de estos ya existen. Van en un solo parámetro: la base no acepta decenas de miles sueltos. */
+  async countKnown(skus: string[]) {
+    const [row] = await this.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM products WHERE sku = ANY(${skus}::text[])`;
+    return row!.n;
   }
 
   /** Rutas "PADRE > HIJA" existentes, para avisar en la vista previa cuáles se crearían. */
@@ -209,11 +222,17 @@ export class CatalogWriteService {
     return pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).ids;
   }
 
-  exportRows() {
-    return Promise.all([
-      this.db.category.findMany({ select: { id: true, name: true, parentId: true } }).then((c) => pathIndex(c).labels),
-      this.db.product.findMany({ orderBy: ORDER_BY.default, include: { variants: { orderBy: { position: 'asc' } } } }),
-    ]);
+  /** Todo el catálogo, una fila por variante, de a pocos miles de productos y en texto: ni la base ni este proceso cargan con todo a la vez. */
+  async *exportRows(): AsyncGenerator<string> {
+    const labels = Object.fromEntries(pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).labels);
+    for (let at = 0; ; at += EXPORT_CHUNK) {
+      const [page] = await this.db.$queryRaw<{ rows: string | null }[]>`
+        SELECT json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status)
+                        ORDER BY p.position, p.id, v.position)::text AS rows
+        FROM (SELECT * FROM products ORDER BY position, id LIMIT ${EXPORT_CHUNK} OFFSET ${at}) p JOIN variants v ON v.product_id = p.id`;
+      if (!page?.rows) return;
+      yield page.rows;
+    }
   }
 
   private async ensureCategories(tx: Tx, paths: string[][]) {
@@ -258,15 +277,33 @@ export class CatalogWriteService {
       WHERE p.id = v.product_id`;
   }
 
-  private async write<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
-    const result = await this.db.$transaction(async (tx) => { await takeTurn(tx); return run(tx); });
-    await this.published();
+  /** `touched`: los productos que cambian, y de ahí sale qué páginas hay que rehacer; o directamente cuáles son. */
+  private async write<T>(touched: string[] | { tags?: string[] }, run: (tx: Tx) => Promise<T>): Promise<T> {
+    const { result, tags } = await this.db.$transaction(async (tx) => {
+      await takeTurn(tx);
+      if (!Array.isArray(touched)) return { result: await run(tx), tags: touched.tags };
+      const before = await onSale(tx, touched), result = await run(tx);
+      return { result, tags: await this.pagesOf(tx, before, await onSale(tx, touched)) };
+    });
+    await this.published(tags);
     return result;
   }
-}
 
-/** Compara rutas sin importar tildes, mayúsculas ni espacios de más. */
-export const pathKey = (path: string[]) => path.map(normalize).join('>');
+  /** La ficha de cada producto y las listas donde sale: la general, la de su categoría y las de arriba. El árbol, solo si cambia cuántos hay. */
+  private async pagesOf(tx: Tx, before: OnSale[], after: OnSale[]): Promise<string[]> {
+    const rows = [...before, ...after];
+    if (!rows.length) return [];
+    const categories = new Map((await tx.category.findMany({ select: { id: true, slug: true, parentId: true } })).map((c) => [c.id, c]));
+    const tags = new Set([catalogTag.list(), ...rows.map((r) => catalogTag.product(r.slug))]);
+    for (const start of new Set(rows.map((r) => r.categoryId))) {
+      const seen = new Set<string>();
+      for (let at = categories.get(start); at && !seen.has(at.id); at = at.parentId ? categories.get(at.parentId) : undefined) { seen.add(at.id); tags.add(catalogTag.list(at.slug)); }
+    }
+    const places = (list: OnSale[]) => list.map((r) => r.categoryId).toSorted().join();
+    if (places(before) !== places(after)) tags.add(catalogTag.tree);
+    return [...tags];
+  }
+}
 
 function pathIndex(categories: { id: string; name: string; parentId: string | null }[]) {
   const byId = new Map(categories.map((c) => [c.id, c]));

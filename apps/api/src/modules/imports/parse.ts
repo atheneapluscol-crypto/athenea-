@@ -1,13 +1,13 @@
 import { parse as parseCsv } from 'csv-parse/sync';
 import { readSheet } from 'read-excel-file/node';
 import { storable } from '@athenea/contracts';
-import { normalize, slugify } from '../../platform/text.js';
-import { pathKey, type BulkColumns, type BulkProduct } from '../catalog/index.js';
+import { normalize, pathKey, slugify } from '../../platform/text.js';
+import type { BulkColumns, BulkProduct } from '../catalog/index.js';
 
 export const HEADERS = ['sku', 'nombre', 'categoria', 'descripcion', 'opcion', 'variante', 'precio', 'imagenes', 'estado'] as const;
 type Header = (typeof HEADERS)[number];
 const REQUIRED: Header[] = ['nombre', 'categoria', 'precio'];
-export const MAX_ROWS = 20_000;
+export const MAX_ROWS = 150_000;
 const MAX_ERRORS = 200;
 export const DEFAULT_VARIANT = 'Único';
 export const STATUS_LABELS = { activo: 'ACTIVE', borrador: 'DRAFT', archivado: 'ARCHIVED' } as const;

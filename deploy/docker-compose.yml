@@ -1,5 +1,7 @@
 # Producción en un servidor. Ver "Publicar" en el README.
 name: athenea-prod
+# `cpu_shares`: con el procesador lleno, primero los pedidos y la base, después las páginas, y al final las tareas de fondo
+# y la compilación de una versión nueva, que pesa 1024 y ocurre en este mismo servidor
 x-app: &app
   init: true
   restart: always
@@ -11,7 +13,7 @@ x-api-env: &api-env
   REDIS_URL: redis://redis:6379/0
   WEB_ORIGINS: ${SITE_URL:?}
   PANEL_URL: ${PANEL_URL:?}
-  WEB_URL: http://web1:3100,http://web2:3100
+  WEB_URL: http://web1:3100,http://web2:3100,http://web3:3100
   WEB_SERVER_KEY: ${WEB_SERVER_KEY:?}
   # La red de Docker: ahí están nginx y la web
   TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
@@ -29,9 +31,12 @@ x-api-env: &api-env
 x-web: &web
   <<: *app
   image: athenea-web
-  environment: { API_URL: "http://api:4000", SITE_URL: "${SITE_URL}", WEB_SERVER_KEY: "${WEB_SERVER_KEY}", NODE_OPTIONS: "--max-old-space-size=768" }
+  environment: { API_URL: "http://api:4000", SITE_URL: "${SITE_URL}", WEB_SERVER_KEY: "${WEB_SERVER_KEY}", PAGES_DIR: /paginas, NODE_OPTIONS: "--max-old-space-size=768" }
+  # Las páginas ya hechas: lo que arma una copia les sirve a las demás, y sobrevive a un reinicio
+  volumes: ["hechas:/paginas"]
   depends_on: { api1: { condition: service_healthy } }
   mem_limit: 1200m
+  cpu_shares: 32768
   healthcheck: &health { test: [CMD, sh, /salud.sh, "http://127.0.0.1:3100/version"], interval: 10s, timeout: 6s, retries: 3, start_period: 20s }
 
 x-api: &api
@@ -41,7 +46,9 @@ x-api: &api
   environment: { <<: *api-env, NODE_OPTIONS: "--max-old-space-size=512" }
   volumes: ["media:/media:ro"]
   depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }
-  mem_limit: 768m
+  # Leer un Excel con todo el catálogo se lleva 1 GB durante unos segundos
+  mem_limit: 1800m
+  cpu_shares: 65536
   healthcheck: { <<: *health, test: [CMD, sh, /salud.sh, "http://127.0.0.1:4000/health/live"] }
 
 services:
@@ -54,8 +61,9 @@ services:
     # La carpeta, no el archivo: así `nginx -s reload` ve los cambios sin apagarse
     command: nginx -c /etc/nginx/athenea/nginx.conf -g "daemon off;"
     volumes: ["./nginx:/etc/nginx/athenea:ro", "media:/srv/media:ro", "paginas:/var/cache/nginx"]
-    depends_on: [web1, web2, api1, api2]
+    depends_on: [web1, web2, web3, api1, api2]
     mem_limit: 256m
+    cpu_shares: 65536
     healthcheck: { test: [CMD, wget, -q, -T, "4", -O, /dev/null, "http://127.0.0.1/figuras/star.svg"], interval: 10s, timeout: 6s, retries: 3 }
 
   # La salida a internet: el servidor llama a Cloudflare, y ningún puerto queda abierto. Los dos dominios se configuran allá
@@ -68,11 +76,13 @@ services:
     environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}" }
     depends_on: { nginx: { condition: service_healthy } }
     mem_limit: 128m
+    cpu_shares: 65536
 
   web1:
     <<: *web
     build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, args: { SITE_URL: "${SITE_URL}" } }
   web2: { <<: *web }
+  web3: { <<: *web }
 
   # Dos copias que se cambian de a una: nadie nota una versión nueva. Para los demás, cualquiera de las dos es `api`
   api1:
@@ -102,11 +112,15 @@ services:
     image: postgres:17-alpine
     restart: always
     logging: *logs
-    command: postgres -c shared_buffers=512MB -c effective_cache_size=1GB -c max_connections=100 -c idle_in_transaction_session_timeout=60s -c log_min_duration_statement=500
+    # Para un disco SSD y con la mitad de la memoria del servidor a la mano: el catálogo y los pedidos caben enteros
+    command: >-
+      postgres -c shared_buffers=2GB -c effective_cache_size=6GB -c work_mem=16MB -c maintenance_work_mem=256MB -c random_page_cost=1.1 -c effective_io_concurrency=200
+      -c jit=off -c max_wal_size=4GB -c max_connections=100 -c idle_in_transaction_session_timeout=60s -c log_min_duration_statement=500
     environment: { POSTGRES_USER: athenea, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: athenea }
     volumes: ["pgdata:/var/lib/postgresql/data"]
     shm_size: 256m
-    mem_limit: 1500m
+    mem_limit: 5g
+    cpu_shares: 65536
     stop_grace_period: 60s
     healthcheck: { test: [CMD-SHELL, "pg_isready -U athenea -h 127.0.0.1"], interval: 5s, timeout: 3s, retries: 20 }
 
@@ -117,6 +131,7 @@ services:
     command: redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes
     volumes: ["redisdata:/data"]
     mem_limit: 384m
+    cpu_shares: 65536
     healthcheck: { test: [CMD, redis-cli, ping], interval: 5s, timeout: 3s, retries: 20 }
 
   # Una copia de la base al día. No quita las viejas: eso lo decide quien administra. Cópialas también fuera del servidor
@@ -136,4 +151,4 @@ services:
           else echo "El respaldo falló, se reintenta en 10 minutos"; sleep 600; fi
         done
 
-volumes: { pgdata: {}, redisdata: {}, media: {}, paginas: {} }
+volumes: { pgdata: {}, redisdata: {}, media: {}, paginas: {}, hechas: {} }

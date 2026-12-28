@@ -40,6 +40,7 @@ COPY --from=build-web /app/node_modules node_modules
 COPY --from=build-web /app/packages packages
 COPY --from=build-web /app/apps/web apps/web
 COPY deploy/salud.sh /salud.sh
+RUN mkdir -p /paginas && chown node /paginas
 WORKDIR /app/apps/web
 USER node
 CMD ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3100", "--keepAliveTimeout", "75000"]

@@ -17,6 +17,28 @@ describe('catálogo', () => {
     expect(res.body.variants[0].id).toBe(product.variants.find((v: { label: string }) => v.label === '30 DIAS').id);
     expect((await list()).body.items[0]).toMatchObject({ name: 'NETFLIX 4K', minPrice: 9000, maxPrice: 9000 });
   });
+  it('cada cambio dice qué páginas rehacer, y ninguna de más', async () => {
+    const { category, admin, create, product } = await h.catalog(), put = (id: string, over: object) => h.call('PUT', `/admin/catalog/products/${id}`, { cookie: admin.cookie, body: { name: product.name, categoryId: category.id, status: 'ACTIVE', variants: [{ label: '30 DIAS', price: 9000 }], ...over } });
+    const line = await h.db.category.create({ data: { slug: 'digital', name: 'DIGITAL' } }); await h.db.category.update({ where: { id: category.id }, data: { parentId: line.id } });
+    const other = await h.db.category.create({ data: { slug: 'viajes', name: 'VIAJES' } });
+    const key = { 'x-web-key': process.env.WEB_SERVER_KEY! }, ficha = `catalog:p:${product.slug}`, streaming = ['catalog:en:', 'catalog:en:digital', 'catalog:en:streaming'];
+    /** Lo anotado por lo que se haga aquí, sin lo de antes. */
+    const marks = async (run: () => Promise<unknown>) => { await h.redis.del('cambios'); await run(); return (await h.call('GET', '/cambios?desde=0', { headers: key })).body.changes.map(([tag]: [string]) => tag).filter((t: string) => t !== 'inicio').toSorted(); };
+
+    expect(await marks(() => put(product.id, {})), 'un precio: su ficha y las listas donde sale').toEqual([...streaming, ficha]);
+    expect(await marks(() => put(product.id, { categoryId: other.id })), 'mudarlo: las de los dos lados, y cuántos hay en cada una').toEqual(['catalog:arbol', ...streaming, 'catalog:en:viajes', ficha]);
+    let draft!: { id: string; slug: string };
+    expect(await marks(async () => { draft = (await create({ name: 'OTRO', status: 'DRAFT' })).body; await h.call('PATCH', '/admin/catalog/products', { cookie: admin.cookie, body: { ids: [draft.id], priceChangePercent: 10 } }); }), 'un borrador no se ve').toEqual([]);
+    expect(await marks(() => h.call('PATCH', '/admin/catalog/products', { cookie: admin.cookie, body: { ids: [draft.id], status: 'ACTIVE' } })), 'publicarlo').toEqual(['catalog:arbol', ...streaming, `catalog:p:${draft.slug}`]);
+    expect(await marks(() => h.call('DELETE', `/admin/catalog/products/${draft.id}`, { cookie: admin.cookie })), 'borrarlo').toEqual(['catalog:arbol', ...streaming, `catalog:p:${draft.slug}`]);
+    expect(await marks(() => h.call('PUT', '/admin/catalog/categories/order', { cookie: admin.cookie, body: { parentId: null, ids: [other.id, line.id] } })), 'ordenar').toEqual(['catalog:arbol']);
+    expect(await marks(() => h.call('PUT', `/admin/catalog/categories/${other.id}`, { cookie: admin.cookie, body: { name: 'TURISMO', slug: 'viajes', parentId: null } })), 'cambiar una categoría').toEqual(['catalog']);
+    expect((await h.call('GET', '/cambios')).status, 'solo para la web').toBe(404);
+  });
+  it('las direcciones de todas las fichas, sin lo que no se ve', async () => {
+    const { create, product } = await h.catalog(); await create({ name: 'BORRADOR', status: 'DRAFT' });
+    expect([(await h.call('GET', '/catalog/slugs/0')).body, (await h.call('GET', '/catalog/slugs/1')).body, (await h.call('GET', '/catalog/slugs/x')).status]).toEqual([[product.slug], [], 400]);
+  });
   it('la tarjeta trae los plazos en orden y avisa si todo está agotado', async () => {
     const { create } = await h.catalog();
     const card = async (name: string, variants: object[]) => {

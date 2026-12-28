@@ -15,7 +15,7 @@ const photo = (width = 1254, height = 800) => sharp({ create: { width, height, c
 
 describe('tamaños de una imagen', () => {
   it('nunca la agranda y siempre guarda el más grande', () => {
-    expect(imageWidths(1254)).toEqual([160, 320, 640, 960, 1254]);
+    expect(imageWidths(1254)).toEqual([160, 320, 480, 640, 960, 1254]);
     expect(imageWidths(100)).toEqual([100]);
     expect(imageWidths(320)).toEqual([160, 320]);
     expect(imageWidths(6000).at(-1)).toBe(1920);
@@ -23,7 +23,7 @@ describe('tamaños de una imagen', () => {
   it('la dirección dice medidas y color, y la web la entiende', async () => {
     const { files } = await prepareImage(await photo().jpeg().toBuffer());
     const own = ownImage(`https://cdn.co/${files.at(-1)!.key}`)!;
-    expect(own).toMatchObject({ width: 1254, height: 800, widths: [160, 320, 640, 960, 1254] });
+    expect(own).toMatchObject({ width: 1254, height: 800, widths: [160, 320, 480, 640, 960, 1254] });
     expect(own.color).toMatch(/^#0[0-9a-f]{5}$/);
     expect(files.map((f) => f.key)).toContain(own.at(320).replace('https://cdn.co/', ''));
     const small = await sharp(files.find((f) => f.key.endsWith('/320.webp'))!.body).metadata();

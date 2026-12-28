@@ -14,9 +14,12 @@ export const DOWNLOAD = Symbol('DOWNLOAD');
 export const storageProvider = { provide: STORAGE, inject: [CONFIG], useFactory: (config: ConfigValues) => createStorage(config) };
 export const downloadProvider = { provide: DOWNLOAD, useValue: (url: string) => download(url) };
 
-const AT_ONCE = 2;
+/** El servidor le da a este proceso solo el procesador que a los demás les sobra. */
+const AT_ONCE = 3;
 /** Cada cuántas imágenes nuevas se publican. Una carga de miles va apareciendo; no espera a la última. */
-const BATCH = 20;
+const BATCH = 60;
+/** Y cada cuántas se vuelve a mirar qué falta: la foto que el dueño acaba de poner no espera detrás de otras 50.000. */
+const PER_PASS = 240;
 /** Espera antes de cada reintento, en minutos. Después de la última, una vez al día. */
 const RETRY_MINUTES = [1, 10, 60, 1440];
 
@@ -35,7 +38,7 @@ export class ImagesService {
   ) {}
 
   /** Deja al día todo lo pendiente. Dos procesos a la vez no repiten trabajo: el segundo se retira. */
-  async sync(): Promise<{ ready: number; failed: number }> {
+  async sync(): Promise<{ ready: number; failed: number; more?: boolean }> {
     if (!this.storage) return { ready: 0, failed: 0 };
     const [lock] = await this.db.$queryRaw<{ ok: boolean }[]>`
       INSERT INTO images (source, next_try_at, updated_at) VALUES ('lock', now() + interval '2 minutes', now())
@@ -47,11 +50,13 @@ export class ImagesService {
   private async run() {
     const linked = (await Promise.all([this.catalog.imageUrls(), this.training.imageUrls(), this.site.imageUrls()])).flat();
     const pending = [...new Set(linked)].filter((url) => !this.isOurs(url));
-    const known = new Map((await this.db.image.findMany({ where: { source: { in: pending } } })).map((i) => [i.source, i]));
+    // En un solo parámetro: la base no acepta decenas de miles sueltos
+    const rows = await this.db.$queryRaw<{ source: string; url: string | null; attempts: number; nextTryAt: Date | null }[]>`SELECT source, url, attempts, next_try_at AS "nextTryAt" FROM images WHERE source = ANY(${pending}::text[])`;
+    const known = new Map(rows.map((i) => [i.source, i]));
     const now = new Date(), done = new Map(pending.flatMap((url) => { const own = known.get(url)?.url; return own ? [[url, own] as const] : []; }));
     // Las que ya se habían traído (un Excel que se vuelve a subir, por ejemplo) se enlazan sin descargarlas otra vez
     await this.publish(done);
-    const wanted = pending.filter((url) => !done.has(url) && !((known.get(url)?.nextTryAt ?? now) > now));
+    const waiting = pending.filter((url) => !done.has(url) && !((known.get(url)?.nextTryAt ?? now) > now)), wanted = waiting.slice(0, PER_PASS);
     let ready = done.size, failed = 0;
     for (let i = 0; i < wanted.length; i += BATCH) {
       const batch = wanted.slice(i, i + BATCH), found = new Map<string, string>();
@@ -63,7 +68,7 @@ export class ImagesService {
       await this.db.image.update({ where: { source: 'lock' }, data: { nextTryAt: new Date(Date.now() + 120_000) } });
     }
     if (ready || failed) this.log.log(`Imágenes listas: ${ready}. Sin poder traer: ${failed}`);
-    return { ready, failed };
+    return { ready, failed, more: waiting.length > wanted.length };
   }
 
   private isOurs(url: string) { return url.startsWith(`${this.storage!.publicUrl}/`) && ownImage(url) !== null; }

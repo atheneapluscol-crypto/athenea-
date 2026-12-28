@@ -10,7 +10,7 @@ const OWN = 'https://cdn.co/img/0123456789abcdef-1254x800-0a1f3c/1254.webp', OTH
 describe('fotos', () => {
   it('la nuestra ofrece varios tamaños, ninguno más grande de lo que hace falta, y se ve su color mientras llega', () => {
     const { srcSet, src, style } = picture(OWN, '50vw', 640);
-    expect(srcSet!.split(', ').map((s) => s.split(' ')[1])).toEqual(['160w', '320w', '640w']);
+    expect(srcSet!.split(', ').map((s) => s.split(' ')[1])).toEqual(['160w', '320w', '480w', '640w']);
     expect(src).toMatch(/\/640\.webp$/);
     expect(style).toEqual({ backgroundColor: '#0a1f3c' });
     expect(picture(OWN, '100vw').src).toBe(OWN);
@@ -48,7 +48,7 @@ describe('las direcciones del catálogo', () => {
   });
   it('se leen de vuelta, y lo inventado no es una página', () => {
     for (const sort of Object.keys(SORTS) as Sort[]) expect(sortFrom(SORTS[sort].slug)).toBe(sort);
-    expect([sortFrom('otro'), sortFrom('price_asc'), pageFrom('3')]).toEqual([undefined, undefined, 3]);
+    expect([sortFrom('otro'), sortFrom('price_asc'), pageFrom('3'), pageFrom('2084')]).toEqual([undefined, undefined, 3, 2084]);
     for (const odd of ['0', '-1', '01', '2x', '99999', '', '1.5']) expect(pageFrom(odd), odd).toBeNull();
   });
 });

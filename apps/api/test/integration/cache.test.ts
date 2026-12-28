@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { NotFoundException } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CacheService, type NotifyWeb } from '../../src/platform/cache.service.js';
@@ -109,7 +110,7 @@ describe('Redis de verdad, con el cable cortado', () => {
 describe('avisar a la web', () => {
   const servers: Server[] = [];
   const web = async (heard: string[]) => {
-    const server = createServer((req, res) => { void redis.get('v:site').then((v) => { heard.push(`${req.method} ${req.url} ${req.headers['x-web-key']} v${v}`); res.end(); }); });
+    const server = createServer((req, res) => { void Promise.all([redis.get('v:site'), text(req)]).then(([v, body]) => { heard.push(`${req.method} ${req.url} ${body} ${req.headers['x-web-key']} v${v}`); res.end(); }); });
     servers.push(server); await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   };
@@ -117,9 +118,21 @@ describe('avisar a la web', () => {
   it('a cada copia, con el cambio ya hecho, y otra vez cuando ya lo saben todas; una web caída no estorba', async () => {
     const [one, two]: string[][] = [[], []], notify = createNotifyWeb([await web(one!), 'http://127.0.0.1:1', await web(two!)], 'clave');
     await cache('a', notify).invalidate('site');
-    const call = 'POST /actualizar?que=site clave v1';
+    const call = 'POST /actualizar ["site"] clave v1';
     await vi.waitFor(() => expect([one, two]).toEqual([[call], [call]]), { timeout: 700 });
     await vi.waitFor(() => expect([one, two]).toEqual([[call, call], [call, call]]), { timeout: 2_000 });
+  });
+  it('queda anotado qué cambió y cuándo, para la que estaba apagada; lo que nadie ve no se anota', async () => {
+    const c = cache(), start = Date.now(), first = await c.changes(0);
+    expect(first.changes).toEqual([['inicio', first.now]]);
+    await c.invalidate('catalog', ['catalog:p:netflix', 'catalog:en:']); await c.invalidate('site'); await c.invalidate('catalog', []);
+    const { now, changes } = await c.changes(first.now + 1);
+    expect(changes.map(([tag]) => tag).toSorted()).toEqual(['catalog:en:', 'catalog:p:netflix', 'site']);
+    // Con un segundo de más: lo que otra copia alcanzó a contestar con lo anterior también se rehace
+    for (const [, at] of changes) { expect(at).toBeGreaterThanOrEqual(start + 1_000); expect(at).toBeLessThanOrEqual(now + 1_000); }
+    // Con cientos de productos a la vez sale más barato rehacerlo todo
+    await c.invalidate('catalog', Array.from({ length: 301 }, (_, i) => `catalog:p:${i}`));
+    expect((await c.changes(now + 1)).changes.map(([tag]) => tag)).toContain('catalog');
   });
   it('sin clave o sin web no avisa', () => expect([createNotifyWeb(['http://web:3100'], undefined), createNotifyWeb([], 'clave')]).toEqual([undefined, undefined]));
 });

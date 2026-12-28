@@ -10,7 +10,7 @@ import { shared } from '@/lib/picture';
 import { getCourse } from '@/lib/public-api';
 import { courseMeta, fills, lessonPath } from '@/lib/training';
 
-export const revalidate = 300;
+export const revalidate = 21600;
 export const generateStaticParams = () => [];
 type Props = { params: Promise<{ slug: string }> };
 

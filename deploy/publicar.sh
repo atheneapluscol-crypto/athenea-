@@ -8,6 +8,14 @@ exec 9> /var/lock/athenea-publicar; flock 9
 say() { echo "[$(date +%T)] $*"; }
 # De a una. nginx tarda hasta 5 s en saber dónde quedó la copia nueva: hasta entonces no se toca la otra
 swap() { for copy in "$@"; do docker compose up -d --no-deps --wait "$copy"; sleep 6; done; }
+# Lo más visitado del día, ya hecho por una copia de la web nueva a la que no le llega nadie: quien entre durante el cambio no espera
+warm() {
+  { printf '/\n/catalogo\n'; docker compose logs --no-log-prefix --since 24h nginx 2>/dev/null | awk '$2 == 200 && $3 == "GET" && $4 ~ "^/(producto|categoria|catalogo|capacitaciones)/" { n[$4]++ } END { for (u in n) print n[u], u }' | sort -rn | head -4000 | cut -d' ' -f2; } > /tmp/visitado.txt
+  copy=$(docker compose run -d --rm --no-deps web1) || return 0
+  docker update --cpu-shares 1024 "$copy" >/dev/null
+  say "Web nueva: $(docker exec -i "$copy" node calentar.mjs < /tmp/visitado.txt)"
+  docker stop "$copy" >/dev/null
+}
 version=$(git rev-parse --short HEAD)
 
 for image in api web; do docker image inspect "athenea-$image" >/dev/null 2>&1 && docker tag "athenea-$image" "athenea-$image:anterior"; done
@@ -15,7 +23,7 @@ back() {
   trap - EXIT; say "FALLÓ $version: vuelve la versión anterior"
   for image in api web; do docker image inspect "athenea-$image:anterior" >/dev/null 2>&1 && docker tag "athenea-$image:anterior" "athenea-$image"; done
   # `--no-deps`: las migraciones no se devuelven. Por eso cada una debe servirle también a la versión de antes
-  for s in api1 api2 worker web1 web2; do docker compose up -d --no-deps --wait $s; done || say 'Tampoco arrancó la anterior: hay que mirar'
+  for s in api1 api2 worker web1 web2 web3; do docker compose up -d --no-deps --wait $s; done || say 'Tampoco arrancó la anterior: hay que mirar'
   exit 1
 }
 trap back EXIT
@@ -30,8 +38,9 @@ swap api1 api2 worker
 say 'API nueva'
 # La web se compila preguntándole a la API nueva; mientras tanto atiende la anterior
 docker compose build --quiet web1
-swap web1 web2
-say 'Web nueva'
+warm || true
+swap web1 web2 web3
+say 'Web cambiada'
 docker compose up -d --wait --remove-orphans
 # Con un error en su configuración, `-t` lo dice y sigue atendiendo con la que tenía
 docker compose exec -T nginx nginx -t -q -c /etc/nginx/athenea/nginx.conf
@@ -40,4 +49,6 @@ code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $(sed -n 's#^SITE_
 [ "$code" = 200 ] || { say "El catálogo respondió $code"; exit 1; }
 trap - EXIT
 docker image prune -f >/dev/null
+# Lo que Docker guarda para compilar más rápido crece con cada versión: con tope, o un día llena el disco
+docker builder prune -f --max-used-space 6gb >/dev/null 2>&1 || true
 say "Listo: $version"

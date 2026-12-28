@@ -46,18 +46,32 @@ it('cambia los enlaces de todo el sitio por copias propias, en su orden, y se ve
   await h.call('PUT', '/admin/site/hero', { cookie: admin.cookie, body: { ...SITE_DEFAULTS.hero, bannerUrl: `${OLD}/banner-largo.jpg` } });
   await h.call('POST', '/admin/training/courses', { cookie: admin.cookie, body: { title: 'Curso', published: true, coverUrl: `${OLD}/portada-curso.jpg` } });
   await shown(product.slug);
-  expect(await images.sync()).toEqual({ ready: 5, failed: 0 });
+  expect(await images.sync()).toEqual({ ready: 5, failed: 0, more: false });
   const urls = await shown(product.slug);
-  expect(urls.map((u) => ownImage(u)?.widths)).toEqual([[160, 320, 640, 700], [160, 320, 640, 700]]);
+  expect(urls.map((u) => ownImage(u)?.widths)).toEqual([[160, 320, 480, 640, 700], [160, 320, 480, 640, 700]]);
   const rows = await h.db.image.findMany();
   expect(urls[0]).toBe(rows.find((r) => r.source.endsWith('/a.jpg'))!.url);
   const site = (await h.call('GET', '/site')).body, course = (await h.call('GET', '/training/courses')).body[0], category = (await h.call('GET', '/catalog/categories')).body[0];
   for (const url of [site.hero.bannerUrl, course.coverUrl, category.imageUrl]) expect(ownImage(url)).not.toBeNull();
   // Ya no queda nada por hacer: revisar de nuevo no descarga
   asked = 0;
-  expect(await images.sync()).toEqual({ ready: 0, failed: 0 });
+  expect(await images.sync()).toEqual({ ready: 0, failed: 0, more: false });
   expect(asked).toBe(0);
 });
+
+it('con cientos pendientes trabaja por tandas, y la foto que el dueño acaba de poner no espera detrás', async () => {
+  const { category } = await seed([]);
+  await h.db.$executeRaw`INSERT INTO products (id, sku, slug, name, image_urls, category_id, position, search_text, updated_at)
+    SELECT gen_random_uuid(), 'S' || i, 's-' || i, 'P' || i, ARRAY['https://viejo.co/' || i || '.jpg'], ${category.id}::uuid, i, 'p', now() - interval '1 hour' FROM generate_series(1, 260) i`;
+  await h.db.product.update({ where: { sku: 'S255' }, data: { name: 'EDITADO' } });
+  const asked: string[] = [], tiny = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#123' } }).png().toBuffer();
+  const many = new ImagesService(h.db, h.app.get(CatalogWriteService), h.app.get(TrainingService), h.app.get(SiteService), { publicUrl: 'https://sitio.co/media', put: async () => undefined } as never, async (url) => { asked.push(url); return tiny; });
+  expect(await many.sync()).toEqual({ ready: 240, failed: 0, more: true });
+  // La de la categoría y la recién guardada, y después en el orden del catálogo
+  expect(asked.slice(0, 2).toSorted()).toEqual([`${OLD}/categoria.jpg`, 'https://viejo.co/255.jpg'].toSorted());
+  expect(new Set(asked.slice(2))).toEqual(new Set(Array.from({ length: 238 }, (_, i) => `https://viejo.co/${i + 1}.jpg`)));
+  expect(await many.sync()).toEqual({ ready: 21, failed: 0, more: false });
+}, 30_000);
 
 it('volver a subir el mismo enlace no lo descarga otra vez', async () => {
   const { product, admin, category } = await seed([`${OLD}/a.jpg`]);
@@ -72,7 +86,7 @@ it('volver a subir el mismo enlace no lo descarga otra vez', async () => {
 
 it('una imagen rota no frena a las demás, conserva su enlace y se reintenta más tarde', async () => {
   const { product } = await seed([`${OLD}/rota.jpg`, `${OLD}/a.jpg`]);
-  expect(await images.sync()).toEqual({ ready: 2, failed: 1 });
+  expect(await images.sync()).toEqual({ ready: 2, failed: 1, more: false });
   const urls = await shown(product.slug);
   expect(urls[0]).toBe(`${OLD}/rota.jpg`);
   expect(ownImage(urls[1]!)).not.toBeNull();

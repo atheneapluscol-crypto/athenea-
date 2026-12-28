@@ -32,7 +32,7 @@ export default function Imports() {
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}
         className={cx('flex flex-col items-center rounded-xl border border-dashed px-6 py-9 text-center transition-colors duration-150', over ? 'border-brand bg-brand-wash' : 'border-line-strong bg-wash')}>
         <IconFileSpreadsheet size={26} stroke={1.5} className="text-muted" aria-hidden />
-        <p className="mt-2.5 text-base font-medium text-ink">Arrastra aquí tu archivo</p><p className="mt-0.5 text-muted">Excel (.xlsx) o CSV, hasta 10 MB y 20.000 filas</p>
+        <p className="mt-2.5 text-base font-medium text-ink">Arrastra aquí tu archivo</p><p className="mt-0.5 text-muted">Excel (.xlsx) o CSV, hasta 20 MB y 150.000 filas</p>
         <Button className="mt-4" variant={job.data ? 'secondary' : 'primary'} loading={upload.isPending} onClick={() => input.current?.click()}>{upload.isPending ? 'Revisando el archivo' : 'Elegir archivo'}</Button>
         <input ref={input} type="file" hidden accept=".xlsx,.csv" onChange={(e) => pick(e.target.files)} />
       </div>

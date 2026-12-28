@@ -122,6 +122,6 @@ jobs:
         run: |
           umask 077; mkdir -p ~/.ssh
           printf '%s\n' "$VPS_LLAVE" > ~/.ssh/llave; printf '%s\n' "$VPS_HUELLA" > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/llave -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=20"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/llave -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ConnectionAttempts=6"
           git push "ssh://$VPS/srv/athenea" HEAD:refs/heads/main
           $GIT_SSH_COMMAND "$VPS" publicar

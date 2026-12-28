@@ -1,6 +1,6 @@
 /**
- * Prueba de carga contra la API compilada, con Postgres y Redis reales y 5.000 productos.
- *   npm run build && npm run load            (todo, ~60 s)
+ * Prueba de carga contra la API compilada, con Postgres y Redis reales y 50.000 productos.
+ *   npm run build && npm run load            (todo, ~80 s)
  *   npm run load -- catalogo mezcla          (solo algunos escenarios)
  * Cada petición llega con una IP distinta, así los límites por IP también trabajan.
  *   PROFILE=1 npm run load -- busqueda       (además, las consultas SQL más costosas)
@@ -34,7 +34,7 @@ await db.connect();
 await db.query(`INSERT INTO categories (id, slug, name) SELECT gen_random_uuid(), 'cat-'||i, 'CATEGORIA '||i FROM generate_series(1,48) i`);
 await db.query(`INSERT INTO products (id, sku, slug, name, description, image_urls, category_id, min_price, max_price, variant_count, search_text, position, updated_at)
   SELECT gen_random_uuid(), 'P'||i, 'producto-'||i, 'PRODUCTO '||i, repeat('descripcion ', 40), ARRAY['https://a.co/'||i], (SELECT id FROM categories WHERE slug = 'cat-'||(1+i%48)), i*100, i*300, 3,
-  (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,5000) i`);
+  (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,50000) i`);
 await db.query(`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), p.id, n||' DIAS', p.min_price*n, n FROM products p, generate_series(1,3) n`);
 const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('clave-de-carga', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
 // Un par de años de consultas: el panel debe abrir igual de rápido que el primer día
@@ -69,13 +69,13 @@ try {
     body: JSON.stringify({ idempotencyKey: randomUUID(), items: [{ variantId: pick(variantIds), quantity: n(5) }] }),
   });
   const list = () => `/catalog/products?page=${n(20)}&sort=${pick(['default', 'price_asc', 'newest'])}`;
-  const product = () => `/catalog/products/producto-${n(1000)}`;
+  const product = () => `/catalog/products/producto-${n(50000)}`;
   const search = () => `/catalog/products?q=${pick(['netflix', 'disney', 'game', 'musica', 'office'])}%20${n(99)}`;
 
   // Antes de medir: cada ruta debe responder lo correcto. Medir errores rápidos no sirve.
   for (const [name, make, valid] of [
-    ['catalogo', get(() => '/catalog/products'), (b) => b.total === 5000 && b.items[0].variantCount === 3],
-    ['busqueda', get(() => '/catalog/products?q=netflix'), (b) => b.total === 1000],
+    ['catalogo', get(() => '/catalog/products'), (b) => b.total === 50000 && b.items[0].variantCount === 3],
+    ['busqueda', get(() => '/catalog/products?q=netflix'), (b) => b.total === 10000],
     ['producto', get(() => '/catalog/products/producto-7'), (b) => b.variants.length === 3],
     ['pedido', order, (b) => b.total > 0 && b.message],
   ]) {
@@ -88,7 +88,8 @@ try {
   const scenarios = {
     portada: { connections: 100, p99: 150, requests: [{ setupRequest: get(() => '/site') }] },
     catalogo: { connections: 100, p99: 200, requests: [{ setupRequest: get(list) }] },
-    producto: { connections: 100, p99: 200, requests: [{ setupRequest: get(product) }] },
+    // Entre 50.000 productos casi ninguno se repite: cada petición es una lectura a la base
+    producto: { connections: 100, p99: 400, requests: [{ setupRequest: get(product) }] },
     busqueda: { connections: 50, p99: 500, requests: [{ setupRequest: get(search) }] },
     sesion: { connections: 50, p99: 250, requests: [{ setupRequest: (req) => ({ ...get(() => '/auth/me')(req), headers: { cookie, 'x-forwarded-for': ip() } }) }] },
     pedidos: { connections: 50, p99: 500, requests: [{ setupRequest: order }] },

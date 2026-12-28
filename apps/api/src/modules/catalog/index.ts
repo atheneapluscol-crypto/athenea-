@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput, ProductQuery } from '@athenea/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { CatalogWriteService } from './catalog-write.service.js';
 import { CatalogService } from './catalog.service.js';
@@ -12,6 +12,8 @@ class CatalogController {
   categories() { return this.catalog.categoriesJson(); }
   @Get('products') @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE)
   products(@Query(zod(ProductQuery)) query: z.output<typeof ProductQuery>) { return this.catalog.productsJson(query); }
+  @Get('slugs/:part') @Header('content-type', JSON_TYPE)
+  slugs(@Param('part', zod(z.coerce.number().int().min(0).max(99))) part: number) { return this.catalog.slugsJson(part); }
   @Get('products/:slug') @Header('content-type', JSON_TYPE) @Header('cache-control', PUBLIC_CACHE)
   product(@Param('slug', slugParam) slug: string) { return this.catalog.productJson(slug); }
 }
@@ -39,4 +41,4 @@ class AdminCatalogController {
 })
 export class CatalogModule {}
 export { CatalogService, CatalogWriteService };
-export { pathKey, type BulkColumns, type BulkProduct } from './catalog-write.service.js';
+export type { BulkColumns, BulkProduct } from './catalog-write.service.js';

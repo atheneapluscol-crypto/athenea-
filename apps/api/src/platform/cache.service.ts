@@ -3,11 +3,15 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 
 export const REDIS = Symbol('REDIS');
-type Store = Pick<Redis, 'get' | 'set' | 'incr'>;
+type Store = Pick<Redis, 'get' | 'set' | 'incr' | 'zadd' | 'zrangebyscore'>;
 export type CacheSpace = 'catalog' | 'site' | 'training';
 export const VERSION_KEYS = (['catalog', 'site', 'training'] satisfies CacheSpace[]).map((space) => `v:${space}`);
 export const NOTIFY_WEB = Symbol('NOTIFY_WEB');
-export type NotifyWeb = (space: CacheSpace) => void;
+export type NotifyWeb = (tags: string[]) => void;
+/** Qué cambió y cuándo, para la web. Uno por producto o categoría que alguna vez se tocó: no crece sin fin. */
+export const CHANGES = 'cambios';
+/** Un aviso con más nombres que estos sale más caro que rehacerlo todo. */
+const MAX_TAGS = 300;
 /** Fecha de compilación de este archivo: igual en todas las copias de una misma versión, distinta en la siguiente. */
 export const CACHE_BUILD = Symbol('CACHE_BUILD');
 const BUILD = Math.trunc(statSync(new URL(import.meta.url)).mtimeMs).toString(36);
@@ -57,15 +61,28 @@ export class CacheService {
     return kept ? this.orLast(fresh, kept.body, id) : fresh;
   }
 
-  async invalidate(space: CacheSpace): Promise<void> {
+  /** `tags`: qué páginas de la web cambian. Sin eso, todas las del espacio. */
+  async invalidate(space: CacheSpace, tags: string[] = [space]): Promise<void> {
     // Si Redis no responde, el TTL de 60 s acota lo desactualizado en las otras copias; en esta se olvida ya
     const value = await this.redis.incr(`v:${space}`).then(String, () => undefined);
     for (const [id, entry] of this.memory) if (id.startsWith(`${space}:`)) entry.until = 0;
     this.versions.set(space, { value: Promise.resolve(value), at: Date.now() });
-    if (!this.notifyWeb) return;
-    this.notifyWeb(space);
-    // Otra copia de la API pudo contestarle a la web justo antes de enterarse: se avisa de nuevo cuando ya lo saben todas
-    setTimeout(() => this.notifyWeb?.(space), VERSION_MS * 2).unref();
+    if (!tags.length) return;
+    const names = tags.length > MAX_TAGS ? [space] : tags;
+    // Otra copia de la API pudo contestarle a la web justo antes de enterarse: lo hecho hasta que lo sepan todas también se rehace
+    const at = Date.now() + VERSION_MS * 2;
+    // Se anota además del aviso: la web que estaba apagada lo lee al volver
+    await this.redis.zadd(CHANGES, ...names.flatMap((name) => [at, name])).catch(() => undefined);
+    this.notifyWeb?.(names);
+    setTimeout(() => this.notifyWeb?.(names), VERSION_MS * 2).unref();
+  }
+
+  /** Lo que cambió desde ese momento. `inicio` es de cuándo son estas notas: lo guardado antes no tiene quién responda por él. */
+  async changes(since: number): Promise<{ now: number; changes: [tag: string, at: number][] }> {
+    const now = Date.now();
+    await this.redis.zadd(CHANGES, 'NX', now, 'inicio');
+    const rows = await this.redis.zrangebyscore(CHANGES, since, '+inf', 'WITHSCORES');
+    return { now, changes: Array.from({ length: rows.length / 2 }, (_, i) => [rows[i * 2]!, Number(rows[i * 2 + 1])]) };
   }
 
   private version(space: CacheSpace): Promise<string | undefined> {

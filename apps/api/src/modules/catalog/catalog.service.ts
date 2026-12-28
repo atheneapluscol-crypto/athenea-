@@ -21,6 +21,8 @@ const countIn = (tree: CategoryNode[], slug?: string) => { const nodes = slug ? 
 
 /** Los tamaños que pide la web: portada de una sección, catálogo y mapa del sitio. */
 const PAGE_SIZES = new Set([5, 24, 48, 100]);
+/** Google acepta 50.000 direcciones por archivo; así cada uno queda liviano. */
+export const SLUGS_PER_PART = 10_000;
 export const searchWords = (q: string) => normalize(q).split(' ').filter(Boolean);
 export const searchWhere = (q?: string): Prisma.ProductWhereInput =>
   q ? { AND: searchWords(q).map((word) => ({ searchText: { contains: word } })) } : {};
@@ -72,6 +74,14 @@ export class CatalogService {
       const { id, name, description, imageUrls, category, optionName, minPrice, maxPrice, variants } = row;
       return { id, slug, name, description, imageUrl: imageUrls[0] ?? null, imageUrls, category, optionName, minPrice, maxPrice, variantCount: variants.length, ...summary(variants), variants };
     });
+  }
+
+  /** Las direcciones de todas las fichas, por tandas: para el mapa del sitio. */
+  slugsJson(part: number): Promise<string> {
+    return this.cache.json('catalog', `slugs:${part}`, async () => {
+      const rows = await this.db.product.findMany({ where: { status: 'ACTIVE', categoryId: { in: collectIds(await this.tree()) } }, orderBy: { id: 'asc' }, skip: part * SLUGS_PER_PART, take: SLUGS_PER_PART, select: { slug: true } });
+      return rows.map((r) => r.slug);
+    }, { local: true, ttlSeconds: 600 });
   }
 
   /** Precios reales para armar un pedido; lo no visible o agotado no aparece. */
