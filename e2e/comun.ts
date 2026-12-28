@@ -11,6 +11,9 @@ export async function entrar(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
 }
 
+/** Como quien ya se registró en Únete: sin eso, las capacitaciones opcionales no se le abren cuando hay una inicial. */
+export const distribuidor = (page: Page) => page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
+
 /** Todo lo que el navegador se queja mientras se usa la página. */
 export function quejas(page: Page) {
   const found: string[] = [];

@@ -11,7 +11,7 @@ El producto está descrito en `PRODUCT.md` y el sistema visual en `DESIGN.md`.
 
 ## Cómo funciona el negocio
 
-- **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. No tiene cuenta ni inicia sesión, tampoco para las capacitaciones.
+- **Distribuidor** = revendedor: quien vende a sus clientes las cuentas y servicios de la página. No tiene cuenta ni inicia sesión, tampoco para las capacitaciones: se le abren cuando deja sus datos en `/unirme`.
 - Ve el servicio que quiere vender y lo consulta por chat, en la línea que elija (WhatsApp, Telegram o Discord). **La venta se cierra por chat**, no en la página. Allá también se atiende: el panel solo guarda el registro de lo que preguntaron, sin estados ni nada que marcar.
 - **Una persona** en las cifras de Capacitaciones es un navegador: cada uno guarda un número al azar, sin nombre ni ningún otro dato. Quien entra desde el celular y desde el computador cuenta dos veces. Entró = reprodujo el video o abrió la guía; terminó = llegó al 90 % del video habiendo visto al menos la mitad, a la última página o al final del texto. La encuesta aparece al terminar, una sola vez.
 - **Referido** = alguien que quiere vender y llega presentado por un distribuidor (`/referidos`). El mismo distribuidor no puede presentar dos veces a la misma persona; si lo hacen dos distintos, el panel dice quién fue el primero.
@@ -95,7 +95,7 @@ Nada llega a producción sin pasar por `.github/workflows/publicar.yml`:
 
 1. **¿Toca producción?** Si el cambio es solo de documentos, no se prueba ni se publica nada (`.github/cambios.sh`).
 2. **¿Rompe algo?** A la vez: tipos, reglas y web; la API con base y Redis de verdad; y el proyecto armado completo con el mismo `publicar.sh` de producción, usado desde un navegador como el dueño y como un visitante.
-3. **Veredicto.** Si todo está bien y es `main`, se publica. Si allá la versión nueva no arranca, el servidor vuelve solo a la anterior.
+3. **Veredicto.** Si todo está bien y es `main`, se publica. Si allá la versión nueva no arranca, el servidor vuelve solo a la anterior. A veces un equipo de GitHub no logra conectarse con el servidor: entonces publica otro (`.github/publicar.sh`). Y si la conexión se corta a mitad, la publicación sigue sola en el servidor.
 
 Se trabaja directo en `main`: cada `git push` se prueba y, si pasa, sale a producción. Si falla, producción se queda como estaba y se corrige con otro envío. Quien puede escribir en `main` puede cambiar producción: que sean pocos.
 

@@ -7,8 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { plain } from '@/lib/copy';
 import { morph } from '@/lib/morph';
-import { mark, pass, ready, useKept, usePlayback } from '@/lib/progress';
-import { autoplay, courseHome, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
+import { mark, pass, ready, useKept, useMember, usePlayback } from '@/lib/progress';
+import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
 import { Glyph } from './glyphs';
 import { Arrow, siteButton, Wrap } from './parts';
 import { Fan, Reader, usePdf } from './pdf';
@@ -16,16 +16,16 @@ import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
 import { goToSurvey } from './survey';
 
-/** En la capacitación inicial cada pieza lleva a la siguiente, y la última al registro. Las demás no empujan a nadie. */
-const afterIn = (course: CourseCard, lesson: LessonCard) => {
+/** En la capacitación inicial cada pieza lleva a la siguiente, y la última al registro, o a las demás si ya lo hizo. Las otras no empujan a nadie. */
+const afterIn = (course: CourseCard, lesson: LessonCard, member: boolean | null) => {
   if (!course.initial) return null;
   const next = course.lessons[course.lessons.findIndex((l) => l.id === lesson.id) + 1];
-  return next ? { href: lessonPath(course, next), title: next.title } : { href: '/unirme', title: 'Tres preguntas y tus datos' };
+  return next ? { href: lessonPath(course, next), title: next.title } : member ? { href: '/capacitaciones', title: 'Las demás capacitaciones' } : { href: '/unirme', title: 'Dos preguntas y tus datos' };
 };
 
 /** Siempre a la vista, aunque el video no avise que terminó: nadie se queda sin cómo seguir. En una guía escrita, seguir es haberla leído. */
 export function NextStep({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
-  const { href, title } = afterIn(course, lesson)!;
+  const { href, title } = afterIn(course, lesson, useMember())!;
   return (
     <Wrap className="py-12 md:py-16">
       <section aria-label="Lo que sigue" className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-3xl bg-ice p-6 md:p-10">
@@ -36,14 +36,14 @@ export function NextStep({ course, lesson }: { course: CourseCard; lesson: Lesso
   );
 }
 
-const about = (course: CourseCard, lesson: LessonCard) => ({ trail: course.initial ? [{ href: '/unirme', label: 'Únete a ATHENEA+' }] : [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: courseHome(course), label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
+const useAbout = (course: CourseCard, lesson: LessonCard) => ({ trail: !useMember() && course.initial ? [{ href: '/unirme', label: 'Únete a ATHENEA+' }] : [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
 
 /**
  * Hasta que alguien le da reproducir solo hay una imagen: abre rápido y no se ven los controles de YouTube.
  * El enlace del video vence; por eso se pide al abrir la página y no viene escrito en ella.
  */
 export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
-  const router = useRouter(), after = afterIn(course, lesson)?.href;
+  const router = useRouter(), after = afterIn(course, lesson, useMember())?.href;
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +63,7 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   const play = () => { mark(lesson.id); morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
   const wrong = playing && failed;
   return (
-    <Stage {...about(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
+    <Stage {...useAbout(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
       <div ref={box} className="stage-video scroll-mt-20">
         {playing && url ? <iframe ref={frame} src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
           <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
@@ -89,7 +89,7 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail;
   const front = useRef<HTMLDivElement>(null), seed = useRef<HTMLCanvasElement>(null);
   const guide = typeof pdf === 'object' ? pdf : null, blocked = pdf === 'blocked';
   const end = useCallback(() => mark(lesson.id, true), [lesson.id]);
-  const asks = ready(course, useKept());
+  const asks = ready(course, useKept()), member = useMember();
   const read = (e: { preventDefault: () => void }) => {
     // Si se abre en otra pestaña no hay cómo saber hasta dónde leyó: se da por leída
     mark(lesson.id, blocked);
@@ -102,13 +102,13 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail;
   const pages = guide && guide.doc.numPages > 1 ? `, ${guide.doc.numPages} páginas` : '';
   return (
     <>
-      <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'group')}>{blocked ? <>Abrir la guía<Arrow out /></> : <><IconBook size={20} aria-hidden />{wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</>}</a>}>
+      <Stage {...useAbout(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'group')}>{blocked ? <>Abrir la guía<Arrow out /></> : <><IconBook size={20} aria-hidden />{wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</>}</a>}>
         {blocked ? <Sheets className="stage-sheets" /> : <a href={url} target="_blank" rel="noopener" tabIndex={-1} aria-hidden onClick={read} className={`fan-stage ${reading ? '' : 'fan-idle'}`}><Fan guide={guide} front={front} /></a>}
       </Stage>
       {reading ? (
         <Reader guide={reading} title={lesson.title} seed={seed} onEnd={end} onClose={() => morph(() => setWanted(false))}>
           {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
-            : course.initial ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste la capacitación</p><Link href="/unirme" className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
+            : course.initial ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste la capacitación</p><Link href={afterIn(course, lesson, member)!.href} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
             : asks ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste. ¿Cómo te fue?</p><button type="button" onClick={() => { morph(() => setWanted(false)); goToSurvey(); }} className={siteButton('cyan', 'group')}>Responder la encuesta<Arrow /></button></> : null}
         </Reader>
       ) : null}
@@ -118,7 +118,7 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail;
 
 /** Una guía escrita en el panel: el texto va enseguida, en la misma página. */
 export const TextLesson = ({ course, lesson }: { course: CourseCard; lesson: LessonCard }) => (
-  <Stage {...about(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}`}><Sheets className="stage-sheets" /></Stage>
+  <Stage {...useAbout(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}`}><Sheets className="stage-sheets" /></Stage>
 );
 
 /** Va al final del texto: llegar hasta aquí es haberlo leído. Abrirlo y salir enseguida no cuenta. */

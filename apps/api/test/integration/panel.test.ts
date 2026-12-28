@@ -137,7 +137,7 @@ describe('panel', () => {
 });
 
 describe('aspirantes', () => {
-  const answers = { claro: 'Sí', experiencia: 'No', cuando: 'Esta semana' };
+  const answers = { claro: 'Sí', experiencia: 'No' };
   const ana = { answers, name: 'Ana Ruiz', phone: '300 111 2233', document: '1.234.567.890', consent: true };
   const join = async (body: object) => (await h.call('POST', '/applicants', { body })).status;
   const initial = async (cookie: string) => {

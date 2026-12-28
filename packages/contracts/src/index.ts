@@ -216,12 +216,11 @@ export interface ReferralReceipt { code: string; already: boolean; message: stri
 export const JOIN_QUESTIONS = [
   { id: 'claro', text: '¿Te quedó claro cómo se vende con ATHENEA+?', options: ['Sí', 'Más o menos', 'No'] },
   { id: 'experiencia', text: '¿Has vendido antes?', options: ['Sí', 'No'] },
-  { id: 'cuando', text: '¿Cuándo quieres empezar?', options: ['Esta semana', 'Este mes', 'Más adelante'] },
 ] as const;
-const pickOne = (i: 0 | 1 | 2) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
+const pickOne = (i: 0 | 1) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
 /** Después de la capacitación inicial: unas respuestas y sus datos, y ya hace parte de ATHENEA+. `visitor` es el número con el que su navegador la vio. */
 export const ApplicantInput = z.object({
-  answers: z.object({ claro: pickOne(0), experiencia: pickOne(1), cuando: pickOne(2) }),
+  answers: z.object({ claro: pickOne(0), experiencia: pickOne(1) }),
   name: text(120), phone: Phone, document: Document, visitor: z.uuid().optional(),
   /** Ley 1581: sin su autorización no se guarda nada. */
   consent: z.literal(true, 'Acepta el uso de tus datos para registrarte'),

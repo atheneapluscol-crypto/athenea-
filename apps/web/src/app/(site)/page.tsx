@@ -7,6 +7,7 @@ import { Glyph } from '@/components/site/glyphs';
 import { Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
+import { Members } from '@/components/site/members';
 import { Arrow, Foot, H2, Search, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure } from '@/components/site/pieces';
 import { Sale } from '@/components/site/sale';
@@ -47,6 +48,38 @@ export default async function Home() {
     inside: c.children.filter((child) => child.productCount > 0).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
   }));
 
+  const invite = (
+    <section className="tile-night relative isolate overflow-hidden bg-night text-mist" aria-labelledby="unirse">
+      <Wrap className="py-16 md:py-20">
+        <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
+        <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Mira una capacitación corta y regístrate. Con eso ya puedes empezar.</p>
+        <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
+      </Wrap>
+      <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-36 md:right-[max(1.5rem,calc(50%-36rem))] md:-bottom-10 md:w-96" />
+    </section>
+  );
+  const learn = featured.length ? (
+    <section className="learn relative isolate overflow-hidden bg-azure pt-24 text-white lg:pb-32 md:pt-32" aria-labelledby="capacitaciones">
+      <Wrap>
+        <H2 id="capacitaciones" className="text-white">Aprende a vender, gratis</H2>
+        <p className="mt-4 max-w-[52ch] text-lead text-pretty text-white/85 md:mt-5">Sesiones en línea, videos y guías para quienes ya hacen parte de ATHENEA+.</p>
+        <NextLive sessions={sessions} made={Date.now()} />
+        <ul className={`learn-list ${BODY} border-b border-white/20 lg:w-[calc(66.666%-1.75rem)]`}>
+          {featured.map((course) => (
+            <li key={course.id} className="border-t border-white/20">
+              <Link href={`/capacitaciones/${course.slug}`} className="group block py-6">
+                <span className="flex justify-between gap-6 font-display text-piece"><span className="text-balance">{course.title}</span><Arrow className="h-[1lh]" /></span>
+                <span className="tnum mt-2 block text-white/85">{courseMeta(course.lessons)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link href="/capacitaciones" className={siteButton('white', 'group mt-9')}>Ver todas las capacitaciones<Arrow /></Link>
+      </Wrap>
+      <div aria-hidden className="learn-figures">{featured.map((course) => <CourseFigure key={course.id} course={course} className="learn-figure" />)}</div>
+    </section>
+  ) : null;
+
   return (
     <>
       <Hero hero={hero} lines={lines} />
@@ -80,38 +113,8 @@ export default async function Home() {
         </Wrap>
       </section>
 
-      {join ? (
-        <section className="tile-night relative isolate overflow-hidden bg-night text-mist" aria-labelledby="unirse">
-          <Wrap className="py-16 md:py-20">
-            <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
-            <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Mira una capacitación corta y regístrate. Con eso ya puedes empezar.</p>
-            <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
-          </Wrap>
-          <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-36 md:right-[max(1.5rem,calc(50%-36rem))] md:-bottom-10 md:w-96" />
-        </section>
-      ) : null}
-
-      {featured.length ? (
-        <section className="learn relative isolate overflow-hidden bg-azure pt-24 text-white lg:pb-32 md:pt-32" aria-labelledby="capacitaciones">
-          <Wrap>
-            <H2 id="capacitaciones" className="text-white">Aprende a vender, gratis</H2>
-            <p className="mt-4 max-w-[52ch] text-lead text-pretty text-white/85 md:mt-5">Sesiones en línea, videos y guías abiertos para todos los distribuidores, sin registro.</p>
-            <NextLive sessions={sessions} made={Date.now()} />
-            <ul className={`learn-list ${BODY} border-b border-white/20 lg:w-[calc(66.666%-1.75rem)]`}>
-              {featured.map((course) => (
-                <li key={course.id} className="border-t border-white/20">
-                  <Link href={`/capacitaciones/${course.slug}`} className="group block py-6">
-                    <span className="flex justify-between gap-6 font-display text-piece"><span className="text-balance">{course.title}</span><Arrow className="h-[1lh]" /></span>
-                    <span className="tnum mt-2 block text-white/85">{courseMeta(course.lessons)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link href="/capacitaciones" className={siteButton('white', 'group mt-9')}>Ver todas las capacitaciones<Arrow /></Link>
-          </Wrap>
-          <div aria-hidden className="learn-figures">{featured.map((course) => <CourseFigure key={course.id} course={course} className="learn-figure" />)}</div>
-        </section>
-      ) : null}
+      {/* Quien ya se registró no necesita la invitación: en su lugar van sus capacitaciones */}
+      {join ? <Members otherwise={invite} wait={invite}>{learn}</Members> : learn}
 
       {tools.length ? (
         <section id="gestiones" className={`scroll-mt-0 ${SECTION} ${faqs.length ? 'pb-0! md:pb-0!' : ''}`} aria-labelledby="titulo-gestiones">

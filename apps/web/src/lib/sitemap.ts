@@ -25,7 +25,8 @@ export async function sitemapPart(name: string) {
     return xml('urlset', 'url', [
       '', '/catalogo', ...(optional(courses).length ? ['/capacitaciones'] : []), ...(joining(courses) ? ['/unirme'] : []), '/referidos',
       ...flat(categories).filter((c) => c.productCount > 0).map((c) => `/categoria/${c.slug}`),
-      ...courses.flatMap((c) => [...(c.initial ? [] : [courseHome(c)]), ...c.lessons.map((l) => lessonPath(c, l))]),
+      // Con capacitación inicial, las demás se abren al registrarse: no van a Google
+      ...(joining(courses) ? courses.filter((c) => c.initial) : courses).flatMap((c) => [...(c.initial ? [] : [courseHome(c)]), ...c.lessons.map((l) => lessonPath(c, l))]),
     ]);
   }
   const part = /^productos-(\d{1,2})\.xml$/.exec(name)?.[1];

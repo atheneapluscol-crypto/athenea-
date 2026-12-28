@@ -22,7 +22,7 @@ Reemplazar la tienda actual de ATHENEA+ por un sitio propio, con capacitaciones 
 - Unos 880 productos en 48 categorías. Precio en pesos enteros o "Consultar".
 - La portada no muestra productos.
 - Todo producto muestra sus precios y sus plazos, como la página anterior.
-- Las capacitaciones son videos (YouTube o Bunny) y guías (PDF, texto o ambos), abiertos a todos.
+- Las capacitaciones son videos (YouTube o Bunny) y guías (PDF, texto o ambos). La inicial la ve cualquiera, en `/unirme`; las demás se abren al registrarse ahí. Sin cuentas: lo recuerda el navegador, así que es orden, no un candado.
 - Ventas, referidos y comisiones siguen en formularios externos.
 
 ## Brand Commitments

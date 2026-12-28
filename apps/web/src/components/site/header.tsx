@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Contact } from './channels';
 import { small } from '@/lib/picture';
 
-/** `under`: lo que también es de esa sección aunque su dirección empiece por otra. */
-export interface NavLink { href: string; label: string; under?: string }
+export interface NavLink { href: string; label: string }
 
 export function Header({ links, logo }: { links: NavLink[]; logo: string | null }) {
   const pathname = usePathname();
@@ -25,8 +24,7 @@ export function Header({ links, logo }: { links: NavLink[]; logo: string | null 
   }, [home]);
   const solid = !home || past;
   const close = () => menu.current?.close();
-  const owner = links.find((l) => l.under && pathname.startsWith(l.under))?.href;
-  const current = (href: string) => ((owner ? href === owner : pathname === href || (href === '/catalogo' && /^\/(categoria|producto|buscar)(\/|$)/.test(pathname)) || (href !== '/' && pathname.startsWith(`${href}/`))) ? 'page' : undefined);
+  const current = (href: string) => (pathname === href || (href === '/catalogo' && /^\/(categoria|producto|buscar)(\/|$)/.test(pathname)) || (href !== '/' && pathname.startsWith(`${href}/`)) ? 'page' : undefined);
 
   const brand = logo
     ? <img src={small(logo)} alt="ATHENEA+" className="size-10 rounded-full object-cover" />

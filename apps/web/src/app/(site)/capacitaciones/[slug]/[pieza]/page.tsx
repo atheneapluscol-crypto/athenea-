@@ -2,6 +2,7 @@ import { IconFileText } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { NextStep, PdfLesson, ReadMark, TextLesson, VideoLesson } from '@/components/site/lesson';
+import { JoinGate, Members } from '@/components/site/members';
 import { Arrow, H2, siteButton, Wrap } from '@/components/site/parts';
 import { CourseTile, FILL, LessonTile, WIDTH } from '@/components/site/pieces';
 import { Prose, Steps } from '@/components/site/prose';
@@ -9,7 +10,7 @@ import { SurveyBand } from '@/components/site/survey';
 import { plain, spans } from '@/lib/copy';
 import { shared } from '@/lib/picture';
 import { getCourse, getCourses, getLesson } from '@/lib/public-api';
-import { courseHome, fills, lessonPath, optional, upNext } from '@/lib/training';
+import { courseHome, fills, joining, lessonPath, optional, upNext } from '@/lib/training';
 
 export const revalidate = 21600;
 export const generateStaticParams = () => [];
@@ -43,7 +44,7 @@ export default async function LessonPage({ params }: Props) {
   const text = !video && !content.documentUrl;
   const closing = course.initial ? <NextStep course={course} lesson={lesson} /> : <SurveyBand course={course} />;
 
-  return (
+  const page = (
     <>
       {video ? <VideoLesson key={lesson.id} course={course} lesson={lesson} /> : content.documentUrl ? <PdfLesson key={lesson.id} course={course} lesson={lesson} url={content.documentUrl} next={course.lessons[at + 1] ?? null} /> : <TextLesson course={course} lesson={lesson} />}
       {text ? null : closing}
@@ -74,4 +75,5 @@ export default async function LessonPage({ params }: Props) {
       ) : course.initial ? null : <div className="h-20" />}
     </>
   );
+  return !course.initial && joining(all) ? <Members otherwise={<JoinGate heading="h1" />}>{page}</Members> : page;
 }

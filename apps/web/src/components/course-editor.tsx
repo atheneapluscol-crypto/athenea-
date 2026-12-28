@@ -70,7 +70,7 @@ export function CourseEditor({ course }: { course: Course }) {
               <div className="flex items-center gap-3"><Switch checked={form.initial} onChange={(initial) => patch({ initial })} label="Es la capacitación inicial" /><p className="text-ink">Es la capacitación inicial</p></div>
               {all.length > 1 && !form.initial ? <div role="group" aria-label="Puesto" className="flex h-9 items-center"><span className="tnum mr-1" role="status">Puesto {at + 1} de {all.length}</span>{step(-1, 'Un puesto antes', IconChevronLeft)}{step(1, 'Un puesto después', IconChevronRight)}</div> : null}
             </div>
-            {form.initial ? <p className="max-w-[60ch] text-muted">Es la que ve quien quiere empezar a vender, en “Únete”: la mira, responde tres preguntas y deja sus datos. Llegan a <Link href="/panel/aspirantes" className="text-brand hover:underline">Aspirantes</Link>. Solo puede haber una{other ? `: al guardar, “${other.title}” deja de serlo` : ''}.</p> : null}
+            {form.initial ? <p className="max-w-[60ch] text-muted">Es la que ve quien quiere empezar a vender, en “Únete”: la mira, responde dos preguntas y deja sus datos. Llegan a <Link href="/panel/aspirantes" className="text-brand hover:underline">Aspirantes</Link>. Solo puede haber una{other ? `: al guardar, “${other.title}” deja de serlo` : ''}.</p> : null}
           </div>
         </div>
 

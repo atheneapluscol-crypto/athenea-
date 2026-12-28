@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { plain } from '@/lib/copy';
-import { finished, useKept } from '@/lib/progress';
+import { finished, joined, useKept, useMember } from '@/lib/progress';
 import { courseMeta, lessonMeta, lessonPath } from '@/lib/training';
 import { Contact } from './channels';
 import { Consent, Field, PHONE_ERROR, focusWrong, phoneDigits, type Errors } from './form';
@@ -14,7 +14,7 @@ import { Arrow, headline, Photo, siteButton, Wrap } from './parts';
 import { Sheets } from './pieces';
 import { Prose } from './prose';
 
-const TITLE = 'Únete a ATHENEA+', DONE = 'athenea-registro';
+const TITLE = 'Únete a ATHENEA+';
 const HEADING = 'font-display text-part text-balance text-ink outline-none';
 
 /** Dos pasos para empezar a vender: ver la capacitación y registrarse. Dónde va cada quien lo sabe su navegador: puede cerrar y seguir después. */
@@ -22,14 +22,14 @@ export function Join({ course, privacy, more }: { course: CourseCard; privacy: s
   const kept = useKept();
   // Quien la vio en otro equipo, o tiene la memoria del navegador cerrada, pasa por su cuenta
   const [passed, setPassed] = useState(false);
-  const [joined, setJoined] = useState(false);
-  useEffect(() => { try { setJoined(localStorage.getItem(DONE) !== null); } catch { /* Sin memoria se empieza de nuevo */ } }, []);
-  const keep = (on: boolean) => { setJoined(on); try { if (on) localStorage.setItem(DONE, '1'); else localStorage.removeItem(DONE); } catch { /* No pasa nada */ } };
+  // Registrar a otra persona no le quita lo suyo a quien ya se registró aquí
+  const [another, setAnother] = useState(false);
+  useEffect(() => { if (location.hash === '#datos') setPassed(true); }, []);
 
-  const step = joined ? 3 : passed || finished(course, kept) ? 2 : 1;
+  const member = useMember(), step = member && !another ? 3 : another || passed || finished(course, kept) ? 2 : 1;
   const steps = [
     ['Mira la capacitación', `Es corta y gratis: ${courseMeta(course.lessons)}.`],
-    ['Regístrate', 'Tres preguntas de un toque y tus datos. Con eso ya haces parte de ATHENEA+.'],
+    ['Regístrate', 'Dos preguntas de un toque y tus datos. Con eso ya haces parte de ATHENEA+.'],
   ] as const;
   const sheet = useRef<HTMLDivElement>(null), before = useRef(step), acted = useRef(false);
   useEffect(() => {
@@ -59,7 +59,7 @@ export function Join({ course, privacy, more }: { course: CourseCard; privacy: s
         </div>
         <div ref={sheet} onClickCapture={() => { acted.current = true; }} className="min-w-0 rounded-3xl bg-white p-5 text-text sm:p-8 lg:p-10">
           {step < 3 ? <p className="tnum mb-2 lg:hidden">Paso {step} de {steps.length}</p> : null}
-          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => keep(true)} /> : <Welcome more={more} onAgain={() => keep(false)} />}
+          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={() => { joined(); setAnother(false); }} /> : <Welcome more={more} onAgain={() => setAnother(true)} />}
         </div>
       </Wrap>
     </div>
@@ -182,8 +182,8 @@ const Welcome = ({ more, onAgain }: { more: boolean; onAgain: () => void }) => (
     <div className="mt-10 border-t border-line pt-7">
       {more ? (
         <>
-          <h3 className="font-display text-item text-ink">¿Quieres vender más?</h3>
-          <p className="mt-1.5 max-w-[48ch] text-pretty">Las demás capacitaciones son opcionales y gratis. <Link href="/capacitaciones" className="font-medium text-brand hover:text-ink hover:underline">Ver capacitaciones</Link></p>
+          <h3 className="font-display text-item text-ink">Ya tienes abiertas las capacitaciones</h3>
+          <p className="mt-1.5 max-w-[48ch] text-pretty">Para vender más y conseguir clientes. Son opcionales, y ahí queda también la que acabas de ver. <Link href="/capacitaciones" className="font-medium text-brand hover:text-ink hover:underline">Ver capacitaciones</Link></p>
         </>
       ) : null}
       <button type="button" onClick={onAgain} className="mt-3 min-h-11 font-medium text-brand hover:text-ink hover:underline">Registrar a otra persona</button>

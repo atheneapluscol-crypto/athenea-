@@ -114,14 +114,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     concurrency: { group: produccion, cancel-in-progress: false }
-    steps:
+    outputs: { sin_red: "${{ steps.enviar.outputs.sin_red }}" }
+    steps: &publicar
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - name: Enviar y publicar
+        id: enviar
         env: { VPS: "${{ secrets.VPS }}", VPS_LLAVE: "${{ secrets.VPS_LLAVE }}", VPS_HUELLA: "${{ secrets.VPS_HUELLA }}" }
-        run: |
-          umask 077; mkdir -p ~/.ssh
-          printf '%s\n' "$VPS_LLAVE" > ~/.ssh/llave; printf '%s\n' "$VPS_HUELLA" > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/llave -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=20 -o ConnectTimeout=20 -o ConnectionAttempts=6"
-          git push "ssh://$VPS/srv/athenea" HEAD:refs/heads/main
-          $GIT_SSH_COMMAND "$VPS" publicar
+        run: sh .github/publicar.sh
+
+  otro:
+    name: Publicar desde otro equipo
+    needs: publicar
+    if: needs.publicar.outputs.sin_red == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    concurrency: { group: produccion, cancel-in-progress: false }
+    env: { ULTIMO: si, INTENTOS: 20 }
+    steps: *publicar

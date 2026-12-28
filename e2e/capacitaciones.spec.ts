@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PANEL, SITIO, afuera, entrar, pdf, quejas } from './comun';
+import { PANEL, SITIO, afuera, distribuidor, entrar, pdf, quejas } from './comun';
 
 /** Una capacitación de principio a fin: el dueño la arma y la publica; alguien la hace completa y responde; el dueño ve cómo le fue. */
 test.describe.configure({ mode: 'serial' });
@@ -10,7 +10,7 @@ const saved = (page: Page, text: string) => expect(page.locator('[data-sonner-to
 /** La página se entera del cambio por un aviso, unos instantes después. */
 const until = (check: () => Promise<void>) => expect(check).toPass({ timeout: 20_000 });
 
-test.beforeEach(({ page }) => afuera(page));
+test.beforeEach(async ({ page }) => { await afuera(page); await distribuidor(page); });
 
 test('el dueño la crea con una guía en PDF, un video y una guía escrita', async ({ page }) => {
   await entrar(page);
@@ -130,8 +130,11 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   const visit = await (await browser.newContext()).newPage(), bad = quejas(visit), who = `Laura ${mark}`, number = String(Date.now()).slice(-7), cedula = `1${number}`;
   await afuera(visit);
   await until(async () => { await visit.goto(`${SITIO}/unirme`); await expect(visit.getByRole('heading', { name: title })).toBeVisible({ timeout: 1000 }); });
-  // Ya no está entre las opcionales, y su dirección de antes lleva a unirse
-  await visit.goto(`${SITIO}/capacitaciones/${slug}`);
+  // Las capacitaciones se abren al registrarse: antes solo está la invitación, y en el menú no hay "Únete"
+  await visit.goto(`${SITIO}/capacitaciones`);
+  await expect(visit.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Únete' })).toHaveCount(0);
+  await expect(visit.getByRole('heading', { name: 'Videos y guías' })).toHaveCount(0);
+  await visit.getByRole('link', { name: 'Unirme', exact: true }).click();
   await expect(visit).toHaveURL(`${SITIO}/unirme`);
 
   await visit.getByRole('link', { name: 'Empezar' }).click();
@@ -150,7 +153,7 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await visit.getByRole('button', { name: 'Registrarme' }).click();
   await expect(visit.getByRole('group', { name: '¿Te quedó claro' }).getByRole('radio', { name: 'Sí' })).toBeFocused();
   const pick = (question: string, option: string) => visit.getByRole('group', { name: question }).getByText(option, { exact: true }).click();
-  await pick('¿Te quedó claro', 'Sí'); await pick('¿Has vendido antes?', 'No'); await pick('¿Cuándo quieres empezar?', 'Esta semana');
+  await pick('¿Te quedó claro', 'Sí'); await pick('¿Has vendido antes?', 'No');
   await visit.getByRole('textbox', { name: 'Nombre completo' }).fill(who);
   await visit.getByRole('textbox', { name: 'WhatsApp' }).fill(`315 ${number}`);
   await visit.getByRole('textbox', { name: 'Cédula' }).fill(cedula);
@@ -165,13 +168,16 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeFocused();
   await visit.reload();
   await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeVisible();
+  // Y le quedan abiertas, con la que acaba de ver
+  await visit.getByRole('link', { name: 'Ver capacitaciones' }).click();
+  await expect(visit.locator(`a[href="/capacitaciones/${slug}"]`)).toBeVisible();
   expect(bad).toEqual([]);
 
   await page.goto(`${PANEL}/panel/aspirantes?q=${encodeURIComponent(who)}`);
   await page.getByRole('button', { name: who }).click();
   await expect(page.getByText(`315 ${number.slice(0, 3)} ${number.slice(3)}, C.C. ${cedula.replace(/^(..)(...)(...)$/, '$1.$2.$3')}`)).toBeVisible();
   await expect(page.getByText('Terminó la capacitación')).toBeVisible();
-  await expect(page.getByText('Esta semana')).toBeVisible();
+  await expect(page.getByText('¿Has vendido antes?')).toBeVisible();
   await page.getByRole('button', { name: 'Ya lo contacté' }).click();
   await saved(page, 'Estado actualizado');
 });
