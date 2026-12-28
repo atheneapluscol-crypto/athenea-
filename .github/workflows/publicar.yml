@@ -63,6 +63,8 @@ jobs:
 
   completo:
     name: Armado como en producción
+    # El Compose de GitHub (2.38) no deja compilar con la red del equipo por la vía nueva; el del servidor sí
+    env: { COMPOSE_BAKE: "false" }
     needs: cambios
     if: needs.cambios.outputs.produccion == 'si'
     runs-on: ubuntu-24.04
