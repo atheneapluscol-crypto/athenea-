@@ -23,7 +23,7 @@ PARA QUÉ LOS USAMOS
 No los vendemos ni los usamos para otra cosa. Si más adelante hiciera falta un uso distinto, te pediríamos una nueva autorización.
 
 QUIÉN MÁS LOS TRATA
-La página funciona con servicios de otras empresas, que guardan o transmiten los datos por encargo nuestro: el servidor (Hostinger) y la red y las copias de seguridad (Cloudflare), que pueden estar fuera de Colombia. Si nos escribes por WhatsApp, Telegram o Discord, esas aplicaciones aplican además sus propias políticas.
+La página funciona con servicios de otras empresas, que guardan los datos por encargo nuestro: el servidor y sus copias de seguridad son de Hostinger y están en Estados Unidos. Si nos escribes por WhatsApp, Telegram o Discord, esas aplicaciones aplican además sus propias políticas.
 
 TUS DERECHOS
 - Conocer, actualizar y corregir tus datos.

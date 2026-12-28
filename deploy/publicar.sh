@@ -48,7 +48,10 @@ docker compose up -d --wait --remove-orphans
 docker compose exec -T nginx sh /etc/nginx/athenea/entrada.sh
 docker compose exec -T nginx nginx -t -q -c /etc/nginx/athenea/nginx.conf
 docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf
-code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H "Host: $(sed -n 's#^SITE_URL=.*//##p' .env)" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo")
+host=$(sed -n 's#^SITE_URL=.*//##p' .env); set -- -H "Host: $host" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo"
+# Con dominio, por https y revisando el certificado, igual que un navegador
+[ -z "$(sed -n 's/^HTTPS_NAMES=//p' .env)" ] || set -- --resolve "$host:443:127.0.0.1" "https://$host/catalogo"
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$@") || true
 [ "$code" = 200 ] || { say "El catálogo respondió $code"; exit 1; }
 # Todas las copias, sin excepción, tienen que ser de este cambio
 for s in api1 api2 worker web1 web2 web3; do

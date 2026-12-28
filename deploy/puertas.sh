@@ -16,15 +16,8 @@ check 'en la página no se puede iniciar sesión' '404*' "$(ask -X POST -H 'cont
 check 'ni diciendo venir del panel' '404*' "$(ask -H "X-Forwarded-Host: ${panel#*://}" "$site/api/auth/me")"
 
 first=$(ask "$panel/panel/entrar")
-case "$first" in
-  *cloudflareaccess.com*)
-    echo 'bien  el panel pide el código del correo antes de mostrar nada'
-    for path in / /api/auth/me /api/admin/dashboard /_next/x /version; do check "también en $path" '*cloudflareaccess.com*' "$(ask "$panel$path")"; done;;
-  *)
-    echo 'OJO   el panel no pide el código del correo: falta Cloudflare Access (normal solo en una prueba local)'
-    check 'el panel abre' '200*' "$first"
-    check 'su raíz lleva al panel' "302 $panel/panel" "$(ask "$panel/")"
-    check 'sin sesión no entrega nada' '401*' "$(ask "$panel/api/admin/dashboard")"
-    check 'lo que es de la página se abre en la página' "302 $site/catalogo?a=1" "$(ask "$panel/catalogo?a=1")";;
-esac
+check 'el panel abre' '200*' "$first"
+check 'su raíz lleva al panel' "302 $panel/panel" "$(ask "$panel/")"
+check 'sin sesión no entrega nada' '401*' "$(ask "$panel/api/admin/dashboard")"
+check 'lo que es de la página se abre en la página' "302 $site/catalogo?a=1" "$(ask "$panel/catalogo?a=1")"
 exit $bad

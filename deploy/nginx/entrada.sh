@@ -9,7 +9,7 @@ cat > /tmp/entrada-http.conf <<CONF
 acme_issuer letsencrypt { uri https://acme-v02.api.letsencrypt.org/directory; state_path /certificados; accept_terms_of_service; }
 acme_shared_zone zone=certificados:1m;
 map \$host \$known { default 0; 127.0.0.1 interno; $(for name in $HTTPS_NAMES; do printf '%s 1; ' "$name"; done)}
-map "\$known\$visit_proto" \$insecure { default 0; 1http 1; }
+map "\$known\$scheme" \$insecure { default 0; 1http 1; }
 CONF
 cat > /tmp/entrada-server.conf <<CONF
 listen 443 ssl;

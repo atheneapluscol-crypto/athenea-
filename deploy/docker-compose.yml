@@ -63,19 +63,6 @@ services:
     cpu_shares: 65536
     healthcheck: { test: [CMD, wget, -q, -T, "4", -O, /dev/null, "http://127.0.0.1/figuras/star.svg"], interval: 10s, timeout: 6s, retries: 3 }
 
-  # El camino anterior, por Cloudflare. Se quita en cuanto el dominio apunte directo a este servidor
-  tunel:
-    image: cloudflare/cloudflared:2026.12.2
-    profiles: [publico]
-    restart: always
-    logging: *logs
-    command: tunnel --no-autoupdate run
-    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}" }
-    depends_on: { nginx: { condition: service_healthy } }
-    # Por aquí pasa todo, también las fotos: si se queda sin memoria, se cae la página entera
-    mem_limit: 512m
-    cpu_shares: 65536
-
   web1:
     <<: *web
     build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, args: { SITE_URL: "${SITE_URL}", COMMIT: "${COMMIT:-}" } }
@@ -97,12 +84,7 @@ services:
     environment:
       <<: *api-env
       NODE_OPTIONS: "--max-old-space-size=768"
-      BACKUP_DIR: /respaldos
-      R2_ENDPOINT: ${R2_ENDPOINT:-}
-      R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:-}
-      R2_BACKUP_KEY_ID: ${R2_BACKUP_KEY_ID:-}
-      R2_BACKUP_SECRET: ${R2_BACKUP_SECRET:-}
-    volumes: ["media:/media", "./respaldos:/respaldos:ro"]
+    volumes: ["media:/media"]
     depends_on: { migrate: { condition: service_completed_successfully } }
     mem_limit: 1200m
 
@@ -139,7 +121,7 @@ services:
     cpu_shares: 65536
     healthcheck: { test: [CMD, redis-cli, ping], interval: 5s, timeout: 3s, retries: 20 }
 
-  # Una copia de la base al día. No quita las viejas: eso lo decide quien administra. `worker` lleva cada una a R2
+  # Una copia de la base al día. No quita las viejas: eso lo decide quien administra
   backup:
     image: postgres:17-alpine
     restart: always

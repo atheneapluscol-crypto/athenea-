@@ -24,8 +24,6 @@ const Env = z.object({
   MEDIA_DIR: optional, MEDIA_PUBLIC_URL: optional,
   /** Una consulta que tarda más que esto se corta: no puede dejar a los demás esperando. */
   DATABASE_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
-  /** La copia diaria de la base, fuera de este servidor. */
-  BACKUP_DIR: optional, R2_ENDPOINT: optional, R2_BACKUP_BUCKET: optional, R2_BACKUP_KEY_ID: optional, R2_BACKUP_SECRET: optional,
   BUNNY_LIBRARY_ID: optional, BUNNY_TOKEN_KEY: optional, BUNNY_CDN_HOST: optional,
 });
 export type ConfigValues = z.output<typeof Env>;

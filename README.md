@@ -95,9 +95,9 @@ docker compose up -d
 
 Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`).
 
-**Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES`, `WEB_ADDRESS` y `COMPOSE_PROFILES`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
+**Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES` y `WEB_ADDRESS`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
-`backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas. `worker` lleva cada una a R2 (`R2_BACKUP_*`), a un depósito privado, con su propia clave, donde nadie puede borrarlas durante 30 días y se van solas a los 180. Para volver a una: bájala desde el panel de Cloudflare y `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
+`backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas; `publicar.sh` guarda otra antes de cada versión. Fuera del servidor están las copias que Hostinger hace de toda la máquina (hPanel, VPS, *Snapshots & Backups*). Para volver a una de las nuestras: `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
 
 ### Probar el armado completo
 
