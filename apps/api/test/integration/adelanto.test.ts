@@ -25,10 +25,10 @@ beforeEach(async () => { asked = []; version = 'v1'; slow = 0; await redis.flush
 afterAll(() => { web.closeAllConnections(); web.close(); redis.disconnect(); });
 const warmer = (...urls: string[]) => new WarmerService(redis, { WEB_URL: urls } as unknown as ConfigValues);
 
-it('deja hechas todas las páginas del mapa, y las primeras de cada lista', async () => {
+it('deja hechas todas las páginas del mapa, y las primeras de cada lista en todos sus órdenes', async () => {
   const one = warmer(url);
-  expect(await one.round((await one.state())!)).toBe(9);
-  expect(asked.filter((p) => !p.startsWith('/sitemap'))).toEqual(['/', '/categoria/juegos', ...[2, 3, 4, 5].map((n) => `/categoria/juegos/recomendados/${n}`), '/producto/a', '/producto/b', '/producto/c']);
+  expect(await one.round((await one.state())!)).toBe(13);
+  expect(asked.filter((p) => !p.startsWith('/sitemap'))).toEqual(['/', '/categoria/juegos', ...[2, 3, 4, 5].map((n) => `/categoria/juegos/recomendados/${n}`), ...['menor-precio', 'mayor-precio', 'nuevos', 'nombre'].map((s) => `/categoria/juegos/${s}/1`), '/producto/a', '/producto/b', '/producto/c']);
 });
 it('se nota cuándo hay que volver a empezar: otra versión, o todo el catálogo cambiado', async () => {
   const one = warmer(url), states = [await one.state()];

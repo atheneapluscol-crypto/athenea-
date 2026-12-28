@@ -2,10 +2,14 @@ import type { OrderPeriod, TrendBy } from '@athenea/contracts';
 import type { z } from 'zod';
 
 /** Todo se cuenta en días de Colombia, que siempre va cinco horas detrás de UTC. */
-const DAY = 86_400_000, COLOMBIA = 5 * 3_600_000;
+export const DAY = 86_400_000;
+const COLOMBIA = 5 * 3_600_000;
 const DAYS: Record<z.output<typeof OrderPeriod>, number> = { TODAY: 1, WEEK: 7, MONTH: 30 };
+/** El primer instante del día de Colombia en que cae ese momento, y cómo se llama ese día. */
+export const startOfDay = (at: number) => new Date(Math.floor((at - COLOMBIA) / DAY) * DAY + COLOMBIA);
+export const dayOf = (at: Date) => new Date(at.getTime() - COLOMBIA).toISOString().slice(0, 10);
 /** El primer instante de un periodo que termina hoy, en días completos. */
-export const since = (period: keyof typeof DAYS, now = Date.now()) => new Date(Math.floor((now - COLOMBIA) / DAY) * DAY + COLOMBIA - (DAYS[period] - 1) * DAY);
+export const since = (period: keyof typeof DAYS, now = Date.now()) => startOfDay(now - (DAYS[period] - 1) * DAY);
 
 export const TREND = { DAY: { unit: 'day', length: 30 }, WEEK: { unit: 'week', length: 12 }, MONTH: { unit: 'month', length: 12 } } as const;
 /**

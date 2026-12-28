@@ -22,12 +22,18 @@ const VERSION_MS = 500;
 const PATIENCE_MS = 1_000;
 const MEMORY_BYTES = 48 * 1024 * 1024;
 
-interface Entry { body: string; version: string; until: number }
-interface Options { ttlSeconds?: number; /** Solo en la memoria de este proceso: para lo que cualquiera puede inventar, como una búsqueda. */ local?: boolean }
+interface Entry { body: string; /** Ninguna: algo cambió desde entonces. */ version: string | undefined; until: number }
+interface Options {
+  ttlSeconds?: number;
+  /** Solo en la memoria de este proceso: para lo que cualquiera puede inventar, como una búsqueda. */
+  local?: boolean;
+  /** Si solo venció y nadie cambió nada, cuánto se espera la nueva antes de entregar la que había. Nada: llega para el siguiente. */
+  patienceMs?: number;
+}
 
 /**
  * Guarda respuestas ya serializadas: primero en la memoria del proceso, luego en Redis. Cada espacio tiene una
- * versión: invalidar es incrementarla. La versión se lee ANTES de consultar la base, así una lectura vieja nunca
+ * versión: invalidar es incrementarla. Lo que venció sin que nada cambiara se entrega y se rehace detrás. La versión se lee ANTES de consultar la base, así una lectura vieja nunca
  * queda guardada bajo la versión nueva. Sin Redis se sigue desde la memoria y la base; sin base, con la última
  * respuesta buena. Cada compilación guarda aparte: una API recién publicada nunca entrega la forma anterior.
  */
@@ -44,7 +50,7 @@ export class CacheService {
     @Optional() @Inject(CACHE_BUILD) private readonly build: string = BUILD,
   ) {}
 
-  async json(space: CacheSpace, key: string, load: () => Promise<unknown>, { ttlSeconds = 60, local = false }: Options = {}): Promise<string> {
+  async json(space: CacheSpace, key: string, load: () => Promise<unknown>, { ttlSeconds = 60, local = false, patienceMs = 0 }: Options = {}): Promise<string> {
     const known = await this.version(space);
     const version = known ?? 'sin-redis', id = `${space}:${key}`;
     const kept = this.memory.get(id);
@@ -58,14 +64,15 @@ export class CacheService {
       this.keep(id, { body, version, until: Date.now() + ttlSeconds * 1000 });
       return body;
     });
-    return kept ? this.orLast(fresh, kept.body, id) : fresh;
+    // Sin Redis no se sabe si otra copia cambió algo: ahí el vencimiento sí obliga a preguntar
+    return kept ? this.orLast(fresh, kept.body, id, known !== undefined && kept.version === known ? patienceMs : PATIENCE_MS) : fresh;
   }
 
   /** `tags`: qué páginas de la web cambian. Sin eso, todas las del espacio. */
   async invalidate(space: CacheSpace, tags: string[] = [space]): Promise<void> {
     // Si Redis no responde, el TTL de 60 s acota lo desactualizado en las otras copias; en esta se olvida ya
     const value = await this.redis.incr(`v:${space}`).then(String, () => undefined);
-    for (const [id, entry] of this.memory) if (id.startsWith(`${space}:`)) entry.until = 0;
+    for (const [id, entry] of this.memory) if (id.startsWith(`${space}:`)) Object.assign(entry, { until: 0, version: undefined });
     this.versions.set(space, { value: Promise.resolve(value), at: Date.now() });
     if (!tags.length) return;
     const names = tags.length > MAX_TAGS ? [space] : tags;
@@ -94,9 +101,9 @@ export class CacheService {
   }
 
   /** La nueva si llega a tiempo. Si la base falla o se demora, la última buena; un "no existe" sí se respeta. */
-  private async orLast(fresh: Promise<string>, last: string, id: string): Promise<string> {
+  private async orLast(fresh: Promise<string>, last: string, id: string, patienceMs: number): Promise<string> {
     let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(last), PATIENCE_MS); });
+    const late = new Promise<string>((resolve) => { timer = setTimeout(() => resolve(last), patienceMs); });
     const settled = fresh.catch((error: { getStatus?: () => number }) => {
       if ((error.getStatus?.() ?? 500) >= 500) return last;
       this.drop(id);

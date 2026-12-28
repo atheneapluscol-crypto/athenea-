@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CourseStats, SurveyAnswer, SurveyQuestion, SurveyResults, TrainingStats, VisitInput } from '@athenea/contracts';
 import type { z } from 'zod';
+import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 
 const TEXTS = 50;
@@ -18,7 +19,7 @@ export function validAnswers(survey: SurveyQuestion[], given: Record<string, str
 /** Cuántas personas ven las capacitaciones y qué opinan. No se guarda quiénes son. */
 @Injectable()
 export class ProgressService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService, private readonly cache: CacheService) {}
 
   /** Una fila por persona y pieza, por muchas veces que la abra. De algo borrado o sin publicar no cuenta nada, y tampoco es un error. */
   async visit(lessonId: string, { visitor, done }: z.output<typeof VisitInput>) {
@@ -46,7 +47,10 @@ export class ProgressService {
   }
 
   // ---- Administración ----
-  async stats(): Promise<TrainingStats> {
+  /** Siempre se cuenta de nuevo. Con cientos de miles de personas contar toma un segundo: ahí se entrega la cuenta anterior, y la nueva llega en la siguiente. */
+  async stats() { return JSON.parse(await this.cache.json('training', 'stats', () => this.count(), { local: true, ttlSeconds: 0, patienceMs: 250 })) as TrainingStats; }
+
+  private async count(): Promise<TrainingStats> {
     const [courses, all, byCourse, byLesson, answers, scores] = await Promise.all([
       this.db.course.findMany({ select: { id: true, survey: true, lessons: { select: { id: true } } } }),
       this.db.$queryRaw<{ people: number }[]>`SELECT count(*)::int AS people FROM (SELECT FROM lesson_views GROUP BY visitor_id) once`,

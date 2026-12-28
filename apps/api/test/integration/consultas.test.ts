@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DaysCounter } from '../../src/modules/orders/index.js';
 import { startApp, type Harness } from './harness.js';
 
 let h: Harness;
@@ -68,5 +69,33 @@ describe('pedidos', () => {
     // Si el producto se borra, su consulta sigue contando
     await h.call('DELETE', `/admin/catalog/products/${product.id}`, admin);
     expect((await trend('WEEK')).lines).toEqual([{ name: null, count: 4 }]);
+  });
+  it('contar los días que ya terminaron no cambia ninguna cifra, y cada día se cuenta una sola vez', async () => {
+    const { product, admin, category } = await h.catalog(), DAY = 86_400_000, counter = new DaysCounter(h.db);
+    // En una misma consulta, dos plazos de un producto: cuenta una vez
+    const items = product.variants.map((v: { id: string }) => ({ variantId: v.id, quantity: 1 }));
+    const ask = async (ago: number) => {
+      const { body } = await h.call('POST', '/orders', { body: { idempotencyKey: randomUUID(), items } });
+      await h.db.order.update({ where: { code: body.code }, data: { createdAt: new Date(Date.now() - ago * DAY) } });
+    };
+    for (const ago of [0, 0, 1, 2, 2, 9, 40, 45, 400]) await ask(ago);
+    const figures = async () => Object.fromEntries(await Promise.all(['trend?by=DAY', 'trend?by=WEEK', 'trend?by=MONTH', 'top', 'top?period=TODAY', 'top?period=WEEK', '?period=MONTH'].map(async (q) => {
+      const { items: _, ...body } = (await h.call('GET', `/admin/orders${q.startsWith('?') ? '' : '/'}${q}`, admin)).body as Record<string, unknown> & { length?: number };
+      return [q, body];
+    })));
+    const live = await figures();
+    expect(live['top']).toMatchObject({ 0: { name: 'NETFLIX PANTALLA', count: 9 } });
+    await Promise.all([counter.run(), counter.run()]);
+    expect(await figures()).toEqual(live);
+    // Desde la primera, todos los días tienen su renglón, también los que no tuvieron ninguna
+    const days = await h.db.orderDay.findMany({ where: { kind: 'total' } });
+    expect([days.length >= 399, days.reduce((sum, d) => sum + d.count, 0) >= 6]).toEqual([true, true]);
+    // Lo que llega después se suma, y contar otra vez no repite nada
+    await ask(0); await counter.run();
+    expect((await figures())['top']).toMatchObject({ 0: { count: 10 } });
+    expect(await h.db.orderDay.count({ where: { kind: 'total' } })).toBe(days.length);
+    // Un día ya contado recuerda su línea aunque el producto se borre
+    await h.call('DELETE', `/admin/catalog/products/${product.id}`, admin);
+    expect((await figures())['trend?by=MONTH']).toMatchObject({ lines: expect.arrayContaining([{ name: category.name, count: expect.any(Number) }]) });
   });
 });

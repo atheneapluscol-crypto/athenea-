@@ -2,11 +2,13 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { preload } from 'react-dom';
-import { PAGES, upcoming } from '@/lib/ahead';
+import { PAGES, searching, upcoming } from '@/lib/ahead';
 import { MAIN_PHOTO } from './gallery';
 
 /** Lo que alguien tiene que quedarse mirando un enlace para adelantarle su página: el que solo pasa de largo no cuesta nada. */
 const LOOKING_MS = 400;
+/** La pausa al escribir después de la cual vale la pena ir buscando. */
+const TYPING_MS = 200;
 
 /** Las listas y las fichas llegan antes de que las pidan: cuando se suelta el clic, ya están. Uno solo para todo el sitio. */
 export function Ahead() {
@@ -22,6 +24,13 @@ export function Ahead() {
     const moments = ['pointerover', 'touchstart', 'focusin'];
     for (const name of moments) document.addEventListener(name, go, { passive: true });
     return () => { for (const name of moments) document.removeEventListener(name, go); };
+  }, [router]);
+  // Mientras se escribe en el buscador: al enviar, los resultados ya llegaron
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout>;
+    const type = ({ target }: Event) => { clearTimeout(wait); const href = searching(target); if (href) wait = setTimeout(() => router.prefetch(href, { kind: 'full' }), TYPING_MS); };
+    document.addEventListener('input', type, { passive: true });
+    return () => { clearTimeout(wait); document.removeEventListener('input', type); };
   }, [router]);
   // Y sin acercarse: lo que está a la vista, cuando la página actual ya terminó de cargar. Una pesa unos 10 KB
   useEffect(() => {

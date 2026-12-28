@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type Harness } from './harness.js';
 
@@ -66,6 +68,18 @@ describe('catálogo', () => {
     await create({ name: 'MÚSICA YOUTUBE PREMIUM', sku: 'YT' });
     const total = async (q: string) => (await h.call('GET', `/catalog/products?q=${encodeURIComponent(q)}`)).body.total;
     expect([await total('premium musica'), await total('MÚSICA'), await total('inexistente'), await total("' OR 1=1 --")]).toEqual([1, 1, 0, 0]);
+    // Una o dos letras son el comienzo de una palabra, no un pedazo de cualquiera: "ti" no trae "paTIo"
+    await create({ name: 'TV BOX PATIO', sku: 'CAJA' });
+    expect([await total('tv'), await total('tv bo'), await total('yo'), await total('ou'), await total('ti'), await total('n')]).toEqual([1, 1, 1, 0, 0, 1]);
+  });
+  it('la lista trae cada foto en miniatura, ya escrita; sin foto propia, nada', async () => {
+    const { create } = await h.catalog(), dir = 'img/0123456789abcdef-700x700-0a1f3c';
+    await mkdir(join(process.env.MEDIA_DIR!, dir), { recursive: true }); await writeFile(join(process.env.MEDIA_DIR!, dir, 'mini.webp'), 'foto');
+    await create({ name: 'CON', imageUrls: [`https://web.test/media/${dir}/700.webp`] });
+    await create({ name: 'PERDIDA', imageUrls: [`https://web.test/media/${dir.replace('0123', '9999')}/700.webp`] });
+    await create({ name: 'AJENA', imageUrls: ['https://a.co/1.jpg'] });
+    const { items } = (await h.call('GET', '/catalog/products?sort=name')).body as { items: { name: string; mini: string | null }[] };
+    expect(items.map((p) => [p.name, p.mini])).toEqual([['AJENA', null], ['CON', `data:image/webp;base64,${Buffer.from('foto').toString('base64')}`], ['NETFLIX PANTALLA', null], ['PERDIDA', null]]);
   });
   it('ordena por precio dejando "Consultar" al final', async () => {
     const { create } = await h.catalog();

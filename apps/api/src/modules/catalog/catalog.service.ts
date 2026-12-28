@@ -1,9 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CategoryNode, ProductQuery } from '@athenea/contracts';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ownImage, type CategoryNode, type ProductCard, type ProductQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
+import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { PrismaService } from '../../platform/prisma.service.js';
+import { createStorage, type FileStorage } from '../../platform/storage.js';
 import { normalize } from '../../platform/text.js';
 import { buildTree, collectIds, findNode } from './tree.js';
 
@@ -24,8 +26,9 @@ const PAGE_SIZES = new Set([5, 24, 48, 100]);
 /** Google acepta 50.000 direcciones por archivo; así cada uno queda liviano. */
 export const SLUGS_PER_PART = 10_000;
 export const searchWords = (q: string) => normalize(q).split(' ').filter(Boolean);
+/** Una o dos letras buscan el comienzo de una palabra: "tv" es TV, no las de en medio de otra. Y así la base las encuentra por su índice. */
 export const searchWhere = (q?: string): Prisma.ProductWhereInput =>
-  q ? { AND: searchWords(q).map((word) => ({ searchText: { contains: word } })) } : {};
+  q ? { AND: searchWords(q).map((word) => (word.length > 2 ? { searchText: { contains: word } } : { OR: [{ searchText: { startsWith: word } }, { searchText: { contains: ` ${word}` } }] })) } : {};
 
 /** Lo que la tarjeta dice de las variantes: qué se puede elegir y si queda algo disponible. */
 const summary = (variants: { label: string; available: boolean }[]) => ({
@@ -35,7 +38,8 @@ const summary = (variants: { label: string; available: boolean }[]) => ({
 /** Lectura pública. Toda ruta de aquí ve solo productos activos en categorías activas. */
 @Injectable()
 export class CatalogService {
-  constructor(private readonly db: PrismaService, private readonly cache: CacheService) {}
+  private readonly storage: FileStorage | null;
+  constructor(private readonly db: PrismaService, private readonly cache: CacheService, @Inject(CONFIG) config: ConfigValues) { this.storage = createStorage(config); }
 
   categoriesJson() {
     return this.cache.json('catalog', 'tree', async () => {
@@ -95,6 +99,12 @@ export class CatalogService {
 
   private async tree() { return JSON.parse(await this.categoriesJson()) as CategoryNode[]; }
 
+  /** La foto en 150 bytes, para que la lista ya la traiga escrita: se ve borrosa desde el primer instante. Si falta, queda su color. */
+  private async mini(url?: string): Promise<string | null> {
+    const own = url && ownImage(url), file = own && await this.storage?.read(own.mini)?.catch(() => null);
+    return file ? `data:image/webp;base64,${file.toString('base64')}` : null;
+  }
+
   private async queryProducts({ q, category, sort, page, pageSize }: ProductFilters) {
     const tree = await this.tree();
     const node = category ? findNode(tree, category) : undefined;
@@ -114,7 +124,7 @@ export class CatalogService {
       }),
       searchWords(q ?? '').length ? this.db.product.count({ where }) : countIn(branch)!,
     ]);
-    const items = rows.map(({ imageUrls, variants, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null, ...summary(variants) }));
+    const items: ProductCard[] = await Promise.all(rows.map(async ({ imageUrls, variants, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null, mini: await this.mini(imageUrls[0]), ...summary(variants) })));
     return { items, total, page, pageSize };
   }
 }

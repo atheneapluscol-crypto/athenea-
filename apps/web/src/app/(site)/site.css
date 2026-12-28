@@ -3,19 +3,20 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 .site ::selection { background: rgb(0 216 255 / 0.35); color: inherit; }
 .site :is(.bg-night, .hero, .bg-azure) :focus-visible { outline-color: var(--color-cyan); }
 
-.site-menu[open] { animation: menu 260ms var(--ease-out); }
+.site-menu:is([open], :popover-open) { animation: menu 260ms var(--ease-out); }
 @keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
 
 /* Por dónde escribirnos: una hoja que sube en celular; en computador, un menú junto al botón (la posición la pone channels.tsx) */
 .channels { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 1.5rem 1.5rem 0 0; transform: translateY(100%); transition: transform 240ms var(--ease-out), opacity 140ms, display 240ms allow-discrete, overlay 240ms allow-discrete; }
-.channels[open] { animation: none; transform: none; transition-duration: 340ms; }
-@starting-style { .channels[open] { transform: translateY(100%); } }
-@media (width < 40rem) { html:has(.channels[open]) { overflow: hidden; } }
+.channels:is([open], :popover-open) { animation: none; transform: none; transition-duration: 340ms; }
+@starting-style { .channels:is([open], :popover-open) { transform: translateY(100%); } }
+/* En `body` y no en `html`: allí cualquier cambio obliga al navegador a repasar la página entera */
+@media (width < 40rem) { body:has(.channels:is([open], :popover-open)) { overflow: hidden; } }
 @media (width >= 40rem) {
   .channels { inset: auto; width: 25rem; border: 1px solid var(--color-line); border-radius: 1rem; box-shadow: 0 2px 4px oklch(0.24 0.045 262 / 0.05), 0 18px 40px -16px oklch(0.24 0.045 262 / 0.3); transform-origin: 50% 0; opacity: 0; transform: translateY(-6px) scale(0.97); transition-duration: 120ms; }
   .channels[data-up='true'] { transform-origin: 50% 100%; transform: translateY(6px) scale(0.97); }
-  .channels[open] { opacity: 1; transform: none; transition-duration: 160ms; }
-  @starting-style { .channels[open] { opacity: 0; transform: translateY(-6px) scale(0.97); } .channels[data-up='true'][open] { transform: translateY(6px) scale(0.97); } }
+  .channels:is([open], :popover-open) { opacity: 1; transform: none; transition-duration: 160ms; }
+  @starting-style { .channels:is([open], :popover-open) { opacity: 0; transform: translateY(-6px) scale(0.97); } .channels[data-up='true']:is([open], :popover-open) { transform: translateY(6px) scale(0.97); } }
   .channels::backdrop { background: transparent; }
 }
 
@@ -91,7 +92,7 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 /* La guía a pantalla completa. La portada del abanico crece hasta ser la primera página. */
 .reader { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; }
 .reader[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-html:has(.reader[open]) { overflow: hidden; }
+body:has(.reader[open]) { overflow: hidden; }
 .reader-pages, .reader-rail { overscroll-behavior: contain; scrollbar-color: rgb(255 255 255 / 0.28) transparent; }
 .reader-pages > ol { display: grid; justify-items: center; gap: 1rem; padding: 0.75rem 0.75rem 0; }
 .reader-page { width: calc(min(100%, 54rem) * var(--zoom)); overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px rgb(160 200 255 / 0.2); }
@@ -185,4 +186,4 @@ html:has(.reader[open]) { overflow: hidden; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] > summary svg { rotate: 45deg; }
 .faq-more[open] > summary { display: none; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels[open] { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels:is([open], :popover-open) { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }

@@ -29,7 +29,8 @@ export default {
         { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'" },
       ],
     },
-    ...['/figuras/:path*', '/brand/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] })),
+    // Se muestra siempre lo que ya se tiene; pasado un día, se pregunta detrás si cambió
+    ...['/figuras/:path*', '/brand/:path*', '/icon.png'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=31536000' }] })),
     { source: '/panel/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
   ],
 } satisfies NextConfig;

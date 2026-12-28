@@ -58,3 +58,32 @@ test('todas las pantallas del panel', async ({ page }) => {
   const editors = ['', '/nuevo-video', '/nueva-guia', ...course.lessons.map((l: { id: string }) => `/${l.id}`)].map((path) => `/capacitaciones/${course.id}${path}`);
   for (const path of [...DEL_PANEL, ...editors]) await sana(page, `${PANEL}/panel${path}`);
 });
+
+test('por dónde escribirnos: se abre encima, y tocar por fuera, Escape o seguir de largo solo la cierran', async ({ page, isMobile }) => {
+  await page.goto(`${SITIO}/catalogo`);
+  const sheet = page.locator('dialog.channels'), menu = page.getByRole('dialog', { name: 'Menú' });
+  const open = async () => {
+    if (isMobile) { await page.getByRole('button', { name: 'Abrir menú' }).click(); await expect(menu).toBeVisible(); await menu.getByRole('button', { name: 'Escríbenos' }).click(); } else await page.getByRole('banner').getByRole('button', { name: 'Escríbenos' }).click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('li').first()).toBeVisible();
+  };
+  const channels = await page.locator('#contacto a[href*="wa.me"], #contacto a[href*="t.me"], #contacto a[href*="discord"]').count();
+  // Con una sola línea no hay hoja: el botón ya es el enlace
+  test.skip(channels < 2, 'una sola línea');
+  await open();
+  // Quien usa teclado ya está adentro
+  await expect.poll(() => sheet.evaluate((box) => box.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await open();
+  // Debajo del toque hay una ficha: no se abre
+  const card = (await page.locator('#contenido li a[href^="/producto/"]').first().boundingBox())!;
+  const at = isMobile ? { x: 200, y: 90 } : { x: card.x + 20, y: card.y + 20 };
+  await (isMobile ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+  await expect(sheet).toBeHidden();
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(`${SITIO}/catalogo`);
+  // Y la página quedó como antes: se puede tocar
+  await page.locator('#contenido li a[href^="/producto/"]').first().click();
+  await expect(page).toHaveURL(/\/producto\//);
+});

@@ -4,8 +4,8 @@ import { ownImage } from '@athenea/contracts/images';
 const seen = new Map<string, string>();
 export const seenPhoto = (url: string | undefined) => { const own = url && ownImage(url); return own ? seen.get(own.share) : undefined; };
 
-/** Lo que se adelanta: las listas, las fichas y las capacitaciones. Lo demás ya lo adelanta Next entero. */
-export const PAGES = ['/catalogo', '/categoria/', '/producto/', '/capacitaciones/'].map((path) => `a[href^="${path}"]`).join();
+/** Lo que se adelanta: las listas, las fichas, las capacitaciones y lo que sigue de una búsqueda. Lo demás ya lo adelanta Next entero. */
+export const PAGES = ['/catalogo', '/categoria/', '/producto/', '/capacitaciones/', '/buscar?'].map((path) => `a[href^="${path}"]`).join();
 
 /** La página a la que alguien está por entrar y, si es una ficha, el juego de tamaños de su foto grande. */
 export function upcoming(target: EventTarget | null): { href: string; photo?: { src: string; srcSet: string } } | null {
@@ -15,4 +15,10 @@ export function upcoming(target: EventTarget | null): { href: string; photo?: { 
   if (!own) return { href };
   if (img.complete && img.naturalWidth) seen.set(own.share, img.currentSrc);
   return { href, photo: { src: own.at(640, 'avif'), srcSet: own.widths.map((w) => `${own.at(w, 'avif')} ${w}w`).join(', ') } };
+}
+
+/** Lo que se está buscando, con la misma dirección que abrirá el formulario al enviarse. */
+export function searching(target: EventTarget | null): string | null {
+  const form = target instanceof HTMLInputElement && target.name === 'q' && target.value.trim().length > 1 ? target.form : null, action = form?.getAttribute('action');
+  return form && action === '/buscar' ? `${action}?${new URLSearchParams([...new FormData(form)] as [string, string][])}` : null;
 }

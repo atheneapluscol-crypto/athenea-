@@ -4,9 +4,10 @@ import { OrderInput, OrderQuery, TopQuery, TrendQuery } from '@athenea/contracts
 import type { z } from 'zod';
 import { Access, zod } from '../../platform/http.js';
 import { CatalogModule } from '../catalog/index.js';
+import { DaysCounter } from './days.js';
 import { OrdersService } from './orders.service.js';
 
-export { OrdersService };
+export { DaysCounter, OrdersService };
 
 @Controller('orders')
 class OrdersController {

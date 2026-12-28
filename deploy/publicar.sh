@@ -61,4 +61,5 @@ trap - EXIT
 docker image prune -f >/dev/null
 # Lo que Docker guarda para compilar más rápido crece con cada versión: con tope, o un día llena el disco
 docker builder prune -f --max-used-space 6gb >/dev/null 2>&1 || true
+say "$(sh velocidad.sh || true)"
 say "Listo: $version"

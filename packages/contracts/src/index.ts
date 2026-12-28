@@ -130,8 +130,10 @@ export interface ProductCard {
   optionName: string | null; minPrice: number | null; maxPrice: number | null; variantCount: number;
   /** Plazos, tamaños o planes, en el orden del dueño. Vacío si el producto tiene una sola forma de venderse. */
   options: string[]; available: boolean;
+  /** Su foto en 150 bytes, ya escrita en la respuesta: se ve borrosa mientras llega la buena. */
+  mini: string | null;
 }
-export interface ProductDetail extends ProductCard {
+export interface ProductDetail extends Omit<ProductCard, 'mini'> {
   description: string | null; formUrl: string | null; imageUrls: string[];
   variants: { id: string; label: string; price: number | null; available: boolean }[];
 }

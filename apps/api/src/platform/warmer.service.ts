@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { SORTS } from '@athenea/contracts/orden';
 import type { Redis } from 'ioredis';
 import { CHANGES, REDIS } from './cache.service.js';
 import { CONFIG, type ConfigValues } from './config.js';
@@ -11,6 +12,7 @@ const LOOK_EVERY_MS = 30_000;
 const ROUND_EVERY_MS = 3 * 3_600_000;
 /** Cuántas páginas de cada lista. De ahí en adelante casi nadie llega, y se hace cuando la piden. */
 const LIST_PAGES = 5;
+const OTHER_ORDERS = Object.values(SORTS).filter((s) => s !== SORTS.default).map((s) => `/${s.slug}/1`);
 
 /**
  * En el proceso de tareas. Recorre el mapa del sitio y pide cada página, sin afán: así la primera persona que abre una
@@ -51,10 +53,11 @@ export class WarmerService implements OnApplicationBootstrap, OnModuleDestroy {
     return version && `${version} ${changed}`;
   }
 
-  /** Lo que dice el mapa del sitio, ya pedido. De una lista, también las páginas que siguen. */
+  /** Lo que dice el mapa del sitio, ya pedido. De una lista, también sus otros órdenes y las páginas que siguen. */
   private async *paths(): AsyncGenerator<string> {
     const links = async (path: string) => [...(await this.get(path) ?? '').matchAll(/<loc>https?:\/\/[^/<]+([^<]*)/g)].map((m) => m[1] || '/');
-    for (const part of await links('/sitemap.xml')) for (const first of await links(part)) {
+    for (const part of await links('/sitemap.xml')) for (const listed of await links(part)) for (const order of /^\/(catalogo|categoria\/[^/]+)$/.test(listed) ? ['', ...OTHER_ORDERS] : ['']) {
+      const first = listed + order;
       for (let path: string | undefined = first, n = 1; path && n <= LIST_PAGES; n++) {
         const start = performance.now(), html: string = await this.get(path) ?? '', took = performance.now() - start;
         yield path;

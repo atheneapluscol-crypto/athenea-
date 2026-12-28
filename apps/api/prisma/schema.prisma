@@ -112,6 +112,8 @@ model Product {
   category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   variants     Variant[]
 
+  // Además, uno solo con los que no tienen foto (migración 0013)
+  @@index([position, id])
   @@index([status, position, id])
   @@index([categoryId, status, position, id])
   @@index([status, minPrice, id])
@@ -131,6 +133,7 @@ model Variant {
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]
 
+  // Además, un índice solo con las que no tienen precio (migración 0013)
   @@unique([productId, label])
   @@map("variants")
 }
@@ -259,6 +262,7 @@ model Referral {
   @@index([phone, createdAt])
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([code(ops: raw("gin_trgm_ops")), name(ops: raw("gin_trgm_ops")), referrerName(ops: raw("gin_trgm_ops")), phone(ops: raw("gin_trgm_ops")), referrerPhone(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("referrals")
 }
 
@@ -280,6 +284,7 @@ model Applicant {
   @@index([phone, createdAt])
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([name(ops: raw("gin_trgm_ops")), phone(ops: raw("gin_trgm_ops")), document(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("applicants")
 }
 
@@ -294,7 +299,19 @@ model Order {
   items          OrderItem[]
 
   @@index([createdAt])
+  @@index([code(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("orders")
+}
+
+/// Cuántas consultas hubo cada día que ya terminó: en total (`total`), por producto (`product`) y por línea (`line`, con el id de la categoría)
+model OrderDay {
+  kind  String
+  day   DateTime @db.Date
+  name  String
+  count Int
+
+  @@id([kind, day, name])
+  @@map("order_days")
 }
 
 // Copia nombre y precio: el histórico no cambia si se edita el catálogo
@@ -311,6 +328,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([variantId])
+  @@index([productName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("order_items")
 }
 

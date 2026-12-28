@@ -2,6 +2,21 @@ import { expect, test } from '@playwright/test';
 import { SITIO } from './comun';
 
 // Aparte de paginas.spec: allá se interceptan direcciones, y entonces el navegador de prueba no guarda nada
+test('lo que se escribe en el buscador ya llegó al enviarlo: abre aunque se corte internet', async ({ page }) => {
+  await page.goto(`${SITIO}/catalogo`);
+  // El nombre de algo que existe: su primera palabra
+  const word = (await page.locator('#contenido li a[href^="/producto/"] span.font-medium').first().innerText()).split(/\s/)[0]!;
+  const box = page.getByRole('searchbox').first();
+  await box.pressSequentially(word, { delay: 60 });
+  await page.waitForTimeout(1_000);
+  await page.waitForLoadState('networkidle');
+  await page.context().setOffline(true);
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/buscar\?q=/, { timeout: 2_000 });
+  await expect(page.getByRole('link', { name: `Quitar la búsqueda ${word}` })).toBeVisible({ timeout: 2_000 });
+  await page.context().setOffline(false);
+});
+
 test('las listas que alguien tiene a la vista ya llegaron: abren aunque se corte internet, y ninguna foto es un hueco', async ({ page, isMobile }) => {
   for (const [from, to] of [['/', '/catalogo'], ['/catalogo', '/categoria/'], ['/catalogo', '/catalogo/recomendados/2']] as const) {
     await page.goto(`${SITIO}${from}`);

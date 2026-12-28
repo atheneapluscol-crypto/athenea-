@@ -15,6 +15,10 @@
     "./images": {
       "types": "./dist/images.d.ts",
       "default": "./dist/images.js"
+    },
+    "./orden": {
+      "types": "./dist/orden.d.ts",
+      "default": "./dist/orden.js"
     }
   },
   "scripts": {

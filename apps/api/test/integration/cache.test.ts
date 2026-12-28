@@ -43,6 +43,26 @@ describe('una respuesta guardada', () => {
     expect(await here.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
     await vi.waitFor(async () => expect(await there.json('catalog', 'k', async () => 'otro')).toBe('"nuevo"'), { timeout: 900 });
   });
+  it('lo que solo venció se entrega sin esperar, y la nueva queda para el siguiente', async () => {
+    const c = cache(), slow = gate();
+    await c.json('catalog', 'k', async () => 'antes', { ttlSeconds: 0, local: true });
+    expect(await c.json('catalog', 'k', slow.wait, { ttlSeconds: 60, local: true })).toBe('"antes"');
+    slow.open('ahora');
+    await vi.waitFor(async () => expect(await c.json('catalog', 'k', broken, { local: true })).toBe('"ahora"'));
+    // Con paciencia se espera la nueva, y si no alcanza a llegar, la de antes
+    const wait = { ttlSeconds: 0, local: true, patienceMs: 200 };
+    await c.json('training', 'k', async () => 1, wait);
+    expect(await c.json('training', 'k', counted(2, 20), wait)).toBe('2');
+    expect(await c.json('training', 'k', counted(3, 600), wait)).toBe('2');
+    // Un cambio no espera a nadie: lo anterior ya no se entrega
+    await c.json('catalog', 'x', async () => 'viejo'); await c.invalidate('catalog');
+    expect(await c.json('catalog', 'x', counted('nuevo', 50))).toBe('"nuevo"');
+  });
+  it('sin Redis no se sabe si otra copia cambió algo: lo vencido se vuelve a preguntar', async () => {
+    const off = { get: broken, set: broken, incr: broken, zadd: broken, zrangebyscore: broken } as unknown as ConstructorParameters<typeof CacheService>[0], c = new CacheService(off);
+    await c.json('catalog', 'k', async () => 1, { ttlSeconds: 0 });
+    expect(await c.json('catalog', 'k', counted(2, 50))).toBe('2');
+  });
   it('cambiar las capacitaciones no obliga a rehacer el catálogo', async () => {
     const c = cache(), load = counted(1);
     await c.json('catalog', 'k', load); await c.invalidate('training'); await c.json('catalog', 'k', load);

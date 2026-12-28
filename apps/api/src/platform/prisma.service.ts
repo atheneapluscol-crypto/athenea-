@@ -16,7 +16,8 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
         connectionTimeoutMillis: Math.min(3_000, config.DATABASE_TIMEOUT_MS),
         // El segundo corta del lado de la base; el primero, si la base ni siquiera contesta
         query_timeout: config.DATABASE_TIMEOUT_MS, statement_timeout: config.DATABASE_TIMEOUT_MS,
-        keepAlive: true,
+        // Las conexiones no se cierran por falta de uso: abrir otra le costaría 25 ms a la primera visita después de un rato quieto
+        keepAlive: true, idleTimeoutMillis: 0,
       }),
     });
   }

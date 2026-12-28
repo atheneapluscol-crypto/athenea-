@@ -16,6 +16,9 @@ export default async function setup() {
     await admin.query(`CREATE DATABASE ${db} TEMPLATE ${from}`);
     // Aquí nada tiene que sobrevivir a un apagón: no se espera al disco en cada guardado
     await admin.query(`ALTER DATABASE ${db} SET synchronous_commit = off`);
+    // Como en producción (`deploy/docker-compose.yml`): de esto depende que elija leer por un índice
+    await admin.query(`ALTER DATABASE ${db} SET random_page_cost = 1.1`);
+    await admin.query(`ALTER DATABASE ${db} SET jit = off`);
   };
   await create(name);
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env: { ...process.env, DATABASE_URL: TEST_DB }, stdio: 'pipe' });

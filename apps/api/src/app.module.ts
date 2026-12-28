@@ -6,7 +6,7 @@ import { IdentityModule } from './modules/identity/index.js';
 import { ImagesModule, ImagesWatcher } from './modules/images/index.js';
 import { ImportsModule, ImportsProcessor } from './modules/imports/index.js';
 import { MediaModule } from './modules/media/index.js';
-import { OrdersModule } from './modules/orders/index.js';
+import { DaysCounter, OrdersModule } from './modules/orders/index.js';
 import { ReferralsModule } from './modules/referrals/index.js';
 import { SiteModule } from './modules/site/index.js';
 import { TasksModule } from './modules/tasks/index.js';
@@ -21,5 +21,5 @@ const CORE = [ConfigModule, PlatformModule];
 export class AppModule {}
 
 /** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */
-@Module({ imports: [...CORE, ImportsModule, ImagesModule], providers: [ImportsProcessor, ImagesWatcher, CleanupService, WarmerService] })
+@Module({ imports: [...CORE, ImportsModule, ImagesModule], providers: [ImportsProcessor, ImagesWatcher, DaysCounter, CleanupService, WarmerService] })
 export class WorkerModule {}

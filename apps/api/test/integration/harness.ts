@@ -31,7 +31,7 @@ export async function startApp() {
     app, db, redis, call, cookieOf,
     async reset() {
       // Con tablas casi vacías, borrar cuesta 1 ms y TRUNCATE 37
-      await db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql)));
+      await db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql)));
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };

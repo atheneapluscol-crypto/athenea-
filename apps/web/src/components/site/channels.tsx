@@ -1,8 +1,9 @@
 'use client';
 import type { Channel } from '@athenea/contracts';
 import { IconChevronDown, IconCopy, IconMessageCircle, IconX } from '@tabler/icons-react';
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { APPS, byApp, carries, channelUrl, handle, isSoon } from '@/lib/channels';
+import { hide, isShown, leaving, onlyCloses, show } from '@/lib/sheet';
 import { APP_ICONS } from './app-icons';
 import { siteButton } from './parts';
 
@@ -25,7 +26,8 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   const [asked, setAsked] = useState<Asked>();
   const [busy, setBusy] = useState<Channel>();
   const dialog = useRef<HTMLDialogElement>(null);
-  const close = () => dialog.current?.close();
+  const close = () => hide(dialog.current!);
+  useEffect(() => onlyCloses(dialog.current!), []);
 
   const ask = useCallback((anchor: HTMLElement, message?: Message) => {
     const [only] = channels;
@@ -37,7 +39,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   useLayoutEffect(() => {
     const box = dialog.current;
     if (!asked || !box) return;
-    if (!box.open) box.showModal();
+    show(box);
     const place = () => {
       box.removeAttribute('style');
       if (!isWide()) return;
@@ -50,7 +52,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
       box.dataset.up = String(up);
     };
     place();
-    const from = scrollY, moved = () => { if (isWide() && Math.abs(scrollY - from) > 40) box.close(); };
+    const from = scrollY, moved = () => { if (isWide() && Math.abs(scrollY - from) > 40) hide(box); };
     addEventListener('resize', place);
     addEventListener('scroll', moved, { passive: true });
     return () => { removeEventListener('resize', place); removeEventListener('scroll', moved); };
@@ -68,7 +70,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
     const text = await message().catch(() => null);
     setBusy(undefined);
     // Si cerró el menú mientras se preparaba, ya no quiere salir de la página
-    if (!dialog.current?.open) return;
+    if (!isShown(dialog.current!)) return;
     if (text !== null && !carries(channel)) { setAsked({ ...asked!, message: text, paste: channel }); return; }
     close();
     if (text !== null) window.location.assign(channelUrl(channel, text));
@@ -90,7 +92,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   return (
     <Context value={useMemo(() => ({ channels, ask }), [channels, ask])}>
       {children}
-      <dialog ref={dialog} aria-label={paste ? `Escribir por ${APPS[paste.app]}` : 'Por dónde escribirnos'} onClick={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={keys} className="channels bg-white text-text">
+      <dialog ref={dialog} popover="auto" onBlur={leaving} aria-label={paste ? `Escribir por ${APPS[paste.app]}` : 'Por dónde escribirnos'} onClick={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={keys} className="channels bg-white text-text">
         <div className="p-2 max-sm:px-3 max-sm:pt-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className={`flex items-center justify-between gap-4 pb-2 pl-3 ${paste ? 'pt-1' : 'sm:hidden'}`}>
             <p className="font-display text-item text-ink">{paste ? 'Tu mensaje está listo' : '¿Por dónde nos escribes?'}</p>

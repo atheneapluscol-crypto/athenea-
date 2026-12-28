@@ -1,8 +1,6 @@
-/** Los órdenes del catálogo: cómo se leen en el menú y cómo van en la dirección. */
-export const SORTS = {
-  default: { label: 'Recomendados', slug: 'recomendados' }, price_asc: { label: 'Menor precio', slug: 'menor-precio' }, price_desc: { label: 'Mayor precio', slug: 'mayor-precio' },
-  newest: { label: 'Más nuevos', slug: 'nuevos' }, name: { label: 'Nombre, A a Z', slug: 'nombre' },
-} as const;
+import { SORTS } from '@athenea/contracts/orden';
+
+export { SORTS };
 export type Sort = keyof typeof SORTS;
 export const sortFrom = (slug: string) => (Object.keys(SORTS) as Sort[]).find((s) => SORTS[s].slug === slug);
 
