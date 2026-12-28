@@ -93,7 +93,7 @@ docker compose build web1
 docker compose up -d
 ```
 
-Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`).
+Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`). Al final, `velocidad.sh` mide cuánto tarda el servidor en entregar cada vista y avisa de las lentas; también sirve sola: `ssh athenea 'sh /srv/athenea/deploy/velocidad.sh'`.
 
 **Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES` y `WEB_ADDRESS`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
@@ -170,6 +170,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 - `disparates`: cada campo de cada ruta con lo peor que puede llegar. Una ruta nueva sin su ejemplo rompe la prueba.
 - `caidas`: Postgres y Redis cortados o mudos en plena faena, y cómo vuelven.
 - `tormenta`: gente comprando mientras el dueño edita, muda, ordena y sube archivos. Al final las cuentas tienen que cuadrar.
+- `escala`: abre todas las pantallas con miles de registros y falla si alguna lee la base entera o le falta un índice. Una ruta nueva entra sola.
 - `puente` y `contrato/contrato.ts`: la web y la API usan las mismas direcciones y los mismos datos. El segundo lo revisa `npm run typecheck`.
 
 ## Módulos (`apps/api/src/modules`)
