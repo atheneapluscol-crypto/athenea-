@@ -43,9 +43,9 @@ describe('una respuesta guardada', () => {
     expect(await here.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
     await vi.waitFor(async () => expect(await there.json('catalog', 'k', async () => 'otro')).toBe('"nuevo"'), { timeout: 900 });
   });
-  it('cambiar los textos no obliga a rehacer el catálogo', async () => {
+  it('cambiar las capacitaciones no obliga a rehacer el catálogo', async () => {
     const c = cache(), load = counted(1);
-    await c.json('catalog', 'k', load); await c.invalidate('site'); await c.json('catalog', 'k', load);
+    await c.json('catalog', 'k', load); await c.invalidate('training'); await c.json('catalog', 'k', load);
     expect(load.times).toBe(1);
   });
   it('una API recién publicada no entrega lo que guardó la anterior', async () => {
@@ -60,8 +60,8 @@ describe('una respuesta guardada', () => {
   });
   it('no guarda errores', async () => {
     const c = cache();
-    await expect(c.json('site', 'k', broken)).rejects.toThrow('sin base');
-    expect(await c.json('site', 'k', async () => 2)).toBe('2');
+    await expect(c.json('training', 'k', broken)).rejects.toThrow('sin base');
+    expect(await c.json('training', 'k', async () => 2)).toBe('2');
   });
   it('lo que inventa un visitante no llega a Redis, y en memoria tiene tope', async () => {
     const c = cache(), big = 'x'.repeat(1024 * 1024);
@@ -110,24 +110,24 @@ describe('Redis de verdad, con el cable cortado', () => {
 describe('avisar a la web', () => {
   const servers: Server[] = [];
   const web = async (heard: string[]) => {
-    const server = createServer((req, res) => { void Promise.all([redis.get('v:site'), text(req)]).then(([v, body]) => { heard.push(`${req.method} ${req.url} ${body} ${req.headers['x-web-key']} v${v}`); res.end(); }); });
+    const server = createServer((req, res) => { void Promise.all([redis.get('v:training'), text(req)]).then(([v, body]) => { heard.push(`${req.method} ${req.url} ${body} ${req.headers['x-web-key']} v${v}`); res.end(); }); });
     servers.push(server); await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   };
   afterAll(() => servers.forEach((s) => { s.closeAllConnections(); s.close(); }));
   it('a cada copia, con el cambio ya hecho, y otra vez cuando ya lo saben todas; una web caída no estorba', async () => {
     const [one, two]: string[][] = [[], []], notify = createNotifyWeb([await web(one!), 'http://127.0.0.1:1', await web(two!)], 'clave');
-    await cache('a', notify).invalidate('site');
-    const call = 'POST /actualizar ["site"] clave v1';
+    await cache('a', notify).invalidate('training');
+    const call = 'POST /actualizar ["training"] clave v1';
     await vi.waitFor(() => expect([one, two]).toEqual([[call], [call]]), { timeout: 700 });
     await vi.waitFor(() => expect([one, two]).toEqual([[call, call], [call, call]]), { timeout: 2_000 });
   });
   it('queda anotado qué cambió y cuándo, para la que estaba apagada; lo que nadie ve no se anota', async () => {
     const c = cache(), start = Date.now(), first = await c.changes(0);
     expect(first.changes).toEqual([['inicio', first.now]]);
-    await c.invalidate('catalog', ['catalog:p:netflix', 'catalog:en:']); await c.invalidate('site'); await c.invalidate('catalog', []);
+    await c.invalidate('catalog', ['catalog:p:netflix', 'catalog:en:']); await c.invalidate('training'); await c.invalidate('catalog', []);
     const { now, changes } = await c.changes(first.now + 1);
-    expect(changes.map(([tag]) => tag).toSorted()).toEqual(['catalog:en:', 'catalog:p:netflix', 'site']);
+    expect(changes.map(([tag]) => tag).toSorted()).toEqual(['catalog:en:', 'catalog:p:netflix', 'training']);
     // Con un segundo de más: lo que otra copia alcanzó a contestar con lo anterior también se rehace
     for (const [, at] of changes) { expect(at).toBeGreaterThanOrEqual(start + 1_000); expect(at).toBeLessThanOrEqual(now + 1_000); }
     // Con cientos de productos a la vez sale más barato rehacerlo todo

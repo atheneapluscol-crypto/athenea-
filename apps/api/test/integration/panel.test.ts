@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { JOIN_QUESTIONS } from '@athenea/contracts';
+import { CONTENT } from '@athenea/contracts/contenido';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type Harness } from './harness.js';
 
@@ -104,28 +105,14 @@ describe('referidos', () => {
 });
 
 describe('panel', () => {
-  it('edita el sitio, valida y deja rastro sin guardar valores', async () => {
-    const { cookie } = await h.admin();
-    const put = (key: string, body: unknown) => h.call('PUT', `/admin/site/${key}`, { cookie, body });
-    const hero = { title: 'Feliz 2027', subtitle: null, bannerUrl: null, bannerMobileUrl: null, logoUrl: null };
-    expect((await put('hero', hero)).status).toBe(200);
-    expect((await h.call('GET', '/site')).body.hero.title).toBe('Feliz 2027');
-    expect((await put('hero', { title: '' })).status).toBe(400);
-    expect((await put('__proto__', {})).status).toBe(400);
+  it('lo que se guarda deja rastro, sin guardar valores', async () => {
+    const { cookie } = await h.admin(), category = { name: 'Feliz 2027' };
+    expect((await h.call('POST', '/admin/catalog/categories', { cookie, body: category })).status).toBe(201);
+    expect((await h.call('POST', '/admin/catalog/categories', { cookie, body: { name: '' } })).status).toBe(400);
     const items = await h.db.auditLog.findMany();
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ method: 'PUT', path: '/admin/site/hero', fields: Object.keys(hero) });
+    expect(items[0]).toMatchObject({ method: 'POST', path: '/admin/catalog/categories', fields: ['name'] });
     expect(JSON.stringify(items)).not.toContain('Feliz');
-  });
-  it('las líneas de contacto: siempre hay una, y cada enlace es de su app', async () => {
-    const { cookie } = await h.admin();
-    const put = async (body: unknown) => (await h.call('PUT', '/admin/site/channels', { cookie, body })).status;
-    expect((await h.call('GET', '/site')).body.channels).toEqual([{ app: 'whatsapp', name: 'Soporte principal', phone: '573028219763' }]);
-    const telegram = { app: 'telegram', name: 'Soporte 1', url: 'https://t.me/soporte_uno' }, discord = { app: 'discord', name: 'Comunidad', url: 'https://discord.gg/abc-123' };
-    expect(await put([{ app: 'whatsapp', name: 'Soporte secundario', phone: '300 111 2233' }, telegram, discord])).toBe(200);
-    expect((await h.call('GET', '/site')).body.channels).toEqual([{ app: 'whatsapp', name: 'Soporte secundario', phone: '573001112233' }, telegram, discord]);
-    expect(await put([{ ...telegram, url: null }, { ...discord, url: null }])).toBe(200);
-    for (const bad of [[], [{ ...telegram, url: 'https://t.me.otro.co/soporte' }], [{ ...discord, url: 'https://t.me/soporte' }], [{ ...telegram, url: 'http://t.me/soporte' }], [{ ...telegram, app: 'signal' }]]) expect(await put(bad)).toBe(400);
   });
   it('resume el negocio y firma subidas', async () => {
     const { admin } = await h.catalog();
@@ -149,10 +136,9 @@ describe('aspirantes', () => {
   it('ve la capacitación y se registra; el dueño ve sus datos, lo que respondió y qué política aceptó', async () => {
     const { cookie } = await h.admin(), visitor = randomUUID();
     for (const id of await initial(cookie)) expect((await h.call('POST', `/training/lessons/${id}/visit`, { body: { visitor, done: true } })).status).toBe(204);
-    await h.call('PUT', '/admin/site/legal', { cookie, body: { version: '2026-12', terms: 't', privacy: 'p' } });
     expect(await join({ ...ana, visitor })).toBe(204);
     expect((await h.call('GET', '/admin/applicants', { cookie })).body).toMatchObject({ total: 1, counts: { NEW: 1 }, items: [{
-      name: 'Ana Ruiz', phone: '573001112233', document: '1234567890', trained: true, policy: '2026-12', first: null, referredBy: null,
+      name: 'Ana Ruiz', phone: '573001112233', document: '1234567890', trained: true, policy: CONTENT.legal.version, first: null, referredBy: null,
       answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })),
     }] });
     expect((await h.call('GET', '/admin/dashboard', { cookie })).body.applicants.NEW).toBe(1);

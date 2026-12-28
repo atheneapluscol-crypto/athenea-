@@ -326,14 +326,6 @@ model Image {
   @@map("images")
 }
 
-model SiteSetting {
-  key       String   @id
-  value     Json
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  @@map("site_settings")
-}
-
 model AuditLog {
   id        String   @id @default(uuid(7)) @db.Uuid
   actorId   String   @map("actor_id") @db.Uuid

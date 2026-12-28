@@ -36,8 +36,8 @@ it('fuera del panel no queda ninguna ruta que pida sesión', async () => {
 
 it('cada dominio escribe solo en lo suyo', async () => {
   const send = async (method: Method, url: string, host: string, origin: string) => (await h.call(method, url, { cookie, headers: { host, origin: `https://${origin}` }, body: [] })).status;
-  expect(await send('PUT', '/admin/site/faqs', PANEL, PANEL)).toBe(200);
-  for (const origin of [SITE, 'malo.test', `${PANEL}.malo.test`]) expect(await send('PUT', '/admin/site/faqs', PANEL, origin), origin).toBe(403);
+  expect(await send('POST', '/admin/catalog/categories', PANEL, PANEL)).toBe(400);
+  for (const origin of [SITE, 'malo.test', `${PANEL}.malo.test`]) expect(await send('POST', '/admin/catalog/categories', PANEL, origin), origin).toBe(403);
   expect(await send('POST', '/orders', SITE, PANEL)).toBe(403);
   expect(await send('POST', '/orders', SITE, SITE)).toBe(400);
 });

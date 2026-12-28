@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger, Module, type OnApplicationBootstrap, type O
 import type { Redis } from 'ioredis';
 import { REDIS, VERSION_KEYS } from '../../platform/cache.service.js';
 import { CatalogModule } from '../catalog/index.js';
-import { SiteModule } from '../site/index.js';
 import { TrainingModule } from '../training/index.js';
 import { DOWNLOAD, downloadProvider, ImagesService, STORAGE, storageProvider } from './images.service.js';
 
@@ -35,6 +34,6 @@ export class ImagesWatcher implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
-@Module({ imports: [CatalogModule, TrainingModule, SiteModule], providers: [ImagesService, storageProvider, downloadProvider], exports: [ImagesService] })
+@Module({ imports: [CatalogModule, TrainingModule], providers: [ImagesService, storageProvider, downloadProvider], exports: [ImagesService] })
 export class ImagesModule {}
 export { DOWNLOAD, ImagesService, STORAGE };

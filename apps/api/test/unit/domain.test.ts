@@ -5,7 +5,7 @@ import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
 import { since, trendRange } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/message.js';
-import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
+import { CONTENT } from '@athenea/contracts/contenido';
 import { loadConfig } from '../../src/platform/config.js';
 import { formatCop, normalize, slugify } from '../../src/platform/text.js';
 
@@ -70,8 +70,15 @@ describe('contratos', () => {
     const order = (items: unknown[]) => OrderInput.safeParse({ idempotencyKey: id, items }).success;
     expect([order([{ variantId: id, quantity: 1 }]), order([]), order([{ variantId: id, quantity: 0 }]), order([{ variantId: id, quantity: 1 }, { variantId: id, quantity: 1 }])]).toEqual([true, false, false, false]);
   });
-  it('el contenido por defecto cumple sus propias reglas', () => {
-    for (const [key, schema] of Object.entries(SiteSettings)) expect(schema.safeParse(SITE_DEFAULTS[key as keyof typeof SITE_DEFAULTS]).success, key).toBe(true);
+  it('los textos de la página cumplen sus propias reglas, y ninguno tiene datos por llenar', () => {
+    for (const [key, schema] of Object.entries(SiteSettings)) expect(schema.safeParse(CONTENT[key as keyof typeof CONTENT]).error?.issues, key).toBeUndefined();
+    expect(JSON.stringify(CONTENT.legal)).not.toMatch(/\[[A-ZÁÉÍÓÚÑ ]{3,}\]/);
+  });
+  it('las líneas de contacto: siempre hay una, y cada enlace es de su app', () => {
+    const ok = (value: unknown) => SiteSettings.channels.safeParse(value).success;
+    const telegram = { app: 'telegram', name: 'Soporte 1', url: 'https://t.me/soporte_uno' }, discord = { app: 'discord', name: 'Comunidad', url: 'https://discord.gg/abc-123' };
+    expect([ok([telegram, discord]), ok([{ ...telegram, url: null }, { ...discord, url: null }])]).toEqual([true, true]);
+    for (const bad of [[], [{ ...telegram, url: 'https://t.me.otro.co/soporte' }], [{ ...discord, url: 'https://t.me/soporte' }], [{ ...telegram, url: 'http://t.me/soporte' }], [{ ...telegram, app: 'signal' }]]) expect(ok(bad)).toBe(false);
   });
   it('los enlaces del panel no admiten javascript:', () => {
     expect(SiteSettings.tools.safeParse([{ title: 'x', action: { type: 'url', url: 'javascript:alert(1)' } }]).success).toBe(false);

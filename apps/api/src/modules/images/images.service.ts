@@ -3,7 +3,6 @@ import { ownImage } from '@athenea/contracts';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { PrismaService } from '../../platform/prisma.service.js';
 import { CatalogWriteService } from '../catalog/index.js';
-import { SiteService } from '../site/index.js';
 import { TrainingService } from '../training/index.js';
 import { download } from './download.js';
 import { createStorage, type ImageStorage } from './storage.js';
@@ -32,7 +31,7 @@ export class ImagesService {
   private readonly log = new Logger(ImagesService.name);
   constructor(
     private readonly db: PrismaService,
-    private readonly catalog: CatalogWriteService, private readonly training: TrainingService, private readonly site: SiteService,
+    private readonly catalog: CatalogWriteService, private readonly training: TrainingService,
     @Inject(STORAGE) private readonly storage: ImageStorage | null,
     @Inject(DOWNLOAD) private readonly fetchImage: (url: string) => Promise<Buffer>,
   ) {}
@@ -48,7 +47,7 @@ export class ImagesService {
   }
 
   private async run() {
-    const linked = (await Promise.all([this.catalog.imageUrls(), this.training.imageUrls(), this.site.imageUrls()])).flat();
+    const linked = (await Promise.all([this.catalog.imageUrls(), this.training.imageUrls()])).flat();
     const pending = [...new Set(linked)].filter((url) => !this.isOurs(url));
     // En un solo parámetro: la base no acepta decenas de miles sueltos
     const rows = await this.db.$queryRaw<{ source: string; url: string | null; attempts: number; nextTryAt: Date | null }[]>`SELECT source, url, attempts, next_try_at AS "nextTryAt" FROM images WHERE source = ANY(${pending}::text[])`;
@@ -93,6 +92,5 @@ export class ImagesService {
     if (!urls.size) return;
     await this.catalog.replaceImages(urls);
     await this.training.replaceImages(urls);
-    await this.site.replaceImages(urls);
   }
 }

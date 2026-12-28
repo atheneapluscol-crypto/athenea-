@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { USUAL } from '@athenea/contracts';
-import { SITE_DEFAULTS } from '../../src/modules/site/defaults.js';
 import { PASSWORD, startApp, type Harness, type Method } from './harness.js';
 
 /** Lo peor que puede llegar, en cada campo de cada ruta. Nada de esto puede tumbar la API: o se rechaza, o se guarda limpio. */
@@ -81,7 +80,6 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /admin/tasks': [['/admin/tasks', { title: 't', day: '2026-01-01', time: '10:00', done: false }]],
     'PUT /admin/tasks/:id': [[`/admin/tasks/${task.id}`, { title: 't', day: '2026-01-01', time: null, done: true }]],
     'PATCH /admin/referrals/:id': [[`/admin/referrals/${referralId}`, { status: 'JOINED' }]],
-    'PUT /admin/site/:key': Object.entries(SITE_DEFAULTS).map(([key, value]) => [`/admin/site/${key}`, value]),
     'POST /admin/media/uploads': [['/admin/media/uploads', { contentType: 'image/png', size: 10 }]],
   };
   const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/imports', 'POST /admin/imports/:id/confirm']);

@@ -3,7 +3,6 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { ApplicantInput, MemberInput, ReferralPatch, ReferralQuery } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
-import { SiteModule } from '../site/index.js';
 import { TrainingModule } from '../training/index.js';
 import { ApplicantsService } from './applicants.service.js';
 
@@ -26,5 +25,5 @@ class AdminApplicantsController {
   @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.applicants.remove(id); }
 }
 
-@Module({ imports: [SiteModule, TrainingModule], controllers: [ApplicantsController, AdminApplicantsController], providers: [ApplicantsService] })
+@Module({ imports: [TrainingModule], controllers: [ApplicantsController, AdminApplicantsController], providers: [ApplicantsService] })
 export class ApplicantsModule {}

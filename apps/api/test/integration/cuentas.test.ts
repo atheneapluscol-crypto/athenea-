@@ -19,7 +19,7 @@ describe('permisos', () => {
   });
   it('rechaza escrituras desde otra web aunque lleven la cookie', async () => {
     const { cookie } = await h.admin();
-    const send = (origin: string) => h.call('PUT', '/admin/site/faqs', { cookie, headers: { origin }, body: [] });
+    const send = (origin: string) => h.call('PUT', '/auth/preferences', { cookie, headers: { origin }, body: USUAL });
     expect([(await send('https://malo.test')).status, (await send('https://web.test')).status]).toEqual([403, 200]);
   });
 });

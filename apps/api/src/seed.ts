@@ -1,12 +1,11 @@
 import 'reflect-metadata';
 import { readFile } from 'node:fs/promises';
-import { SiteSettings } from '@athenea/contracts';
 import { loadConfig } from './platform/config.js';
 import { PrismaService } from './platform/prisma.service.js';
 import { hashPassword } from './modules/identity/index.js';
 
 interface SeedCategory { slug: string; name: string; description: string | null; imageUrl: string | null; parentSlug: string | null }
-const data = JSON.parse(await readFile(new URL('../prisma/seed-data.json', import.meta.url), 'utf8')) as { categories: SeedCategory[]; faqs: unknown };
+const data = JSON.parse(await readFile(new URL('../prisma/seed-data.json', import.meta.url), 'utf8')) as { categories: SeedCategory[] };
 const db = new PrismaService(loadConfig(process.env));
 
 // Solo crea lo que falta: correrlo de nuevo no pisa lo que el dueño editó
@@ -17,7 +16,6 @@ await db.category.createMany({
   const ids = new Map((await db.category.findMany({ select: { id: true, slug: true } })).map((c) => [c.slug, c.id]));
   for (const c of data.categories) if (c.parentSlug) await db.category.update({ where: { slug: c.slug }, data: { parentId: ids.get(c.parentSlug) } });
 });
-await db.siteSetting.createMany({ data: { key: 'faqs', value: SiteSettings.faqs.parse(data.faqs) }, skipDuplicates: true });
 
 const { SEED_ADMIN_EMAIL: email, SEED_ADMIN_PASSWORD: password } = process.env;
 if (email && password) {

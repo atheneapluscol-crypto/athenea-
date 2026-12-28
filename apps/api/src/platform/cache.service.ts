@@ -4,8 +4,8 @@ import type { Redis } from 'ioredis';
 
 export const REDIS = Symbol('REDIS');
 type Store = Pick<Redis, 'get' | 'set' | 'incr' | 'zadd' | 'zrangebyscore'>;
-export type CacheSpace = 'catalog' | 'site' | 'training';
-export const VERSION_KEYS = (['catalog', 'site', 'training'] satisfies CacheSpace[]).map((space) => `v:${space}`);
+export type CacheSpace = 'catalog' | 'training';
+export const VERSION_KEYS = (['catalog', 'training'] satisfies CacheSpace[]).map((space) => `v:${space}`);
 export const NOTIFY_WEB = Symbol('NOTIFY_WEB');
 export type NotifyWeb = (tags: string[]) => void;
 /** Qué cambió y cuándo, para la web. Uno por producto o categoría que alguna vez se tocó: no crece sin fin. */

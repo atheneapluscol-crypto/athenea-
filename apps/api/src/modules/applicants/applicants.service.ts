@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { JOIN_QUESTIONS, type ApplicantInput, type MemberInput, type ReferralPatch, type ReferralQuery } from '@athenea/contracts';
+import { CONTENT } from '@athenea/contracts/contenido';
 import type { z } from 'zod';
 import { PrismaService } from '../../platform/prisma.service.js';
-import { SiteService } from '../site/index.js';
 import { ProgressService } from '../training/index.js';
 
 /** Quienes se registraron para vender. No haber terminado la capacitación no lo impide: se anota, y el dueño lo ve. */
 @Injectable()
 export class ApplicantsService {
-  constructor(private readonly db: PrismaService, private readonly progress: ProgressService, private readonly site: SiteService) {}
+  constructor(private readonly db: PrismaService, private readonly progress: ProgressService) {}
 
   /** Repetir el envío no crea otro, y no se avisa que ya estaba: quien pregunta puede no ser esa persona. */
   async create({ consent: _, visitor, answers, ...data }: z.output<typeof ApplicantInput>): Promise<void> {
-    const [trained, { version }] = await Promise.all([this.progress.trained(visitor), this.site.get('legal')]);
-    await this.db.applicant.createMany({ data: { ...data, trained, policy: version, answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })) }, skipDuplicates: true });
+    const trained = await this.progress.trained(visitor);
+    await this.db.applicant.createMany({ data: { ...data, trained, policy: CONTENT.legal.version, answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })) }, skipDuplicates: true });
   }
 
   /** Solo sí o no: ni el nombre ni nada más sale de aquí. */
