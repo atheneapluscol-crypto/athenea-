@@ -1,7 +1,9 @@
 #!/bin/sh
-# Pone en marcha lo que hay en /srv/athenea. Si la versión nueva no arranca bien, vuelve a la anterior.
+# Pone en marcha esta versión: la primera vez y todas las demás. Si no arranca bien, vuelve a la anterior.
+# GitHub monta con esto mismo el proyecto completo para probarlo antes de tocar producción.
 set -eu
 cd "$(dirname "$0")"
+mkdir -p respaldos
 exec 9> /var/lock/athenea-publicar; flock 9
 say() { echo "[$(date +%T)] $*"; }
 # De a una. nginx tarda hasta 5 s en saber dónde quedó la copia nueva: hasta entonces no se toca la otra

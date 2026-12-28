@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { CLAVE, CORREO, PANEL, SITIO, entrar, quejas } from './comun';
+
+/** Un día de trabajo: el dueño sube el catálogo y lo corrige; un visitante lo ve, consulta y presenta a alguien; el dueño se entera. */
+test.describe.configure({ mode: 'serial' });
+const mark = Date.now().toString(36).toUpperCase(), name = `SERVICIO DE PRUEBA ${mark}`, shown = new RegExp(`servicio de prueba ${mark}`, 'i');
+let slug = '', code = '';
+
+test('la página no deja ver el panel', async ({ page }) => {
+  expect((await page.goto(`${SITIO}/panel`))!.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'Esta página ya no está' })).toBeVisible();
+  expect((await page.request.post(`${SITIO}/api/auth/login`, { data: { email: CORREO, password: CLAVE } })).status()).toBe(404);
+});
+
+test('sin sesión, el panel solo muestra la entrada; con la clave equivocada, tampoco se entra', async ({ page }) => {
+  await page.goto(`${PANEL}/panel/productos`);
+  await expect(page).toHaveURL(/\/panel\/entrar/);
+  await page.getByLabel('Correo').fill(CORREO);
+  await page.getByLabel('Contraseña', { exact: true }).fill('no-es-esta-clave');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.locator('[aria-invalid=true]')).toBeVisible();
+  await expect(page).toHaveURL(/\/panel\/entrar/);
+});
+
+test('el dueño sube un archivo con errores, lo corrige y lo aplica', async ({ page }) => {
+  await entrar(page);
+  await page.goto(`${PANEL}/panel/carga`);
+  const send = (price: string) => page.locator('input[type=file]').setInputFiles({ name: 'catalogo.csv', mimeType: 'text/csv', buffer: Buffer.from(
+    `sku,nombre,categoria,descripcion,opcion,variante,precio,estado\n${mark},${name},STREAMING,Para probar,Duración,30 DIAS,${price},ACTIVO\n${mark},${name},STREAMING,Para probar,Duración,60 DIAS,18000,ACTIVO\n`) });
+  await send('caro');
+  await expect(page.getByText('Corrige estas filas en tu archivo')).toBeVisible();
+  await send('10000');
+  await page.getByRole('button', { name: 'Aplicar 1 producto' }).click();
+  // Lo aplica el proceso de tareas: si no estuviera andando, se quedaría en cola
+  await expect(page.getByText('Los cambios ya están en el catálogo.')).toBeVisible({ timeout: 30_000 });
+});
+
+test('cambia un precio y la página lo muestra', async ({ page }) => {
+  await entrar(page);
+  const { items } = await (await page.request.get(`${PANEL}/api/admin/catalog/products?q=${mark}`)).json();
+  slug = items[0].slug;
+  await page.goto(`${SITIO}/producto/${slug}`);
+  await expect(page.locator('.price')).toHaveText(/10\.000/);
+  await page.goto(`${PANEL}/panel/productos/${items[0].id}`);
+  await page.getByLabel('Precio de 30 días').fill('12500');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+  await expect(async () => {
+    await page.goto(`${SITIO}/producto/${slug}`);
+    await expect(page.locator('.price')).toHaveText(/12\.500/, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+});
+
+test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ page }) => {
+  const bad = quejas(page);
+  let chat = '';
+  await page.context().route('https://wa.me/**', (route) => { chat = route.request().url(); return route.fulfill({ body: 'chat' }); });
+  await page.goto(`${SITIO}/buscar?q=${mark}`);
+  await page.locator('.card').filter({ hasText: shown }).click();
+  await expect(page).toHaveURL(new RegExp(`/producto/${slug}`));
+  await page.locator('form label', { hasText: '60' }).first().click();
+  await expect(page.locator('.price')).toHaveText(/18\.000/);
+  await page.getByRole('button', { name: 'Consultar por chat' }).click();
+  const line = page.locator('dialog.channels a[href^="https://wa.me/"]').first();
+  // Con una sola línea va derecho al chat; con varias, se elige
+  await expect(async () => { if (!chat) await line.click({ timeout: 1000 }); expect(chat).not.toBe(''); }).toPass();
+  const text = decodeURIComponent(chat).replaceAll('+', ' ');
+  expect(text).toMatch(shown);
+  code = /\(consulta ([A-Z0-9]+)\)/.exec(text)?.[1] ?? '';
+  expect(code, text).not.toBe('');
+  expect(bad).toEqual([]);
+});
+
+test('presenta a alguien, y repetirlo no lo duplica', async ({ page }) => {
+  await page.goto(`${SITIO}/referidos`);
+  const phone = (n: number) => `3${n}${String(Date.now()).slice(-8)}`;
+  const mine = phone(0), theirs = phone(1);
+  await page.getByLabel('Tu nombre').fill('Distribuidor de prueba');
+  await page.getByLabel('Tu WhatsApp').fill(mine);
+  const fill = async () => {
+    await page.getByLabel('Su nombre').fill(`Referido ${mark}`);
+    await page.getByLabel('Su WhatsApp').fill(theirs);
+    await page.getByLabel('Ciudad').fill('Cali');
+    await page.getByLabel('Qué le interesa vender').fill('Internet y cuentas');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Registrar referido' }).click();
+  };
+  await fill();
+  await expect(page.getByRole('heading', { name: `Referido ${mark} quedó en la lista` })).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar a otra persona' }).click();
+  await fill();
+  await expect(page.getByRole('heading', { name: /Ya habías registrado/ })).toBeVisible();
+});
+
+test('el dueño ve la consulta y el referido, y al salir ya no puede volver', async ({ page }) => {
+  await entrar(page);
+  await page.goto(`${PANEL}/panel/consultas?q=${code}`);
+  await expect(page.locator('li', { hasText: shown }).first()).toBeVisible();
+  await page.goto(`${PANEL}/panel/referidos`);
+  await expect(page.getByText(`Referido ${mark}`).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(/\/panel\/entrar/);
+  expect((await page.request.get(`${PANEL}/api/admin/dashboard`)).status()).toBe(401);
+});

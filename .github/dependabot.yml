@@ -1,0 +1,6 @@
+# Una vez al mes propone las versiones nuevas, todas juntas. Pasan por las mismas pruebas que cualquier cambio. Los parches de seguridad llegan aparte y enseguida
+version: 2
+updates:
+  - { package-ecosystem: npm, directory: /, schedule: { interval: monthly }, groups: { menores: { update-types: [minor, patch] } } }
+  - { package-ecosystem: npm, directory: /e2e, schedule: { interval: monthly } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly }, groups: { todas: { patterns: ["*"] } } }

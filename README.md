@@ -88,6 +88,20 @@ Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A man
 
 `backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
 
+### De GitHub al servidor
+
+Nada llega a producción sin pasar por `.github/workflows/publicar.yml`:
+
+1. **¿Toca producción?** Si el cambio es solo de documentos, no se prueba ni se publica nada (`.github/cambios.sh`).
+2. **¿Rompe algo?** A la vez: tipos, reglas y web; la API con base y Redis de verdad; y el proyecto armado completo con el mismo `publicar.sh` de producción, usado desde un navegador como el dueño y como un visitante.
+3. **Veredicto.** Si todo está bien y es `main`, se publica. Si allá la versión nueva no arranca, el servidor vuelve solo a la anterior.
+
+Lo normal es trabajar en una rama y abrir un *pull request*: se revisa igual, sin publicar, y al unirlo a `main` sale. Quien puede escribir en `main` puede cambiar producción: que sean pocos.
+
+En el repositorio hacen falta tres secretos (*Settings, Secrets and variables, Actions*): `VPS` (`root@` y la IP), `VPS_LLAVE` (la llave privada de GitHub, que no es la tuya) y `VPS_HUELLA` (lo que da `ssh-keyscan -t ed25519` con la IP). En el servidor esa llave solo puede enviar el proyecto y publicarlo (`deploy/porteria.sh`). Se agrega al prepararlo, con `LLAVE_GITHUB`.
+
+Una migración que quita o cambia columnas va en una versión posterior a la que deja de usarlas: mientras se publica, la versión anterior sigue atendiendo con la base nueva. `test/unit/migraciones.test.ts` lo exige.
+
 ### La página y el panel, separados
 
 | Dominio | Qué hay |
@@ -145,6 +159,15 @@ Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la bas
 | `npm run test:integration` | API completa contra Postgres y Redis reales, en bases `athenea_test_N`, cuatro archivos a la vez (~35 s) |
 | `npm run build && npm run load` | Avalancha contra la API compilada (~50 s). Admite escenarios: `npm run load -- pedidos` |
 | `PROFILE=1 npm run load -- busqueda` | Igual, y muestra las consultas SQL más costosas |
+
+El proyecto armado completo se prueba desde un navegador en `e2e`. Donde no esté ya montado (nunca en el servidor):
+
+```bash
+sh e2e/montar.sh                          # lo arma con Docker en localhost:4800, con datos de prueba
+cd e2e && npm install && npx playwright install chromium && npm test
+```
+
+`flujo` es un día de trabajo: subir el catálogo, corregir un precio, consultar por chat, presentar a alguien y verlo en el panel. `paginas` abre cada pantalla en computador y en celular, y falla si algo se sale, una foto está rota o el navegador se queja. Una pantalla nueva se agrega a su lista.
 
 No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son servidores de verdad, y para que algo falle se le corta el cable (`wire.ts`). Las que más encuentran:
 
