@@ -1,5 +1,5 @@
 'use client';
-import { CourseInput, type CourseStats, type SurveyQuestion } from '@athenea/contracts';
+import { CourseInput, type CourseStats } from '@athenea/contracts';
 import { IconArrowLeft, IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconExternalLink, IconFileText, IconGripVertical, IconPlayerPlay, IconTrash } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,19 +9,20 @@ import { api } from '@/lib/api';
 import { useDrag } from '@/lib/arrange';
 import { count, plural } from '@/lib/format';
 import { useSave, useUnsavedGuard, without } from '@/lib/hooks';
+import { courseHome } from '@/lib/training';
 import type { Course } from '@/lib/types';
 import { Figures, NONE, PieceThumb, away, pieceMeta, useCourseOrder, useCourses, useLessonOrder, useStats } from './course-parts';
 import { LeaveDialog, useSubmitKey } from './leave';
 import { Photos } from './photos';
-import { SurveyEditor, surveyError } from './survey-editor';
+import { SurveyResults } from './survey-results';
 import { Badge, Button, Confirm, Field, LinkButton, Switch, Textarea, buttonClass, cx } from './ui';
 
-interface Form { title: string; description: string; coverUrl: string | null; published: boolean; survey: SurveyQuestion[] }
+interface Form { title: string; description: string; coverUrl: string | null; published: boolean; initial: boolean }
 
 export function CourseEditor({ course }: { course: Course }) {
   const router = useRouter();
   const all = useCourses().data ?? [], stats = useStats().data?.courses[course.id] ?? NONE;
-  const [saved, setSaved] = useState<Form>({ title: course.title, description: course.description ?? '', coverUrl: course.coverUrl, published: course.published, survey: course.survey });
+  const [saved, setSaved] = useState<Form>({ title: course.title, description: course.description ?? '', coverUrl: course.coverUrl, published: course.published, initial: course.initial });
   const [form, setForm] = useState(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
@@ -36,18 +37,18 @@ export function CourseEditor({ course }: { course: Course }) {
   const remove = useSave(() => api(path, { method: 'DELETE' }), { done: 'Capacitación eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace('/panel/capacitaciones') });
   const submit = (to?: string) => {
     if (save.isPending) return;
-    const wrong = surveyError(form.survey), result = CourseInput.safeParse(form), found: Record<string, string> = {};
+    const result = CourseInput.safeParse(form), found: Record<string, string> = {};
     if (!form.title.trim()) found.title = 'Escribe el título';
     else if (!result.success) for (const issue of result.error.issues) found[issue.path.join('.')] ??= issue.message;
     setErrors(found);
-    if (wrong || Object.keys(found).length) {
-      toast.error(wrong ?? 'Falta corregir algo antes de guardar');
+    if (Object.keys(found).length) {
+      toast.error('Falta corregir algo antes de guardar');
       requestAnimationFrame(() => document.querySelector<HTMLElement>('article [aria-invalid="true"]')?.focus());
-    } else save.mutate({ sent: { ...form, survey: result.data!.survey! }, to });
+    } else save.mutate({ sent: form, to });
   };
   useSubmitKey(() => { if (dirty && !leaving && !deleting) submit(); });
 
-  const why = away(course), at = all.findIndex((c) => c.id === course.id), move = useCourseOrder(all);
+  const other = all.find((c) => c.initial && c.id !== course.id), why = away(course), at = all.findIndex((c) => c.id === course.id), move = useCourseOrder(all);
   const step = (by: -1 | 1, label: string, Icon: typeof IconChevronLeft) => <Button variant="ghost" size="icon" aria-label={label} title={label} disabled={!all[at + by]} onClick={() => void move(course.id, by < 0 ? all[at - 1]!.id : all[at + 2]?.id ?? null)}><Icon size={18} /></Button>;
   return (
     <article className="@container min-w-0">
@@ -55,7 +56,7 @@ export function CourseEditor({ course }: { course: Course }) {
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href="/panel/capacitaciones" aria-label="Volver a las capacitaciones" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
         <Badge tone={why ? course.published ? 'warn' : 'idle' : 'ok'}>{why ?? 'En la página'}</Badge>
-        {course.published ? <a href={`/capacitaciones/${course.slug}`} target="_blank" rel="noopener" className={cx(buttonClass({ variant: 'ghost', size: 'sm' }), 'ml-auto')}><IconExternalLink size={16} aria-hidden />Ver en la página</a> : null}
+        {course.published ? <a href={courseHome(course)} target="_blank" rel="noopener" className={cx(buttonClass({ variant: 'ghost', size: 'sm' }), 'ml-auto')}><IconExternalLink size={16} aria-hidden />Ver en la página</a> : null}
       </div>
 
       <div className="space-y-10">
@@ -66,13 +67,15 @@ export function CourseEditor({ course }: { course: Course }) {
             <Field label="Qué se aprende" error={errors.description}>{(p) => <Textarea {...p} maxLength={5000} value={form.description} onChange={(e) => patch({ description: e.target.value })} placeholder="De la consulta al cierre por WhatsApp, paso a paso." className="field-sizing-content max-h-72 min-h-16!" />}</Field>
             <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
               <div className="flex items-center gap-3"><Switch checked={form.published} onChange={(published) => patch({ published })} label="Publicada en la página" /><p className="text-ink">Publicada en la página</p></div>
-              {all.length > 1 ? <div role="group" aria-label="Puesto" className="flex h-9 items-center"><span className="tnum mr-1" role="status">Puesto {at + 1} de {all.length}</span>{step(-1, 'Un puesto antes', IconChevronLeft)}{step(1, 'Un puesto después', IconChevronRight)}</div> : null}
+              <div className="flex items-center gap-3"><Switch checked={form.initial} onChange={(initial) => patch({ initial })} label="Es la capacitación inicial" /><p className="text-ink">Es la capacitación inicial</p></div>
+              {all.length > 1 && !form.initial ? <div role="group" aria-label="Puesto" className="flex h-9 items-center"><span className="tnum mr-1" role="status">Puesto {at + 1} de {all.length}</span>{step(-1, 'Un puesto antes', IconChevronLeft)}{step(1, 'Un puesto después', IconChevronRight)}</div> : null}
             </div>
+            {form.initial ? <p className="max-w-[60ch] text-muted">Es la que ve quien quiere empezar a vender, en “Únete”: la mira, responde tres preguntas y deja sus datos. Llegan a <Link href="/panel/aspirantes" className="text-brand hover:underline">Aspirantes</Link>. Solo puede haber una{other ? `: al guardar, “${other.title}” deja de serlo` : ''}.</p> : null}
           </div>
         </div>
 
         <Pieces course={course} stats={stats} />
-        <SurveyEditor course={course.id} survey={form.survey} finished={stats.finished} onChange={(survey) => patch({ survey })} />
+        {form.initial ? null : <SurveyResults course={course.id} survey={course.survey} finished={stats.finished} />}
         <div className="border-t border-line pt-5"><Button variant="ghost" className="-ml-3 hover:text-bad" onClick={() => setDeleting(true)}><IconTrash size={16} aria-hidden />Eliminar capacitación</Button></div>
       </div>
 

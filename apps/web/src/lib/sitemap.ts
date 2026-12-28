@@ -1,7 +1,7 @@
 import type { CategoryNode } from '@athenea/contracts';
 import { SITE_URL } from './env';
 import { getCategories, getCourses, getSlugs } from './public-api';
-import { lessonPath } from './training';
+import { courseHome, joining, lessonPath, optional } from './training';
 
 /** Igual que en la API: cuántas fichas van en cada tanda. Google no acepta más de 50.000 direcciones en un archivo. */
 const PER_PART = 10_000;
@@ -23,9 +23,9 @@ export async function sitemapPart(name: string) {
     const [categories, courses] = await Promise.all([getCategories(), getCourses()]);
     const flat = (nodes: CategoryNode[]): CategoryNode[] => nodes.flatMap((n) => [n, ...flat(n.children)]);
     return xml('urlset', 'url', [
-      '', '/catalogo', ...(courses.length ? ['/capacitaciones'] : []), '/referidos',
+      '', '/catalogo', ...(optional(courses).length ? ['/capacitaciones'] : []), ...(joining(courses) ? ['/unirme'] : []), '/referidos',
       ...flat(categories).filter((c) => c.productCount > 0).map((c) => `/categoria/${c.slug}`),
-      ...courses.flatMap((c) => [`/capacitaciones/${c.slug}`, ...c.lessons.map((l) => lessonPath(c, l))]),
+      ...courses.flatMap((c) => [...(c.initial ? [] : [courseHome(c)]), ...c.lessons.map((l) => lessonPath(c, l))]),
     ]);
   }
   const part = /^productos-(\d{1,2})\.xml$/.exec(name)?.[1];

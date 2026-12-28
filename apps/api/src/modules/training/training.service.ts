@@ -9,7 +9,7 @@ import { MediaService } from '../media/index.js';
 
 const LESSON_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 const COURSE = {
-  id: true, slug: true, title: true, description: true, coverUrl: true,
+  id: true, slug: true, title: true, description: true, coverUrl: true, initial: true,
   lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true, videoId: true, documentUrl: true } },
 } satisfies Prisma.CourseSelect;
 
@@ -52,11 +52,11 @@ export class TrainingService {
     const courses = await this.db.course.findMany({ orderBy: [{ position: 'asc' }, { id: 'asc' }], include: { lessons: { orderBy: LESSON_ORDER } } });
     return courses.map((c) => ({ ...c, lessons: c.lessons.map((l) => ({ ...l, thumbUrl: l.videoId ? this.media.thumbUrl(l.videoId) : null })) }));
   }
-  async createCourse({ slug, position, survey = DEFAULT_SURVEY, ...data }: z.output<typeof CourseInput>) {
+  async createCourse({ slug, position, ...data }: z.output<typeof CourseInput>) {
     const last = position ?? ((await this.db.course.aggregate({ _max: { position: true } }))._max.position ?? -1) + 1;
-    return this.write(this.db.course.create({ data: { ...data, survey, position: last, slug: slug ?? slugify(data.title) } }));
+    return this.write(this.onlyInitial(data.initial, (tx) => tx.course.create({ data: { ...data, survey: DEFAULT_SURVEY, position: last, slug: slug ?? slugify(data.title) } })));
   }
-  updateCourse(id: string, data: z.output<typeof CourseInput>) { return this.write(this.db.course.update({ where: { id }, data })); }
+  updateCourse(id: string, data: z.output<typeof CourseInput>) { return this.write(this.onlyInitial(data.initial, (tx) => tx.course.update({ where: { id }, data }))); }
   async removeCourse(id: string) { await this.write(this.db.course.delete({ where: { id } })); }
 
   async reorderCourses(ids: string[]) {
@@ -91,6 +91,12 @@ export class TrainingService {
       ...course,
       lessons: lessons.map(({ videoId, documentUrl, ...lesson }) => ({ ...lesson, kind: videoId ? 'video' : 'guide', thumbUrl: videoId ? this.media.thumbUrl(videoId) : null, hasDocument: documentUrl !== null })),
     };
+  }
+
+  /** La inicial es una sola: al marcar otra, la de antes pasa a ser opcional. */
+  private onlyInitial<T>(initial: boolean | undefined, save: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    if (!initial) return save(this.db);
+    return this.db.$transaction(async (tx) => { await tx.course.updateMany({ where: { initial: true }, data: { initial: false } }); return save(tx); });
   }
 
   private async write<T>(operation: Promise<T>): Promise<T> {

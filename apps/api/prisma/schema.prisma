@@ -158,8 +158,10 @@ model Course {
   coverUrl    String?  @map("cover_url")
   published   Boolean  @default(false)
   position    Int      @default(0)
+  // La de quien quiere empezar a vender: se ve en /unirme, antes de dejar los datos. Una sola, lo exige la base (migración 0012)
+  initial     Boolean  @default(false)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  // Las preguntas del final: ver Survey en los contratos
+  // Las preguntas del final: ver SurveyQuestion en los contratos
   survey      Json     @default("[]")
   lessons     Lesson[]
   answers     SurveyAnswer[]
@@ -258,6 +260,27 @@ model Referral {
   @@index([status, createdAt])
   @@index([createdAt])
   @@map("referrals")
+}
+
+// Quien quiere vender con ATHENEA+: vio la capacitación inicial y se registró
+model Applicant {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  name      String
+  phone     String
+  document  String
+  // Si terminó la capacitación antes de registrarse, y lo que respondió. Se copia: las preguntas pueden cambiar
+  trained   Boolean        @default(false)
+  answers   Json           @default("[]")
+  // La versión de la política de privacidad que aceptó (Ley 1581: hay que poder probarlo)
+  policy    String
+  status    ReferralStatus @default(NEW)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([document, phone])
+  @@index([phone, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("applicants")
 }
 
 // Registro de lo que se preguntó. La atención y la venta se llevan en WhatsApp

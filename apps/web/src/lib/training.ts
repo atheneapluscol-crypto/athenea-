@@ -15,6 +15,11 @@ export const lessonMeta = (l: Pick<LessonCard, 'kind' | 'hasDocument' | 'duratio
 
 export const lessonPath = (course: Pick<CourseCard, 'slug'>, lesson: Pick<LessonCard, 'id'>) => `/capacitaciones/${course.slug}/${lesson.id}`;
 
+/** La que ve quien quiere empezar a vender, si ya tiene contenido. Vive en /unirme; las demás son opcionales. */
+export const joining = <T extends Pick<CourseCard, 'initial' | 'lessons'>>(courses: T[]) => courses.find((c) => c.initial && c.lessons.length);
+export const optional = <T extends Pick<CourseCard, 'initial'>>(courses: T[]) => courses.filter((c) => !c.initial);
+export const courseHome = (course: Pick<CourseCard, 'slug' | 'initial'>) => (course.initial ? '/unirme' : `/capacitaciones/${course.slug}`);
+
 /** Anchos, en sextos, de las piezas que rodean una ficha alta de dos sextos y dos filas. Una sola pieza ocupa las dos filas. */
 export const around = (count: number): ReturnType<typeof spans> => (count === 1 ? [4] : count === 2 ? [4, 4] : count === 3 ? [4, 2, 2] : count < 1 ? [] : [2, 2, 2, 2, ...spans(count - 4)]);
 

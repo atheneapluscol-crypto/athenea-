@@ -51,11 +51,14 @@ export async function sendSurvey(course: string, answers: Record<string, string 
 const listen = (update: () => void) => { window.addEventListener(EVENT, update); window.addEventListener('storage', update); return () => { window.removeEventListener(EVENT, update); window.removeEventListener('storage', update); }; };
 export const useKept = () => parseKept(useSyncExternalStore(listen, read, () => NONE));
 
-/** Se pregunta a quien terminó la última pieza o ya las vio todas, en el orden que quiera. */
-export const ready = (course: { id: string; lessons: { id: string }[]; survey: SurveyQuestion[] }, kept: Pick<Kept, 'seen' | 'answered'> | null): boolean => {
-  const last = course.lessons.at(-1);
-  return Boolean(kept && last && course.survey.length && !kept.answered.includes(course.id) && (kept.seen.includes(last.id) || course.lessons.every((l) => kept.seen.includes(l.id))));
-};
+/** Sigue adelante sin haberla terminado, por decisión de quien mira: solo lo sabe su navegador, no cuenta como vista. */
+export const pass = (lesson: string) => { keep(({ seen }) => ({ seen: [...new Set([...seen, lesson])].slice(-500) })); };
+
+/** Terminó quien acabó la última pieza o ya las vio todas, en el orden que quiera. */
+export const finished = ({ lessons }: { lessons: { id: string }[] }, kept: Pick<Kept, 'seen'> | null): boolean => Boolean(kept && lessons.length && (kept.seen.includes(lessons.at(-1)!.id) || lessons.every((l) => kept.seen.includes(l.id))));
+/** Se pregunta una sola vez, a quien terminó. */
+export const ready = (course: { id: string; lessons: { id: string }[]; survey: SurveyQuestion[] }, kept: Pick<Kept, 'seen' | 'answered'> | null): boolean =>
+  course.survey.length > 0 && finished(course, kept) && !kept!.answered.includes(course.id);
 
 /** Se da por visto con el 90 %: casi nadie se queda a la despedida. */
 const ENOUGH = 0.9;
@@ -88,11 +91,11 @@ export function usePlayback(frame: RefObject<HTMLIFrameElement | null>, on: bool
       if (!now) return;
       heard = true;
       if (now.total && now.total !== known) { known = now.total; latest.current.total?.(now.total); }
-      // Solo suma lo que de verdad pasó en pantalla: saltar al final no es haberlo visto
+      // Solo suma lo que de verdad pasó en pantalla. Llegar al final siempre lo termina: si no, quien adelantó un poco quedaría atascado
       const step = now.at - last;
       if (step > 0 && step < 3) watched += step;
       if (now.at) last = now.at;
-      if (known && watched >= known * 0.5 && (now.ended || now.at >= known * ENOUGH)) latest.current.watched?.();
+      if (now.ended || (known && watched >= known * 0.5 && now.at >= known * ENOUGH)) latest.current.watched?.();
       if (now.ended) latest.current.ended?.();
     };
     hello();

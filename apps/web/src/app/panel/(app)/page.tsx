@@ -26,6 +26,7 @@ export default function Overview() {
     { label: 'Referidos nuevos', value: data && count(data.referrals.NEW), note: data && plural(data.referrals.JOINED, 'ya vende', 'ya venden'), href: '/panel/referidos?estado=NEW' },
   ];
   const pending = p ? [
+    { n: data!.applicants.NEW, text: plural(data!.applicants.NEW, 'aspirante por contactar', 'aspirantes por contactar'), href: '/panel/aspirantes?estado=NEW' },
     { n: data!.referrals.NEW, text: plural(data!.referrals.NEW, 'referido por contactar', 'referidos por contactar'), href: '/panel/referidos?estado=NEW' },
     { n: p.DRAFT, text: plural(p.DRAFT, 'producto espera tu revisión', 'productos esperan tu revisión'), href: '/panel/productos?estado=DRAFT' },
     { n: p.noImage, text: plural(p.noImage, 'producto no tiene imagen', 'productos no tienen imagen'), href: '/panel/productos?falta=no_image' },

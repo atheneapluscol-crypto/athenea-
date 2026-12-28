@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { JOIN_QUESTIONS } from '@athenea/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type Harness } from './harness.js';
 
@@ -132,4 +134,61 @@ describe('panel', () => {
     expect((await h.call('POST', '/admin/media/uploads', { ...admin, body: { contentType: 'text/html', size: 5 } })).status).toBe(400);
   });
   it('salud', async () => expect((await h.call('GET', '/health/ready')).body).toEqual({ database: true, redis: true }));
+});
+
+describe('aspirantes', () => {
+  const answers = { claro: 'Sí', experiencia: 'No', cuando: 'Esta semana' };
+  const ana = { answers, name: 'Ana Ruiz', phone: '300 111 2233', document: '1.234.567.890', consent: true };
+  const join = async (body: object) => (await h.call('POST', '/applicants', { body })).status;
+  const initial = async (cookie: string) => {
+    const course = (await h.call('POST', '/admin/training/courses', { cookie, body: { title: 'Empieza aquí', published: true, initial: true } })).body;
+    const lesson = async (title: string) => (await h.call('POST', `/admin/training/courses/${course.id}/lessons`, { cookie, body: { title, body: 'x' } })).body.id as string;
+    return [await lesson('Uno'), await lesson('Dos')] as const;
+  };
+
+  it('ve la capacitación y se registra; el dueño ve sus datos, lo que respondió y qué política aceptó', async () => {
+    const { cookie } = await h.admin(), visitor = randomUUID();
+    for (const id of await initial(cookie)) expect((await h.call('POST', `/training/lessons/${id}/visit`, { body: { visitor, done: true } })).status).toBe(204);
+    await h.call('PUT', '/admin/site/legal', { cookie, body: { version: '2026-12', terms: 't', privacy: 'p' } });
+    expect(await join({ ...ana, visitor })).toBe(204);
+    expect((await h.call('GET', '/admin/applicants', { cookie })).body).toMatchObject({ total: 1, counts: { NEW: 1 }, items: [{
+      name: 'Ana Ruiz', phone: '573001112233', document: '1234567890', trained: true, policy: '2026-12', first: null, referredBy: null,
+      answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })),
+    }] });
+    expect((await h.call('GET', '/admin/dashboard', { cookie })).body.applicants.NEW).toBe(1);
+  });
+
+  it('sin haberla terminado también se registra, y queda anotado', async () => {
+    const { cookie } = await h.admin(), [one, two] = await initial(cookie), [half, full] = [randomUUID(), randomUUID()];
+    await h.call('POST', `/training/lessons/${one}/visit`, { body: { visitor: half, done: true } });
+    // Abrirla sin terminarla no cuenta; el orden da igual
+    await h.call('POST', `/training/lessons/${two}/visit`, { body: { visitor: half } });
+    for (const id of [two, one]) await h.call('POST', `/training/lessons/${id}/visit`, { body: { visitor: full, done: true } });
+    for (const [document, visitor] of [['111111', half], ['222222', full], ['333333', randomUUID()], ['444444', undefined]]) expect(await join({ ...ana, document, visitor })).toBe(204);
+    expect(Object.fromEntries((await h.db.applicant.findMany()).map((a) => [a.document, a.trained]))).toEqual({ 111111: false, 222222: true, 333333: false, 444444: false });
+  });
+
+  it('repetirlo a la vez no crea otro', async () => {
+    expect(new Set(await Promise.all(Array.from({ length: 8 }, () => join(ana))))).toEqual(new Set([204]));
+    expect(await h.db.applicant.count()).toBe(1);
+  });
+
+  it('exige autorización, las respuestas, y un teléfono y una cédula que lo sean', async () => {
+    for (const bad of [{ consent: false }, { consent: undefined }, { answers: undefined }, { answers: { ...answers, claro: 'Otra' } }, { answers: { claro: 'Sí' } }, { phone: '123' }, { document: '1234' }, { document: 'AB123456' }, { document: '1'.repeat(13) }, { document: '' }, { name: ' ' }, { visitor: 'ana' }]) expect(await join({ ...ana, ...bad })).toBe(400);
+    expect(await h.db.applicant.count()).toBe(0);
+  });
+
+  it('el dueño lo busca, ve si ya se había registrado y quién lo presentó, lo avanza y lo borra', async () => {
+    const { cookie } = await h.admin(), get = async (q = '') => (await h.call('GET', `/admin/applicants${q}`, { cookie })).body;
+    await h.call('POST', '/referrals', { body: { referrerName: 'Beto', referrerPhone: '3009998877', name: 'Ana', phone: '3001112233', consent: true } });
+    await join(ana); await join({ ...ana, name: 'Ana R', phone: '3105556677' });
+    expect((await get()).items.map((a: { name: string; first: { name: string } | null; referredBy: string | null }) => [a.name, a.first?.name ?? null, a.referredBy])).toEqual([['Ana R', 'Ana Ruiz', null], ['Ana Ruiz', null, 'Beto']]);
+    expect([(await get('?q=1.234.567')).total, (await get(`?q=${encodeURIComponent('310 555')}`)).total, (await get('?q=ruiz')).total, (await get('?q=nadie')).total]).toEqual([2, 1, 1, 0]);
+    const { id } = (await get()).items[0];
+    expect((await h.call('PATCH', `/admin/applicants/${id}`, { cookie, body: { status: 'CONTACTED' } })).status).toBe(200);
+    expect(await get('?status=CONTACTED')).toMatchObject({ total: 1, counts: { NEW: 1, CONTACTED: 1 } });
+    for (const method of ['GET', 'PATCH', 'DELETE'] as const) expect((await h.call(method, `/admin/applicants${method === 'GET' ? '' : `/${id}`}`, { body: method === 'PATCH' ? { status: 'JOINED' } : undefined })).status).toBe(401);
+    expect((await h.call('DELETE', `/admin/applicants/${id}`, { cookie })).status).toBe(204);
+    expect(await h.db.applicant.count()).toBe(1);
+  });
 });

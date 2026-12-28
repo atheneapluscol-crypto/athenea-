@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Arrow, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure, LessonTile } from '@/components/site/pieces';
 import { Stage } from '@/components/site/stage';
@@ -8,7 +8,7 @@ import { SurveyBand } from '@/components/site/survey';
 import { plain, spans } from '@/lib/copy';
 import { shared } from '@/lib/picture';
 import { getCourse } from '@/lib/public-api';
-import { courseMeta, fills, lessonPath } from '@/lib/training';
+import { courseHome, courseMeta, fills, lessonPath } from '@/lib/training';
 
 export const revalidate = 21600;
 export const generateStaticParams = () => [];
@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CoursePage({ params }: Props) {
   const course = await getCourse((await params).slug);
   if (!course) notFound();
+  if (course.initial) redirect(courseHome(course));
   const { lessons } = course, widths = spans(lessons.length), first = lessons[0];
   return (
     <>

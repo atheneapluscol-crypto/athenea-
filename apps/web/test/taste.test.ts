@@ -6,9 +6,9 @@ import { flip, isUsual, moveSection, paired, step, visible } from '@/lib/taste';
 describe('el panel al gusto', () => {
   it('mueve una sección dentro de su grupo y nunca al otro', () => {
     const menu = moveSection(USUAL.menu, 'productos', 'consultas');
-    expect(menu.slice(0, 3)).toEqual(['productos', 'consultas', 'referidos']);
+    expect(menu.slice(0, 3)).toEqual(['productos', 'consultas', 'aspirantes']);
     expect(moveSection(menu, 'capacitaciones', null).slice(-2)).toEqual(['sesiones', 'capacitaciones']);
-    expect(moveSection(menu, 'sesiones', 'consultas').slice(0, 5)).toEqual(menu.slice(0, 5));
+    expect(moveSection(menu, 'sesiones', 'consultas').slice(0, 6)).toEqual(menu.slice(0, 6));
   });
   it('un paso arriba o abajo dice antes de cuál queda', () => {
     const list = ['a', 'b', 'c'] as const;

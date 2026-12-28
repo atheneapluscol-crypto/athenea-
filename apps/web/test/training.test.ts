@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pieceOf } from '@/components/site/glyphs';
 import { spans } from '@/lib/copy';
-import { around, autoplay, courseMeta, fills, lessonMeta, lessonPath, parseVideo, posterUrl, upNext, videoLink } from '@/lib/training';
+import { around, autoplay, courseHome, courseMeta, fills, joining, lessonMeta, lessonPath, optional, parseVideo, posterUrl, upNext, videoLink } from '@/lib/training';
 
 describe('videos y guías', () => {
   it('reconoce lo que se pegue de YouTube o de Bunny', () => {
@@ -13,6 +13,12 @@ describe('videos y guías', () => {
   it('al editar muestra el enlace completo de YouTube', () => {
     expect(parseVideo(videoLink('aqz-KE-bpKQ'))).toBe('aqz-KE-bpKQ');
     expect(videoLink(null)).toBe('');
+  });
+  it('la inicial vive en /unirme y no entra en la biblioteca; vacía no se ofrece', () => {
+    const lesson = { id: 'l' } as never, start = { slug: 'empieza', initial: true, lessons: [lesson] }, other = { slug: 'vender', initial: false, lessons: [lesson] };
+    expect([joining([other, start]), joining([other]), joining([{ ...start, lessons: [] }])]).toEqual([start, undefined, undefined]);
+    expect(optional([other, start])).toEqual([other]);
+    expect([courseHome(start), courseHome(other)]).toEqual(['/unirme', '/capacitaciones/vender']);
   });
   it('resume una capacitación', () => {
     expect(courseMeta([{ kind: 'video', durationSeconds: 600 }, { kind: 'video', durationSeconds: 780 }, { kind: 'guide', durationSeconds: 0 }])).toBe('2 videos, 1 guía, 23 min');

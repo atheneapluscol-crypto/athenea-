@@ -178,6 +178,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |
 | `tasks` | Pendientes en el calendario del panel; no salen en la página |
+| `applicants` | Aspirantes: quienes hicieron la capacitación inicial en `/unirme` y dejaron sus datos, con lo que respondieron |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |

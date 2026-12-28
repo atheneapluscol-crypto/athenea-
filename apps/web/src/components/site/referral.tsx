@@ -2,37 +2,22 @@
 import type { ReferralReceipt } from '@athenea/contracts';
 import { IconUserPlus } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Contact } from './channels';
+import { Consent, Field, PHONE_ERROR, focusWrong, phoneDigits, type Errors } from './form';
 import { siteButton } from './parts';
 
-const FIELD = 'block w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink transition-colors duration-150 hover:border-ink/45 aria-invalid:border-bad';
 const ME = 'athenea-referidor';
 const EMPTY = { name: '', phone: '', city: '', note: '' };
-type Errors = Partial<Record<string, string>>;
-
-function Field({ label, optional, error, area, className = '', ...input }: { label: string; optional?: boolean; error?: string; area?: boolean; className?: string } & ComponentProps<'input'>) {
-  const id = useId();
-  const props = { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? `${id}-e` : undefined, required: !optional };
-  return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-2 block font-medium text-ink">{label}{optional ? <span className="font-normal text-muted"> (opcional)</span> : null}</label>
-      {area ? <textarea {...props} {...(input as unknown as ComponentProps<'textarea'>)} rows={3} className={`${FIELD} resize-y py-3`} /> : <input {...props} {...input} className={`${FIELD} h-12`} />}
-      {error ? <p id={`${id}-e`} className="mt-1.5 text-sm text-bad">{error}</p> : null}
-    </div>
-  );
-}
-
-const digits = (phone: string) => phone.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
 /** Lo que se puede avisar sin ir al servidor. Él lo revisa todo de nuevo. */
 function check(me: { name: string; phone: string }, form: typeof EMPTY, consent: boolean): Errors {
-  const errors: Errors = {}, phone = 'Escribe los 10 números';
+  const errors: Errors = {}, phone = PHONE_ERROR;
   if (!me.name.trim()) errors.referrerName = 'Escribe tu nombre';
-  if (digits(me.phone).length < 10) errors.referrerPhone = phone;
+  if (phoneDigits(me.phone).length < 10) errors.referrerPhone = phone;
   if (!form.name.trim()) errors.name = 'Escribe su nombre';
-  if (digits(form.phone).length < 10) errors.phone = phone;
-  else if (digits(form.phone) === digits(me.phone)) errors.phone = 'Es el mismo número que el tuyo';
+  if (phoneDigits(form.phone).length < 10) errors.phone = phone;
+  else if (phoneDigits(form.phone) === phoneDigits(me.phone)) errors.phone = 'Es el mismo número que el tuyo';
   if (!consent) errors.consent = 'Confirma que esa persona está de acuerdo';
   return errors;
 }
@@ -49,7 +34,7 @@ export function ReferralForm() {
   useEffect(() => { try { const kept = JSON.parse(localStorage.getItem(ME) ?? 'null') as typeof me | null; if (kept?.name && kept.phone) setMe({ name: String(kept.name), phone: String(kept.phone) }); } catch { /* Sin memoria del navegador se escribe de nuevo */ } }, []);
   useEffect(() => { if (done) receipt.current?.focus(); }, [done]);
 
-  const fail = (found: Errors) => { setErrors(found); requestAnimationFrame(() => node.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus()); };
+  const fail = (found: Errors) => { setErrors(found); focusWrong(node.current); };
   async function send(e: FormEvent) {
     e.preventDefault();
     const found = check(me, form, consent);
@@ -102,11 +87,7 @@ export function ReferralForm() {
         </div>
       </fieldset>
       <div>
-        <label className="flex max-w-[60ch] cursor-pointer items-start gap-3">
-          <input type="checkbox" checked={consent} aria-invalid={errors.consent ? true : undefined} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer" />
-          <span className="text-pretty text-text">Esta persona sabe que comparto sus datos y aceptó que ATHENEA+ la contacte, según la <Link href="/politica-privacidad" target="_blank" className="text-brand underline underline-offset-3 hover:text-ink">política de privacidad</Link>.</span>
-        </label>
-        {errors.consent ? <p className="mt-1.5 pl-8 text-sm text-bad">{errors.consent}</p> : null}
+        <Consent checked={consent} error={errors.consent} onChange={setConsent}>Esta persona sabe que comparto sus datos y aceptó que ATHENEA+ la contacte, según la <Link href="/politica-privacidad" target="_blank" className="text-brand underline underline-offset-3 hover:text-ink">política de privacidad</Link>.</Consent>
         <button type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'mt-7 w-full sm:w-auto')}><IconUserPlus size={20} aria-hidden />{state === 'sending' ? 'Guardando…' : 'Registrar referido'}</button>
         <p role="alert" className="mt-3 text-sm text-bad">{typeof state === 'object' ? state.error : ''}</p>
       </div>

@@ -38,6 +38,13 @@ export class ProgressService {
     });
   }
 
+  /** Si este navegador terminó todas las piezas de la capacitación inicial. */
+  async trained(visitor?: string): Promise<boolean> {
+    if (!visitor) return false;
+    const lessons = await this.db.lesson.findMany({ where: { course: { initial: true, published: true } }, select: { _count: { select: { views: { where: { visitorId: visitor, finishedAt: { not: null } } } } } } });
+    return lessons.length > 0 && lessons.every((l) => l._count.views > 0);
+  }
+
   // ---- Administración ----
   async stats(): Promise<TrainingStats> {
     const [courses, all, byCourse, byLesson, answers, scores] = await Promise.all([

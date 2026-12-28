@@ -39,17 +39,21 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const category = (await post('/admin/catalog/categories', { name: 'C' })).id;
   const variants = [{ label: 'a', price: 1000, available: true }], product = { name: 'P', sku: 'P-1', description: 'd', categoryId: category, optionName: 'PLAZO', imageUrls: ['https://a.co/a.jpg'], status: 'ACTIVE', position: 1, variants };
   const saved = await post('/admin/catalog/products', product);
-  const survey = [{ id: 'sirvio', kind: 'scale', text: 'a' }, { id: 'listo', kind: 'choice', text: 'b', options: ['Sí', 'No'] }, { id: 'falto', kind: 'text', text: 'c' }];
-  const course = await post('/admin/training/courses', { title: 'T', published: true, survey }), lesson = await post(`/admin/training/courses/${course.id}/lessons`, { title: 'L' });
+  const course = await post('/admin/training/courses', { title: 'T', published: true }), lesson = await post(`/admin/training/courses/${course.id}/lessons`, { title: 'L' });
   const live = (await post('/admin/training/live', { title: 'S', startsAt: '2030-01-01T10:00:00Z', minutes: 60 }))[0], task = await post('/admin/tasks', { title: 'x', day: '2026-01-01' });
   const referral = { referrerName: 'Ana', referrerPhone: '3001112233', name: 'Luis', phone: '3102223344', city: 'Cali', note: 'n', consent: true };
   await post('/referrals', referral);
   const referralId = (await h.db.referral.findFirstOrThrow()).id;
-  const courseBody = { title: 'T', slug: 't', description: 'd', coverUrl: 'https://a.co/a.jpg', published: true, position: 1, survey }, lessonBody = { title: 'L', summary: 's', body: 'b', videoId: 'dQw4w9WgXcQ', documentUrl: 'https://a.co/a.pdf', durationSeconds: 3, resources: [{ title: 'r', url: 'https://a.co' }] };
+  const applicant = { name: 'Ana', phone: '3001112233', document: '1.234.567', answers: { claro: 'Sí', experiencia: 'No', cuando: 'Este mes' }, visitor: randomUUID(), consent: true };
+  await post('/applicants', applicant);
+  const applicantId = (await h.db.applicant.findFirstOrThrow()).id;
+  const courseBody = { title: 'T', slug: 't', description: 'd', coverUrl: 'https://a.co/a.jpg', published: true, position: 1, initial: true }, lessonBody = { title: 'L', summary: 's', body: 'b', videoId: 'dQw4w9WgXcQ', documentUrl: 'https://a.co/a.pdf', durationSeconds: 3, resources: [{ title: 'r', url: 'https://a.co' }] };
   const session = { title: 'S', description: 'd', host: 'h', startsAt: '2030-01-01T10:00:00Z', minutes: 60, joinUrl: 'https://a.co' };
   /** Un cuerpo válido por ruta. Una ruta nueva sin el suyo rompe esta prueba. */
   const BODIES: Record<string, [url: string, body: unknown][]> = {
     'POST /orders': [['/orders', { idempotencyKey: randomUUID(), items: [{ variantId: saved.variants[0].id, quantity: 1 }] }]],
+    'POST /applicants': [['/applicants', applicant]],
+    'PATCH /admin/applicants/:id': [[`/admin/applicants/${applicantId}`, { status: 'JOINED' }]],
     'POST /referrals': [['/referrals', referral]],
     'POST /training/lessons/:id/visit': [[`/training/lessons/${lesson.id}/visit`, { visitor: randomUUID(), done: true }]],
     'POST /training/courses/:id/survey': [[`/training/courses/${course.id}/survey`, { visitor: randomUUID(), answers: { sirvio: 3, listo: 'Sí', falto: 'nada' } }]],

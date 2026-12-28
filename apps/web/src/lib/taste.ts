@@ -6,10 +6,10 @@ import { place } from './arrange';
 
 export const ACCENT_NAMES: Record<Preferences['accent'], string> = { azul: 'Azul ATHENEA+', turquesa: 'Turquesa', indigo: 'Índigo', violeta: 'Violeta', fucsia: 'Fucsia', grafito: 'Grafito' };
 export const BLOCK_NAMES: Record<Block, string> = { cifras: 'Cifras', grafico: 'Cómo va el negocio', consultas: 'Últimas consultas', pendientes: 'Por completar' };
-export const SECTION_NAMES: Record<Section, string> = { consultas: 'Consultas', referidos: 'Referidos', productos: 'Productos', categorias: 'Categorías', carga: 'Carga masiva', capacitaciones: 'Capacitaciones', sesiones: 'Sesiones en línea' };
+export const SECTION_NAMES: Record<Section, string> = { consultas: 'Consultas', aspirantes: 'Aspirantes', referidos: 'Referidos', productos: 'Productos', categorias: 'Categorías', carga: 'Carga masiva', capacitaciones: 'Capacitaciones', sesiones: 'Sesiones en línea' };
 export const GROUPS: { label: string; sections: readonly Section[] }[] = [
-  { label: 'Negocio', sections: SECTIONS.slice(0, 5) },
-  { label: 'Contenido', sections: SECTIONS.slice(5) },
+  { label: 'Negocio', sections: SECTIONS.slice(0, 6) },
+  { label: 'Contenido', sections: SECTIONS.slice(6) },
 ];
 
 /** En el orden pedido y sin lo oculto. */

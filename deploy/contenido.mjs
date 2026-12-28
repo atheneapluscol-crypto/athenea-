@@ -13,6 +13,9 @@
 //   { "app": "discord",  "name": "Soporte principal", "url": "https://discord.gg/codigo" }   invitación que no venza
 // Una que aún no existe va con "url": null y sale como "Muy pronto".
 //
+// El texto de `legal.privacy` está en politica-privacidad.txt, con entre corchetes lo que falta de la empresa. Al cambiarlo se cambia también
+// `legal.version`: es la que queda anotada con cada persona que se registra.
+//
 // Subir solo cambia las partes que son distintas a las que ya hay, y dice cuáles. Con PROBAR=1 las dice sin tocar nada.
 import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPreferences, storable } from '@athenea/contracts';
+import { BLOCKS, SECTIONS, readPreferences, storable } from '@athenea/contracts';
 import { productSlug } from '../../src/modules/catalog/catalog-write.service.js';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { parsePrice, parseTable } from '../../src/modules/imports/parse.js';
@@ -91,7 +91,7 @@ describe(`al azar, semilla ${SEED}`, () => {
     const junk = (depth = 2): unknown => (depth ? pick([() => word(), () => n(9), () => null, () => [junk(depth - 1)], () => ({ [word()]: junk(depth - 1) })]) : () => undefined)();
     const saved = { theme: junk(), menu: pick([junk(), ['productos', 'productos', 'x']]), blocks: junk(), start: pick(['resumen', junk()]), [word()]: junk() }, read = readPreferences(pick([saved, junk()]));
     expect(readPreferences(JSON.parse(JSON.stringify(read)))).toEqual(read);
-    expect([new Set(read.menu).size, new Set(read.blocks).size]).toEqual([7, 4]);
+    expect([new Set(read.menu).size, new Set(read.blocks).size]).toEqual([SECTIONS.length, BLOCKS.length]);
     const kept = validAnswers([{ id: 'a', kind: 'scale', text: 'x' }, { id: 'b', kind: 'choice', text: 'x', options: ['1', '2'] }, { id: 'c', kind: 'text', text: 'x' }], { a: junk(), b: pick(['1', '3', junk()]), c: junk(), d: 1, __proto__: 3 } as never);
     expect(Object.keys(kept).every((k) => ['a', 'b', 'c'].includes(k)) && (kept.a === undefined || typeof kept.a === 'number') && (kept.b === undefined || ['1', '2'].includes(kept.b as string))).toBe(true);
   }));

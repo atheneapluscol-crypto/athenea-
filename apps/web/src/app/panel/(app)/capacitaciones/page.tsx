@@ -55,7 +55,7 @@ function Row({ course: c, stats, drag, last }: { course: Course; stats: CourseSt
       </Link>
       <div className="min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-          <div className="min-w-0 max-w-[36rem] flex-[1_1_16rem]"><h2 className="text-lg leading-snug [overflow-wrap:anywhere]"><Link href={href} className="rounded hover:text-brand">{c.title}</Link></h2><p className="tnum mt-0.5 mb-2 text-muted">{contents(c)}</p>{why ? <Badge tone={c.published ? 'warn' : 'idle'}>{why}</Badge> : null}</div>
+          <div className="min-w-0 max-w-[36rem] flex-[1_1_16rem]"><h2 className="text-lg leading-snug [overflow-wrap:anywhere]"><Link href={href} className="rounded hover:text-brand">{c.title}</Link></h2><p className="tnum mt-0.5 mb-2 text-muted">{contents(c)}</p>{why || c.initial ? <span className="flex flex-wrap gap-1.5">{c.initial ? <Badge tone="info">Capacitación inicial</Badge> : null}{why ? <Badge tone={c.published ? 'warn' : 'idle'}>{why}</Badge> : null}</span> : null}</div>
           {c.lessons.length || stats.people ? <Figures stats={stats} /> : null}
         </div>
         <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-x-3 gap-y-4" {...pieces.zone}>

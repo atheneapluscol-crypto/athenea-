@@ -107,7 +107,7 @@ test('el dueño ve que la terminaron y qué respondieron; al despublicarla, deja
   const stats = (await (await page.request.get(`${PANEL}/api/admin/training/stats`)).json()).courses[id];
   expect(stats).toMatchObject({ people: 1, finished: 1, answers: 1, score: 5 });
   await page.goto(`${PANEL}/panel/capacitaciones/${id}`);
-  await expect(page.getByText('1 persona la ha respondido, de 1 que terminaron')).toBeVisible();
+  await expect(page.getByText('1 persona ha respondido, de 1 que terminaron')).toBeVisible();
   await expect(page.getByText(wish)).toBeVisible();
   const show = async (status: number) => {
     await page.goto(`${PANEL}/panel/capacitaciones/${id}`);
@@ -118,4 +118,60 @@ test('el dueño ve que la terminaron y qué respondieron; al despublicarla, deja
   };
   await show(404);
   await show(200);
+});
+
+test('como capacitación inicial: quien quiere vender la ve, responde, deja sus datos y le llega al dueño', async ({ page, browser }) => {
+  await entrar(page);
+  await page.goto(`${PANEL}/panel/capacitaciones/${id}`);
+  await page.getByRole('switch', { name: 'Es la capacitación inicial' }).click();
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await saved(page, 'Cambios guardados');
+
+  const visit = await (await browser.newContext()).newPage(), bad = quejas(visit), who = `Laura ${mark}`, number = String(Date.now()).slice(-7), cedula = `1${number}`;
+  await afuera(visit);
+  await until(async () => { await visit.goto(`${SITIO}/unirme`); await expect(visit.getByRole('heading', { name: title })).toBeVisible({ timeout: 1000 }); });
+  // Ya no está entre las opcionales, y su dirección de antes lleva a unirse
+  await visit.goto(`${SITIO}/capacitaciones/${slug}`);
+  await expect(visit).toHaveURL(`${SITIO}/unirme`);
+
+  await visit.getByRole('link', { name: 'Empezar' }).click();
+  await visit.getByRole('link', { name: 'Leer la guía' }).click();
+  const reader = visit.getByRole('dialog', { name: 'Primeros pasos' });
+  await reader.getByRole('button', { name: 'Página 2' }).click();
+  await expect(reader.getByText('2 de 2')).toBeVisible();
+  await reader.getByRole('link', { name: 'Continuar' }).click();
+  // Al acabar el video pasa solo a lo que sigue
+  await visit.getByRole('button', { name: 'Ver el video' }).click();
+  await expect(visit.getByRole('heading', { level: 1, name: 'Antes de cerrar' })).toBeVisible();
+  await visit.getByRole('heading', { name: 'Confirma' }).scrollIntoViewIfNeeded();
+  await visit.getByRole('region', { name: 'Lo que sigue' }).getByRole('link', { name: 'Continuar' }).click();
+
+  // Las preguntas y los datos, en una sola hoja; se queja de lo primero que falta
+  await visit.getByRole('button', { name: 'Registrarme' }).click();
+  await expect(visit.getByRole('group', { name: '¿Te quedó claro' }).getByRole('radio', { name: 'Sí' })).toBeFocused();
+  const pick = (question: string, option: string) => visit.getByRole('group', { name: question }).getByText(option, { exact: true }).click();
+  await pick('¿Te quedó claro', 'Sí'); await pick('¿Has vendido antes?', 'No'); await pick('¿Cuándo quieres empezar?', 'Esta semana');
+  await visit.getByRole('textbox', { name: 'Nombre completo' }).fill(who);
+  await visit.getByRole('textbox', { name: 'WhatsApp' }).fill(`315 ${number}`);
+  await visit.getByRole('textbox', { name: 'Cédula' }).fill(cedula);
+  // La política se lee ahí mismo, sin perder lo escrito
+  await visit.getByRole('link', { name: 'política de privacidad' }).click();
+  const policy = visit.getByRole('dialog', { name: 'Política de privacidad' });
+  await expect(policy).toBeVisible();
+  await policy.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(policy).toBeHidden();
+  await visit.getByRole('checkbox').check();
+  await visit.getByRole('button', { name: 'Registrarme' }).click();
+  await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeFocused();
+  await visit.reload();
+  await expect(visit.getByRole('heading', { name: 'Listo, ya haces parte de ATHENEA+' })).toBeVisible();
+  expect(bad).toEqual([]);
+
+  await page.goto(`${PANEL}/panel/aspirantes?q=${encodeURIComponent(who)}`);
+  await page.getByRole('button', { name: who }).click();
+  await expect(page.getByText(`315 ${number.slice(0, 3)} ${number.slice(3)}, C.C. ${cedula.replace(/^(..)(...)(...)$/, '$1.$2.$3')}`)).toBeVisible();
+  await expect(page.getByText('Terminó la capacitación')).toBeVisible();
+  await expect(page.getByText('Esta semana')).toBeVisible();
+  await page.getByRole('button', { name: 'Ya lo contacté' }).click();
+  await saved(page, 'Estado actualizado');
 });

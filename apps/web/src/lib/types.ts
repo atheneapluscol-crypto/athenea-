@@ -1,4 +1,4 @@
-import type { OrderPeriod, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, SurveyQuestion } from '@athenea/contracts';
+import type { ApplicantAnswer, OrderPeriod, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, SurveyQuestion } from '@athenea/contracts';
 import type { z } from 'zod';
 
 export type PStatus = z.infer<typeof ProductStatus>;
@@ -28,6 +28,14 @@ export interface Referral {
   /** Otro distribuidor registró antes a la misma persona. */
   first: { referrerName: string; createdAt: string } | null;
 }
+/** `trained` y `answers`: si terminó la capacitación inicial y qué respondió. `policy`: la versión de la política de privacidad que aceptó. */
+export interface Applicant {
+  id: string; name: string; phone: string; document: string; trained: boolean; answers: ApplicantAnswer[]; policy: string; status: RStatus; createdAt: string;
+  /** Un registro anterior con la misma cédula o el mismo número. */
+  first: { name: string; createdAt: string } | null;
+  /** Quien la presentó como referida, si alguien lo hizo. */
+  referredBy: string | null;
+}
 export interface ImportJob {
   id: string; fileName: string; status: 'INVALID' | 'READY' | 'QUEUED' | 'DONE' | 'FAILED'; failure: string | null; createdAt: string; finishedAt: string | null;
   summary: { rows: number; products: number; created: number; updated: number; newCategories: string[] };
@@ -37,7 +45,7 @@ export interface Lesson {
   id: string; title: string; summary: string | null; body: string | null; videoId: string | null; documentUrl: string | null; durationSeconds: number; resources: { title: string; url: string }[];
   thumbUrl: string | null;
 }
-export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }
+export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; initial: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }
 export interface Dashboard {
-  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number>; referrals: Record<RStatus, number>;
+  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number>; applicants: Record<RStatus, number>; referrals: Record<RStatus, number>;
 }

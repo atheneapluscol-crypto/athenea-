@@ -2,33 +2,56 @@
 import type { CourseCard, CourseDetail, LessonCard, LessonContent } from '@athenea/contracts';
 import { IconBook, IconPlayerPlayFilled } from '@tabler/icons-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { plain } from '@/lib/copy';
 import { morph } from '@/lib/morph';
-import { mark, ready, useKept, usePlayback } from '@/lib/progress';
-import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
+import { mark, pass, ready, useKept, usePlayback } from '@/lib/progress';
+import { autoplay, courseHome, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
 import { Glyph } from './glyphs';
-import { Arrow, siteButton } from './parts';
+import { Arrow, siteButton, Wrap } from './parts';
 import { Fan, Reader, usePdf } from './pdf';
 import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
 import { goToSurvey } from './survey';
 
-const about = (course: CourseCard, lesson: LessonCard) => ({ trail: [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
+/** En la capacitación inicial cada pieza lleva a la siguiente, y la última al registro. Las demás no empujan a nadie. */
+const afterIn = (course: CourseCard, lesson: LessonCard) => {
+  if (!course.initial) return null;
+  const next = course.lessons[course.lessons.findIndex((l) => l.id === lesson.id) + 1];
+  return next ? { href: lessonPath(course, next), title: next.title } : { href: '/unirme', title: 'Tres preguntas y tus datos' };
+};
+
+/** Siempre a la vista, aunque el video no avise que terminó: nadie se queda sin cómo seguir. En una guía escrita, seguir es haberla leído. */
+export function NextStep({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
+  const { href, title } = afterIn(course, lesson)!;
+  return (
+    <Wrap className="py-12 md:py-16">
+      <section aria-label="Lo que sigue" className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-3xl bg-ice p-6 md:p-10">
+        <div><p>Lo que sigue</p><h2 className="mt-1 max-w-[26ch] font-display text-part text-balance text-ink">{title}</h2></div>
+        <Link href={href} onClick={() => (lesson.kind === 'guide' && !lesson.hasDocument ? mark(lesson.id, true) : pass(lesson.id))} className={siteButton('ink', 'group')}>Continuar<Arrow /></Link>
+      </section>
+    </Wrap>
+  );
+}
+
+const about = (course: CourseCard, lesson: LessonCard) => ({ trail: course.initial ? [{ href: '/unirme', label: 'Únete a ATHENEA+' }] : [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: courseHome(course), label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
 
 /**
  * Hasta que alguien le da reproducir solo hay una imagen: abre rápido y no se ven los controles de YouTube.
  * El enlace del video vence; por eso se pide al abrir la página y no viene escrito en ella.
  */
 export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
+  const router = useRouter(), after = afterIn(course, lesson)?.href;
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [small, setSmall] = useState(false);
   const box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
-  usePlayback(frame, playing && Boolean(url), { watched: () => mark(lesson.id, true), ended: goToSurvey });
+  usePlayback(frame, playing && Boolean(url), { watched: () => mark(lesson.id, true), ended: after ? () => router.push(after) : goToSurvey });
+  useEffect(() => { if (playing && after) router.prefetch(after); }, [playing, after, router]);
   const poster = small ? lesson.thumbUrl : posterUrl(lesson.thumbUrl);
   useEffect(() => {
     let current = true;
@@ -85,6 +108,7 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail;
       {reading ? (
         <Reader guide={reading} title={lesson.title} seed={seed} onEnd={end} onClose={() => morph(() => setWanted(false))}>
           {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
+            : course.initial ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste la capacitación</p><Link href="/unirme" className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
             : asks ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste. ¿Cómo te fue?</p><button type="button" onClick={() => { morph(() => setWanted(false)); goToSurvey(); }} className={siteButton('cyan', 'group')}>Responder la encuesta<Arrow /></button></> : null}
         </Reader>
       ) : null}

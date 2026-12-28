@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Contact } from '@/components/site/channels';
 import { Founder } from '@/components/site/founder';
+import { Glyph } from '@/components/site/glyphs';
 import { Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
@@ -13,7 +14,7 @@ import { plain, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
 import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
-import { courseMeta } from '@/lib/training';
+import { courseMeta, joining, optional } from '@/lib/training';
 
 // Se sirve ya hecha. Si el dueño guarda algo, la API avisa y se rehace al instante; si no, cada seis horas. Igual en todas las páginas
 export const revalidate = 21600;
@@ -40,7 +41,7 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 export default async function Home() {
   const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
   const { hero, faqs, tools } = site;
-  const featured = courses.filter((c) => c.lessons.length).slice(0, 4);
+  const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
     inside: c.children.filter((child) => child.productCount > 0).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
@@ -78,6 +79,17 @@ export default async function Home() {
           <div className={BODY}><Sale /></div>
         </Wrap>
       </section>
+
+      {join ? (
+        <section className="tile-night relative isolate overflow-hidden bg-night text-mist" aria-labelledby="unirse">
+          <Wrap className="py-16 md:py-20">
+            <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
+            <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Mira una capacitación corta y regístrate. Con eso ya puedes empezar.</p>
+            <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
+          </Wrap>
+          <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-36 md:right-[max(1.5rem,calc(50%-36rem))] md:-bottom-10 md:w-96" />
+        </section>
+      ) : null}
 
       {featured.length ? (
         <section className="learn relative isolate overflow-hidden bg-azure pt-24 text-white lg:pb-32 md:pt-32" aria-labelledby="capacitaciones">

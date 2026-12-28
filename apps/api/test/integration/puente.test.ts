@@ -8,7 +8,7 @@ beforeAll(async () => { h = await startApp(); });
 afterAll(() => h.app.close());
 
 const web = globSync('../web/src/**/*.{ts,tsx}').map((file) => ({ file, code: readFileSync(file, 'utf8') }));
-const API = /['"`](?:\/api)?(\/(?:admin|auth|catalog|orders|referrals|site|training)(?:\/(?:\$\{[^}]*\}|[\w:-]+))*)(?=['"`?]|\$\{)/g;
+const API = /['"`](?:\/api)?(\/(?:admin|applicants|auth|catalog|orders|referrals|site|training)(?:\/(?:\$\{[^}]*\}|[\w:-]+))*)(?=['"`?]|\$\{)/g;
 /** Los textos se suben con un guion (`deploy/contenido.mjs`), la foto es una dirección que da la sesión, la salud la mira el servidor, y los cambios los pregunta `paginas.mjs`. */
 const NOT_FROM_WEB = new Set(['GET /cambios', 'PUT /admin/site/:key', 'GET /auth/photo', 'GET /health/live', 'GET /health/ready']);
 

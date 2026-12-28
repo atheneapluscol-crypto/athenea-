@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseKept, playback, randomId, ready } from '../src/lib/progress';
+import { finished, parseKept, playback, randomId, ready } from '../src/lib/progress';
 
 const question = { id: 'a', kind: 'scale' as const, text: '¿Sirvió?' };
 const course = { id: 'c', lessons: [{ id: 'uno' }, { id: 'dos' }, { id: 'tres' }], survey: [question] };
@@ -15,6 +15,9 @@ describe('lo que ya se vio', () => {
     const visitor = randomId();
     for (const bad of [null, '', '{', '5', '[]', '{"visitor":"ana"}']) expect(parseKept(bad)).toBeNull();
     expect(parseKept(JSON.stringify({ visitor, seen: ['a', 3], answered: 'x' }))).toEqual({ visitor, seen: ['a'], answered: [] });
+  });
+  it('termina con la última o con todas, haya preguntas o no', () => {
+    expect([finished(course, null), finished(course, kept(['uno', 'dos'])), finished(course, kept(['tres'])), finished({ lessons: [] }, kept([]))]).toEqual([false, false, true, false]);
   });
   it('pregunta al terminar la última o todas, una sola vez', () => {
     expect([ready(course, null), ready(course, kept(['uno'])), ready(course, kept(['uno', 'dos']))]).toEqual([false, false, false]);

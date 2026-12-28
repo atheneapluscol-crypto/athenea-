@@ -56,6 +56,6 @@ class AdminLiveController {
   @Delete(':id') @HttpCode(204) remove(@Param('id', uuid) id: string, @Query(zod(LiveSessionRemove)) query: z.output<typeof LiveSessionRemove>) { return this.live.remove(id, query.following); }
 }
 
-@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController, LiveController, AdminLiveController], providers: [TrainingService, ProgressService, LiveService], exports: [TrainingService] })
+@Module({ imports: [MediaModule], controllers: [TrainingController, AdminTrainingController, LiveController, AdminLiveController], providers: [TrainingService, ProgressService, LiveService], exports: [TrainingService, ProgressService] })
 export class TrainingModule {}
-export { TrainingService };
+export { TrainingService, ProgressService };

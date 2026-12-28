@@ -83,15 +83,10 @@ describe('quién ve las capacitaciones y qué opina', () => {
     expect(body).toMatchObject({ total: 2, questions: { sirvio: { counts: { 4: 1, 5: 1 } }, listo: { counts: { 'Todavía no': 1 } }, falto: { written: 1, texts: [{ text: 'Los precios' }] } } });
     expect((await stats()).courses[course.id]).toMatchObject({ answers: 2, score: 4.5 });
   });
-  it('el dueño cambia las preguntas o las quita; guardar sin mandarlas no las borra', async () => {
+  it('las preguntas no se cambian desde el panel', async () => {
     const { as, course } = await setup();
-    const save = (body: object) => h.call('PUT', `/admin/training/courses/${course.id}`, { ...as, body: { title: 'Vender', published: true, ...body } });
-    const now = async () => (await h.call('GET', '/training/courses/vender')).body.survey.length;
-    const pick = { id: 'a', kind: 'choice', text: '¿Cuál?', options: ['Uno', 'Dos'] };
-    expect((await save({})).status).toBe(200); expect(await now()).toBe(3);
-    expect((await save({ survey: [pick] })).status).toBe(200); expect(await now()).toBe(1);
-    for (const survey of [[pick, pick], [{ ...pick, options: ['Uno', 'Uno'] }], [{ ...pick, options: ['Uno'] }], [{ ...pick, kind: 'otra' }]]) expect((await save({ survey })).status).toBe(400);
-    expect((await save({ survey: [] })).status).toBe(200); expect(await now()).toBe(0);
+    expect((await h.call('PUT', `/admin/training/courses/${course.id}`, { ...as, body: { title: 'Vender', published: true, survey: [] } })).status).toBe(200);
+    expect((await h.call('GET', '/training/courses/vender')).body.survey).toHaveLength(3);
   });
   it('el panel puede ver un video antes de guardarlo; de afuera, no', async () => {
     const as = await h.admin();
@@ -110,4 +105,23 @@ describe('quién ve las capacitaciones y qué opina', () => {
     expect(await names()).toBe('CAD');
     for (const wrong of [[ids[0]], [ids[0], ids[0], ids[1]]]) expect((await h.call('PUT', '/admin/training/courses/order', { ...as, body: { ids: wrong } })).status).toBe(400);
   });
+});
+
+it('la capacitación inicial es una sola: marcar otra le quita el puesto a la anterior, también a la vez', async () => {
+  const as = await h.admin();
+  const add = async (title: string, initial?: boolean) => (await h.call('POST', '/admin/training/courses', { ...as, body: { title, published: true, initial } })).body;
+  const set = (id: string, body: object) => h.call('PUT', `/admin/training/courses/${id}`, { ...as, body: { title: 'T', published: true, ...body } });
+  const now = async () => (await h.call('GET', '/training/courses')).body.filter((c: { initial: boolean }) => c.initial).map((c: { id: string }) => c.id);
+  const [one, two] = [await add('Uno', true), await add('Dos')];
+  expect(await now()).toEqual([one.id]);
+  await set(two.id, { initial: true });
+  expect(await now()).toEqual([two.id]);
+  // Guardar sin decirlo la deja como estaba
+  await set(two.id, {});
+  expect(await now()).toEqual([two.id]);
+  const both = await Promise.all([set(one.id, { initial: true }), set(two.id, { initial: true }), add('Tres', true)]);
+  expect(both.every((r) => !('status' in r) || r.status < 500)).toBe(true);
+  expect(await h.db.course.count({ where: { initial: true } })).toBe(1);
+  await set((await now())[0], { initial: false });
+  expect(await now()).toEqual([]);
 });

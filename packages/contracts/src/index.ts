@@ -33,6 +33,15 @@ export const Phone = z.string().transform((v, ctx) => {
   }
   return full;
 });
+/** Cédula, de Colombia o de extranjería: acepta "1.234.567.890" y deja solo los números. */
+export const Document = z.string().transform((v, ctx) => {
+  const digits = v.replace(/\D/g, '');
+  if (!/^[\d\s.]+$/.test(v) || digits.length < 5 || digits.length > 12) {
+    ctx.addIssue({ code: 'custom', message: 'Cédula inválida' });
+    return z.NEVER;
+  }
+  return digits;
+});
 const Password = z.string().min(8, 'Mínimo 8 caracteres').max(128);
 
 export const LoginInput = z.object({ email: Email, password: z.string().min(1).max(128) });
@@ -44,7 +53,7 @@ export const ProfileInput = z.object({ name: text(80), email: Email, current: z.
 export const PhotoInput = z.object({ image: z.base64().max(200_000).startsWith('/9j/', 'Usa una foto JPG') });
 
 export const THEMES = ['light', 'dark', 'auto'] as const, ACCENTS = ['azul', 'turquesa', 'indigo', 'violeta', 'fucsia', 'grafito'] as const, SIZES = ['s', 'm', 'l'] as const;
-export const SECTIONS = ['consultas', 'referidos', 'productos', 'categorias', 'carga', 'capacitaciones', 'sesiones'] as const;
+export const SECTIONS = ['consultas', 'aspirantes', 'referidos', 'productos', 'categorias', 'carga', 'capacitaciones', 'sesiones'] as const;
 export const BLOCKS = ['cifras', 'grafico', 'consultas', 'pendientes'] as const;
 export type Section = (typeof SECTIONS)[number];
 export type Block = (typeof BLOCKS)[number];
@@ -129,25 +138,17 @@ export interface ProductDetail extends ProductCard {
 
 // ---------- Capacitaciones ----------
 /** El `id` amarra las respuestas a su pregunta aunque cambie la redacción. */
-const question = { id: z.string().regex(/^[\w-]{1,40}$/), text: text(200) };
-export const SurveyQuestion = z.discriminatedUnion('kind', [
-  z.object({ ...question, kind: z.literal('scale') }),
-  z.object({ ...question, kind: z.literal('choice'), options: z.array(text(80)).min(2).max(6).refine((o) => new Set(o).size === o.length, 'Hay dos opciones iguales') }),
-  z.object({ ...question, kind: z.literal('text') }),
-]);
-export type SurveyQuestion = z.output<typeof SurveyQuestion>;
-/** Las preguntas al terminar una capacitación. Vacía: no se pregunta nada. */
-export const Survey = z.array(SurveyQuestion).max(5).refine((q) => new Set(q.map((x) => x.id)).size === q.length, 'Hay preguntas repetidas');
-/** Con la que nace cada capacitación; el dueño la cambia. */
+export type SurveyQuestion = { id: string; text: string } & ({ kind: 'scale' } | { kind: 'text' } | { kind: 'choice'; options: string[] });
+/** La encuesta al terminar una capacitación opcional: la misma en todas, y queda guardada con cada una. */
 export const DEFAULT_SURVEY: SurveyQuestion[] = [
   { id: 'sirvio', kind: 'scale', text: '¿Qué tanto te sirvió?' },
   { id: 'listo', kind: 'choice', text: '¿Ya te sientes listo para vender con esto?', options: ['Sí, ya mismo', 'Casi, me faltan cosas', 'Todavía no'] },
   { id: 'falto', kind: 'text', text: '¿Qué te gustaría que explicáramos mejor?' },
 ];
-/** Sin `position` conserva su puesto; sin `survey`, su encuesta. */
+/** Sin `position` conserva su puesto. `initial`: la que ve quien quiere empezar a vender; al marcar una, la de antes deja de serlo. */
 export const CourseInput = z.object({
   title: text(160), slug: Slug.optional(), description: optionalText(5000), coverUrl: optionalUrl,
-  published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).optional(), survey: Survey.optional(),
+  published: z.boolean().default(false), position: z.number().int().min(0).max(10_000).optional(), initial: z.boolean().optional(),
 });
 /** Quién mira es un número al azar que guarda su navegador: sirve para contar personas, no para saber quiénes son. */
 export const VisitInput = z.object({ visitor: z.uuid(), done: z.boolean().default(false) });
@@ -162,7 +163,7 @@ export const VideoId = z.union([z.uuid(), z.string().regex(/^[\w-]{11}$/)]);
 /** Una lección con video es un video; sin él, es una guía: un PDF, un texto o ambos. */
 export type LessonKind = 'video' | 'guide';
 export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean }
-export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; lessons: LessonCard[] }
+export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; initial: boolean; lessons: LessonCard[] }
 /** Lo de la tarjeta y las preguntas del final. */
 export interface CourseDetail extends CourseCard { survey: SurveyQuestion[] }
 export interface LessonContent { id: string; body: string | null; videoUrl: string | null; documentUrl: string | null; resources: { title: string; url: string }[] }
@@ -209,6 +210,24 @@ export const ReferralQuery = Paging.extend({ status: ReferralStatus.optional(), 
 export const ReferralPatch = z.object({ status: ReferralStatus });
 /** `already`: ese distribuidor ya había registrado a esa persona; el código es el mismo de antes. `message`: lo que se escribe al avisar por chat. */
 export interface ReferralReceipt { code: string; already: boolean; message: string }
+
+// ---------- Aspirantes ----------
+/** Lo que se pregunta al unirse: pocas, de un toque, y sirven para cualquier capacitación inicial. */
+export const JOIN_QUESTIONS = [
+  { id: 'claro', text: '¿Te quedó claro cómo se vende con ATHENEA+?', options: ['Sí', 'Más o menos', 'No'] },
+  { id: 'experiencia', text: '¿Has vendido antes?', options: ['Sí', 'No'] },
+  { id: 'cuando', text: '¿Cuándo quieres empezar?', options: ['Esta semana', 'Este mes', 'Más adelante'] },
+] as const;
+const pickOne = (i: 0 | 1 | 2) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
+/** Después de la capacitación inicial: unas respuestas y sus datos, y ya hace parte de ATHENEA+. `visitor` es el número con el que su navegador la vio. */
+export const ApplicantInput = z.object({
+  answers: z.object({ claro: pickOne(0), experiencia: pickOne(1), cuando: pickOne(2) }),
+  name: text(120), phone: Phone, document: Document, visitor: z.uuid().optional(),
+  /** Ley 1581: sin su autorización no se guarda nada. */
+  consent: z.literal(true, 'Acepta el uso de tus datos para registrarte'),
+});
+/** Lo que respondió, con la pregunta como estaba ese día. */
+export interface ApplicantAnswer { question: string; answer: string }
 export interface OrderReceipt { code: string; total: number; message: string }
 
 // ---------- Pedidos ----------

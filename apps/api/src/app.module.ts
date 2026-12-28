@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ApplicantsModule } from './modules/applicants/index.js';
 import { BackofficeModule } from './modules/backoffice/index.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { IdentityModule } from './modules/identity/index.js';
@@ -17,7 +18,7 @@ import { WarmerService } from './platform/warmer.service.js';
 
 const CORE = [ConfigModule, PlatformModule];
 
-@Module({ imports: [...CORE, IdentityModule, SiteModule, CatalogModule, ImportsModule, TrainingModule, TasksModule, OrdersModule, ReferralsModule, MediaModule, BackofficeModule] })
+@Module({ imports: [...CORE, IdentityModule, SiteModule, CatalogModule, ImportsModule, TrainingModule, TasksModule, OrdersModule, ApplicantsModule, ReferralsModule, MediaModule, BackofficeModule] })
 export class AppModule {}
 
 /** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */

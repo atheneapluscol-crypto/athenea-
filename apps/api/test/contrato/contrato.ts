@@ -1,5 +1,6 @@
 import type * as C from '@athenea/contracts';
 import type * as W from '../../../web/src/lib/types.js';
+import type { ApplicantsService } from '../../src/modules/applicants/applicants.service.js';
 import type { CatalogWriteService } from '../../src/modules/catalog/index.js';
 import type { ImportsService } from '../../src/modules/imports/index.js';
 import type { OrdersService } from '../../src/modules/orders/index.js';
@@ -28,6 +29,7 @@ export type Checked = [
   Fits<C.Top[], Sent<OrdersService['top']>>,
   Fits<C.Trend, Sent<OrdersService['trend']>>,
   Fits<C.OrderReceipt, Sent<OrdersService['create']>>,
+  Fits<W.Counted<W.Applicant, W.RStatus>, Untyped<Sent<ApplicantsService['list']>, 'answers'>>,
   Fits<W.Counted<W.Referral, W.RStatus>, Sent<ReferralsService['list']>>,
   Fits<C.ReferralReceipt, Sent<ReferralsService['create']>>,
   Fits<W.Course[], Untyped<Sent<TrainingService['adminList']>, 'survey' | 'resources'>>,

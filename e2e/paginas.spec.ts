@@ -16,7 +16,7 @@ async function sana(page: Page, url: string) {
 
 test.beforeEach(({ page }) => afuera(page));
 
-const PUBLICAS = ['/', '/catalogo', '/catalogo/menor-precio/1', '/buscar?q=prueba', '/capacitaciones', '/referidos', '/terminos', '/politica-privacidad'];
+const PUBLICAS = ['/', '/catalogo', '/catalogo/menor-precio/1', '/buscar?q=prueba', '/capacitaciones', '/unirme', '/referidos', '/terminos', '/politica-privacidad'];
 for (const path of PUBLICAS) test(`página ${path}`, async ({ page }) => sana(page, SITIO + path));
 
 test('una categoría y un producto', async ({ page }) => {
@@ -36,7 +36,7 @@ test('el mapa del sitio y robots hablan del dominio de la página, y del panel n
   expect(map + robots).not.toMatch(/panel/i);
 });
 
-const DEL_PANEL = ['', '/consultas', '/referidos', '/productos', '/productos/nuevo', '/productos/revisar', '/categorias', '/categorias/nueva', '/carga', '/capacitaciones', '/sesiones', '/perfil', '/personalizacion'];
+const DEL_PANEL = ['', '/consultas', '/aspirantes', '/referidos', '/productos', '/productos/nuevo', '/productos/revisar', '/categorias', '/categorias/nueva', '/carga', '/capacitaciones', '/sesiones', '/perfil', '/personalizacion'];
 test('todas las pantallas del panel', async ({ page }) => {
   test.setTimeout(120_000);
   await entrar(page);
