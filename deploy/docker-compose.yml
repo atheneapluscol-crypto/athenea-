@@ -81,14 +81,14 @@ services:
 
   web1:
     <<: *web
-    build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, args: { SITE_URL: "${SITE_URL}" } }
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, args: { SITE_URL: "${SITE_URL}", COMMIT: "${COMMIT:-}" } }
   web2: { <<: *web }
   web3: { <<: *web }
 
   # Dos copias que se cambian de a una: nadie nota una versión nueva. Para los demás, cualquiera de las dos es `api`
   api1:
     <<: *api
-    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api, args: { COMMIT: "${COMMIT:-}" } }
     # Solo desde este servidor, para compilar la web
     ports: ["127.0.0.1:4000:4000"]
   api2: { <<: *api }

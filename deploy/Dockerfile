@@ -24,6 +24,9 @@ COPY deploy/salud.sh /salud.sh
 RUN mkdir -p /media && chown node /media
 WORKDIR /app/apps/api
 USER node
+# De qué cambio salió. Al final, para no compilar de nuevo por esto
+ARG COMMIT
+ENV COMMIT=$COMMIT
 CMD ["node", "dist/main.js"]
 
 # La web se compila con la API encendida: de ahí salen sus páginas ya hechas
@@ -43,4 +46,6 @@ COPY deploy/salud.sh /salud.sh
 RUN mkdir -p /paginas && chown node /paginas
 WORKDIR /app/apps/web
 USER node
+ARG COMMIT
+ENV COMMIT=$COMMIT
 CMD ["node", "/app/node_modules/next/dist/bin/next", "start", "-p", "3100", "--keepAliveTimeout", "75000"]

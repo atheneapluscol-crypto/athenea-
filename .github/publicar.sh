@@ -16,3 +16,10 @@ until timeout 15 bash -c "exec 3<>/dev/tcp/${VPS#*@}/22" 2>/dev/null; do
 done
 git push "ssh://$VPS/srv/athenea" HEAD:refs/heads/main
 $GIT_SSH_COMMAND "$VPS" publicar
+# Lo que cuenta es lo que ve la gente: se pregunta por internet, en la dirección pública, qué cambio está atendiendo
+for n in 1 2 3 4 5 6; do
+  seen=$(curl -sS -m 15 -D - -o /dev/null "$PAGINA/version" 2>/dev/null | tr -d '\r' | sed -n 's/^x-commit: //Ip' || true)
+  [ "$seen" != "$GITHUB_SHA" ] || { echo "## En línea: $PAGINA atiende con ${GITHUB_SHA%"${GITHUB_SHA#???????}"}" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+  sleep 5
+done
+echo "::error::$PAGINA no está atendiendo con este cambio, sino con '${seen:-ninguno que se sepa}'"; exit 1

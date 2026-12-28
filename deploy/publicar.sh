@@ -17,6 +17,8 @@ warm() {
   docker stop "$copy" >/dev/null
 }
 version=$(git rev-parse --short HEAD)
+# Va dentro de cada imagen: así se sabe de qué cambio es lo que está andando, también si se vuelve a la anterior
+COMMIT=$(git rev-parse HEAD); export COMMIT
 
 for image in api web; do docker image inspect "athenea-$image" >/dev/null 2>&1 && docker tag "athenea-$image" "athenea-$image:anterior"; done
 back() {
@@ -47,6 +49,10 @@ docker compose exec -T nginx nginx -t -q -c /etc/nginx/athenea/nginx.conf
 docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf
 code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $(sed -n 's#^SITE_URL=.*//##p' .env)" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo")
 [ "$code" = 200 ] || { say "El catálogo respondió $code"; exit 1; }
+# Todas las copias, sin excepción, tienen que ser de este cambio
+for s in api1 api2 worker web1 web2 web3; do
+  runs=$(docker compose exec -T "$s" printenv COMMIT || true); [ "$runs" = "$COMMIT" ] || { say "$s sigue en ${runs:-otra versión}"; exit 1; }
+done
 trap - EXIT
 docker image prune -f >/dev/null
 # Lo que Docker guarda para compilar más rápido crece con cada versión: con tope, o un día llena el disco

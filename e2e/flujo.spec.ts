@@ -51,6 +51,16 @@ test('cambia un precio y la página lo muestra', async ({ page }) => {
   }).toPass({ timeout: 20_000 });
 });
 
+test('la portada muestra todas sus secciones, haya o no una capacitación publicada', async ({ page }) => {
+  await page.goto(SITIO);
+  for (const name of ['¿Qué quieres vender?', 'La venta se cierra por chat', 'Empieza a vender con ATHENEA+', 'Centro de gestiones', 'Preguntas frecuentes', 'Una visión que se convierte en oportunidades', 'Pregunta antes de vender']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  for (const name of ['Catálogo', 'Capacitaciones', 'Referidos', 'Gestiones', 'Preguntas', 'Contacto']) await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true })).toBeVisible();
+  for (const app of ['WhatsApp', 'Telegram', 'Discord']) await expect(page.getByRole('heading', { name: app })).toBeVisible();
+  await page.getByRole('link', { name: 'Unirme', exact: true }).click();
+  await expect(page).toHaveURL(`${SITIO}/unirme`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Únete a ATHENEA+' })).toBeVisible();
+});
+
 test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ page }) => {
   const bad = quejas(page);
   let chat = '';

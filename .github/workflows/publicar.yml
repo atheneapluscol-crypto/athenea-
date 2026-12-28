@@ -120,7 +120,7 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - name: Enviar y publicar
         id: enviar
-        env: { VPS: "${{ secrets.VPS }}", VPS_LLAVE: "${{ secrets.VPS_LLAVE }}", VPS_HUELLA: "${{ secrets.VPS_HUELLA }}" }
+        env: { VPS: "${{ secrets.VPS }}", VPS_LLAVE: "${{ secrets.VPS_LLAVE }}", VPS_HUELLA: "${{ secrets.VPS_HUELLA }}", PAGINA: "https://atheneaplus.com" }
         run: sh .github/publicar.sh
 
   otro:

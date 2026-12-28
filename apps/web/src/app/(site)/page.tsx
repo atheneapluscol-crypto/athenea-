@@ -52,7 +52,7 @@ export default async function Home() {
     <section className="tile-night relative isolate overflow-hidden bg-night text-mist" aria-labelledby="unirse">
       <Wrap className="py-16 md:py-20">
         <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
-        <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Mira una capacitación corta y regístrate. Con eso ya puedes empezar.</p>
+        <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">{join ? 'Mira una capacitación corta y regístrate. Con eso ya puedes empezar.' : 'Cualquiera puede vender con nosotros. Te contamos cómo se empieza.'}</p>
         <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
       </Wrap>
       <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-36 md:right-[max(1.5rem,calc(50%-36rem))] md:-bottom-10 md:w-96" />
@@ -113,8 +113,8 @@ export default async function Home() {
         </Wrap>
       </section>
 
-      {/* Quien ya se registró no necesita la invitación: en su lugar van sus capacitaciones */}
-      {join ? <Members otherwise={invite} wait={invite}>{learn}</Members> : learn}
+      {/* Siempre está, haya o no capacitación publicada. Quien ya se registró ve en su lugar las capacitaciones */}
+      <Members otherwise={invite} wait={invite}>{learn}</Members>
 
       {tools.length ? (
         <section id="gestiones" className={`scroll-mt-0 ${SECTION} ${faqs.length ? 'pb-0! md:pb-0!' : ''}`} aria-labelledby="titulo-gestiones">

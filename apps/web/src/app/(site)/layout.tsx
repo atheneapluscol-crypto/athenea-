@@ -5,8 +5,7 @@ import { ChannelsProvider } from '@/components/site/channels';
 import { Footer } from '@/components/site/footer';
 import { Header } from '@/components/site/header';
 import { ImageRetry } from '@/components/site/image-retry';
-import { getCourses, getLive, getSite } from '@/lib/public-api';
-import { optional } from '@/lib/training';
+import { getSite } from '@/lib/public-api';
 import './hero.css';
 import './site.css';
 
@@ -14,10 +13,10 @@ const grotesk = localFont({ src: '../../fonts/space-grotesk-latin.woff2', weight
 export const viewport: Viewport = { themeColor: '#030917' };
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const [{ contact, channels, hero, faqs, tools }, courses, sessions] = await Promise.all([getSite(), getCourses(), getLive()]);
+  const { contact, channels, hero, faqs, tools } = await getSite();
   const links = [
     { href: '/catalogo', label: 'Catálogo' },
-    ...(optional(courses).length || sessions.length ? [{ href: '/capacitaciones', label: 'Capacitaciones' }] : []),
+    { href: '/capacitaciones', label: 'Capacitaciones' },
     { href: '/referidos', label: 'Referidos' },
     ...(tools.length ? [{ href: '/#gestiones', label: 'Gestiones' }] : []),
     ...(faqs.length ? [{ href: '/#preguntas', label: 'Preguntas' }] : []),
