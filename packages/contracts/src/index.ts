@@ -246,11 +246,11 @@ export const SiteSettings = {
     instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl,
     hours: z.object({ monday: Hours, tuesday: Hours, wednesday: Hours, thursday: Hours, friday: Hours, saturday: Hours, sunday: Hours }),
   }),
-  /** Las líneas de contacto, en el orden en que se ofrecen. Varias a propósito: si una app nos bloquea una, la gente ya conoce las demás. */
+  /** Las líneas de contacto, en el orden en que se ofrecen. Varias a propósito: si una app nos bloquea una, la gente ya conoce las demás. Sin enlace todavía (`null`), sale como "Muy pronto". */
   channels: z.array(z.discriminatedUnion('app', [
     z.object({ app: z.literal('whatsapp'), name: ChannelName, phone: Phone }),
-    z.object({ app: z.literal('telegram'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/t\.me\/[\w+/]+$/, 'Debe ser un enlace https://t.me/…') }),
-    z.object({ app: z.literal('discord'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/(discord\.gg|discord\.com)\/[\w/-]+$/, 'Debe ser un enlace https://discord.gg/… o https://discord.com/…') }),
+    z.object({ app: z.literal('telegram'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/t\.me\/[\w+/]+$/, 'Debe ser un enlace https://t.me/…').nullable() }),
+    z.object({ app: z.literal('discord'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/(discord\.gg|discord\.com)\/[\w/-]+$/, 'Debe ser un enlace https://discord.gg/… o https://discord.com/…').nullable() }),
   ])).min(1).max(12),
   faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
   legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),

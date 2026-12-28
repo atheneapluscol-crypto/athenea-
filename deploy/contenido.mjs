@@ -11,6 +11,7 @@
 //   { "app": "whatsapp", "name": "Soporte principal", "phone": "300 123 4567" }
 //   { "app": "telegram", "name": "Soporte principal", "url": "https://t.me/usuario" }   con usuario, el mensaje llega escrito; con invitación a un grupo, no
 //   { "app": "discord",  "name": "Soporte principal", "url": "https://discord.gg/codigo" }   invitación que no venza
+// Una que aún no existe va con "url": null y sale como "Muy pronto".
 //
 // Subir solo cambia las partes que son distintas a las que ya hay, y dice cuáles. Con PROBAR=1 las dice sin tocar nada.
 import { readFileSync, writeFileSync } from 'node:fs';

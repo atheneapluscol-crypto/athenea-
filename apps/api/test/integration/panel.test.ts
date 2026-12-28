@@ -122,6 +122,7 @@ describe('panel', () => {
     const telegram = { app: 'telegram', name: 'Soporte 1', url: 'https://t.me/soporte_uno' }, discord = { app: 'discord', name: 'Comunidad', url: 'https://discord.gg/abc-123' };
     expect(await put([{ app: 'whatsapp', name: 'Soporte secundario', phone: '300 111 2233' }, telegram, discord])).toBe(200);
     expect((await h.call('GET', '/site')).body.channels).toEqual([{ app: 'whatsapp', name: 'Soporte secundario', phone: '573001112233' }, telegram, discord]);
+    expect(await put([{ ...telegram, url: null }, { ...discord, url: null }])).toBe(200);
     for (const bad of [[], [{ ...telegram, url: 'https://t.me.otro.co/soporte' }], [{ ...discord, url: 'https://t.me/soporte' }], [{ ...telegram, url: 'http://t.me/soporte' }], [{ ...telegram, app: 'signal' }]]) expect(await put(bad)).toBe(400);
   });
   it('resume el negocio y firma subidas', async () => {

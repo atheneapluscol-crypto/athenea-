@@ -5,7 +5,7 @@ import type { Site } from './types';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 const KEY = process.env.WEB_SERVER_KEY;
-/** La versión va en cada pregunta para que Next guarde las respuestas aparte: en Vercel sobreviven a una publicación, y una web nueva no puede recibir la forma anterior. */
+/** La versión va en cada pregunta para que Next guarde las respuestas aparte: una web nueva no puede recibir la forma anterior. */
 const HEADERS = { 'x-web-version': process.env.VERSION ?? '', ...(KEY ? { 'x-web-key': KEY } : {}) };
 
 /** Más que esto no se hace esperar a nadie: o hay una versión guardada, o se dice que falló. */

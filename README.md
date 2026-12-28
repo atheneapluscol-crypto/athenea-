@@ -110,7 +110,7 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 | `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
 | `panel.atheneaplus.com` | El panel. Cloudflare pide un código al correo del dueño antes de mostrar nada, y después va su contraseña. "Ver en la página" abre en el otro dominio |
 
-La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar y en la vista previa) todo comparte dominio.
+La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
 
 En Cloudflare, con el dominio ya allá, una sola vez:
 
@@ -123,16 +123,6 @@ Después de publicar, y cada vez que se toque algo de esto, desde cualquier equi
 ```bash
 sh deploy/puertas.sh https://atheneaplus.com https://panel.atheneaplus.com
 ```
-
-## Vista previa en Vercel
-
-Una copia provisional para que el dueño vea los avances: https://athenea-plus.vercel.app. No es producción: el plan gratis de Vercel es para uso no comercial, y Supabase apaga una base gratis tras una semana sin visitas.
-
-```bash
-sh deploy/vista-previa.sh        # API y web. Con "api" o "web", solo una
-```
-
-Son dos proyectos (`athenea-plus-api` y `athenea-plus`) y un Supabase con la base y las fotos. Allí no hay Redis ni proceso de tareas: `apps/api/src/preview.ts` cambia esas piezas, y nada de eso toca lo que corre en `deploy/`. `NOINDEX=1` la mantiene fuera de Google. Una migración nueva se aplica antes de subir, con `DATABASE_URL` apuntando a esa base: `npx prisma migrate deploy` en `apps/api`.
 
 ## Qué pasa cuando algo falla
 

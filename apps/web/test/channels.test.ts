@@ -1,6 +1,6 @@
 import type { Channel } from '@athenea/contracts';
 import { describe, expect, it } from 'vitest';
-import { appNames, byApp, carries, channelUrl, handle } from '@/lib/channels';
+import { appNames, byApp, carries, channelUrl, handle, isSoon } from '@/lib/channels';
 
 const wa: Channel = { app: 'whatsapp', name: 'Soporte principal', phone: '573001234567' };
 const tg = (path: string): Channel => ({ app: 'telegram', name: 'Soporte', url: `https://t.me/${path}` });
@@ -22,6 +22,12 @@ describe('líneas de contacto', () => {
   it('cada una se reconoce por su número, usuario o enlace corto', () => {
     expect([wa, { ...wa, phone: '5215512345678' }, tg('soporte_uno'), tg('+573001234567'), tg('+AbC1dEf2GhI3'), dc('discord.gg/abc-123'), dc('discord.com/channels/1/2')].map(handle))
       .toEqual(['300 123 4567', '+5215512345678', '@soporte_uno', '300 123 4567', '', 'discord.gg/abc-123', '']);
+  });
+  it('una sin enlace todavía se anuncia, pero no se ofrece para escribir', () => {
+    const soon: Channel = { app: 'telegram', name: 'Soporte', url: null };
+    expect([isSoon(soon), carries(soon), handle(soon)]).toEqual([true, false, 'Muy pronto']);
+    expect([wa, tg('soporte_uno'), dc('discord.gg/abc')].some(isSoon)).toBe(false);
+    expect([byApp([wa, soon]).length, appNames([wa, soon])]).toEqual([2, 'WhatsApp']);
   });
   it('se agrupan por app, sin repetir el nombre', () => {
     const all = [wa, tg('soporte_uno'), { ...wa, name: 'Soporte secundario' }, dc('discord.gg/abc')];

@@ -2,7 +2,7 @@
 import type { Channel } from '@athenea/contracts';
 import { IconChevronDown, IconCopy, IconMessageCircle, IconX } from '@tabler/icons-react';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { APPS, byApp, carries, channelUrl, handle } from '@/lib/channels';
+import { APPS, byApp, carries, channelUrl, handle, isSoon } from '@/lib/channels';
 import { APP_ICONS } from './app-icons';
 import { siteButton } from './parts';
 
@@ -14,6 +14,7 @@ const Context = createContext<{ channels: Channel[]; ask: (anchor: HTMLElement, 
 export const useChannels = () => useContext(Context);
 
 const GAP = 8, EDGE = 12;
+const LINE = 'flex min-h-11 flex-wrap items-center justify-between gap-x-4 rounded-[0.625rem] py-2 pr-3 pl-10.5 leading-snug max-sm:min-h-12';
 const isWide = () => matchMedia('(width >= 40rem)').matches;
 
 /**
@@ -108,9 +109,11 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
               <section key={group.app} aria-label={group.name} className="border-line not-first-of-type:mt-1.5 not-first-of-type:border-t not-first-of-type:pt-1.5">
                 <h2 className="flex h-9 items-center gap-2.5 px-3 font-medium text-ink"><Icon size={20} aria-hidden className="text-brand" />{group.name}</h2>
                 <ul>{group.channels.map((channel, i) => (
-                  <li key={i}><a href={channelUrl(channel, typeof message === 'string' ? message : undefined)} target="_blank" rel="noopener" aria-busy={busy === channel} onClick={(e) => void pick(e, channel)} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 rounded-[0.625rem] py-2 pr-3 pl-10.5 leading-snug text-ink transition-colors duration-100 outline-none hover:bg-ice focus-visible:bg-ice max-sm:min-h-12">
-                    <span>{channel.name}</span><span className="tnum max-w-full truncate text-sm text-muted">{busy === channel ? 'Abriendo…' : handle(channel)}</span>
-                  </a></li>
+                  <li key={i}>{isSoon(channel) ? <p className={`${LINE} text-muted`}><span>{channel.name}</span><span className="text-sm">{handle(channel)}</span></p> : (
+                    <a href={channelUrl(channel, typeof message === 'string' ? message : undefined)} target="_blank" rel="noopener" aria-busy={busy === channel} onClick={(e) => void pick(e, channel)} className={`${LINE} text-ink transition-colors duration-100 outline-none hover:bg-ice focus-visible:bg-ice`}>
+                      <span>{channel.name}</span><span className="tnum max-w-full truncate text-sm text-muted">{busy === channel ? 'Abriendo…' : handle(channel)}</span>
+                    </a>
+                  )}</li>
                 ))}</ul>
               </section>
             );

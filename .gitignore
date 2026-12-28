@@ -13,7 +13,6 @@ apps/api/src/generated/
 next-env.d.ts
 *.tsbuildinfo
 .media/
-.vercel
 deploy/.env
 deploy/respaldos/
 e2e/resultado/

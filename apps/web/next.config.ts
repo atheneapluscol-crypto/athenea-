@@ -12,9 +12,9 @@ export default {
   env: { VERSION, SITE_URL: process.env.SITE_URL ?? 'http://localhost:3100' },
   // Las fotos ya vienen preparadas en varios tamaños: nada se convierte mientras alguien espera
   images: { unoptimized: true },
-  // Las páginas ya hechas las guarda nuestra pieza: en memoria con tope, y las que existen de verdad también en disco. Vercel las guarda a su manera
-  ...(process.env.VERCEL ? {} : { cacheHandler: fileURLToPath(new URL('./paginas.mjs', import.meta.url)), cacheMaxMemorySize: 0 }),
-  experimental: { isrFlushToDisk: !!process.env.VERCEL, agentUpgrade: false, optimizePackageImports: ['@tabler/icons-react'] },
+  // Las páginas ya hechas las guarda nuestra pieza: en memoria con tope, y las que existen de verdad también en disco.
+  cacheHandler: fileURLToPath(new URL('./paginas.mjs', import.meta.url)), cacheMaxMemorySize: 0,
+  experimental: { isrFlushToDisk: false, agentUpgrade: false, optimizePackageImports: ['@tabler/icons-react'] },
   // El navegador solo habla con este dominio: la cookie de sesión nunca cruza de sitio
   rewrites: async () => [{ source: '/api/:path*', destination: `${API}/:path*` }, { source: '/media/:path*', destination: `${API}/media/:path*` }],
   // Dirección de la página anterior que cambió de lugar. /categoria, /producto, /terminos y /politica-privacidad siguen iguales
@@ -24,8 +24,6 @@ export default {
       source: '/:path*',
       headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],
     },
-    // La copia provisional no debe competir en Google con el sitio de verdad
-    ...(process.env.NOINDEX ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }] : []),
     ...['/figuras/:path*', '/brand/:path*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] })),
     { source: '/panel/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
   ],

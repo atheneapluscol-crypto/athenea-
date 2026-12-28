@@ -1,6 +1,6 @@
 import { IconBrandFacebook, IconBrandInstagram, IconBrandTiktok } from '@tabler/icons-react';
 import Link from 'next/link';
-import { byApp, channelUrl, handle } from '@/lib/channels';
+import { byApp, channelUrl, handle, isSoon } from '@/lib/channels';
 import { groupHours } from '@/lib/copy';
 import type { Site } from '@/lib/types';
 import { Attention } from './attention';
@@ -27,7 +27,7 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
                 <li key={group.app}>
                   <p className="flex items-center gap-2.5 font-medium text-white"><Icon size={20} aria-hidden className="text-cyan" />{group.name}</p>
                   <ul className="mt-2 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-5">{group.channels.map((channel, i) => (
-                    <li key={i}><a href={channelUrl(channel)} target="_blank" rel="noopener" className="block py-2 leading-snug transition-colors duration-200 hover:text-white">{channel.name}<span className="tnum block truncate text-sm">{handle(channel)}</span></a></li>
+                    <li key={i}>{isSoon(channel) ? <p className="py-2 leading-snug">{channel.name}<span className="block text-sm">{handle(channel)}</span></p> : <a href={channelUrl(channel)} target="_blank" rel="noopener" className="block py-2 leading-snug transition-colors duration-200 hover:text-white">{channel.name}<span className="tnum block truncate text-sm">{handle(channel)}</span></a>}</li>
                   ))}</ul>
                 </li>
               );
