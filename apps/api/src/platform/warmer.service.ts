@@ -30,7 +30,7 @@ export class WarmerService implements OnApplicationBootstrap, OnModuleDestroy {
       const state = await this.state();
       if (!state || (state === done && Date.now() - at < ROUND_EVERY_MS)) continue;
       const start = Date.now(), pages = await this.round(state).catch(() => undefined);
-      if (pages === undefined) continue;
+      if (!pages) continue;
       done = state; at = Date.now();
       this.log.log(`Páginas listas: ${pages}, en ${Math.round((at - start) / 60_000)} min`);
     }

@@ -75,7 +75,8 @@ services:
     command: tunnel --no-autoupdate run
     environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}" }
     depends_on: { nginx: { condition: service_healthy } }
-    mem_limit: 128m
+    # Por aquí pasa todo, también las fotos: si se queda sin memoria, se cae la página entera
+    mem_limit: 512m
     cpu_shares: 65536
 
   web1:

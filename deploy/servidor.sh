@@ -27,7 +27,7 @@ if ! swapon --show | grep -q /swapfile; then
   fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap -q /swapfile; swapon /swapfile
   grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
-printf '%s\n' 'vm.swappiness=10' 'vm.overcommit_memory=1' 'net.core.somaxconn=4096' > /etc/sysctl.d/60-athenea.conf
+printf '%s\n' 'vm.swappiness=10' 'vm.overcommit_memory=1' 'net.core.somaxconn=4096' 'net.core.rmem_max=7500000' 'net.core.wmem_max=7500000' > /etc/sysctl.d/60-athenea.conf
 sysctl -q --system >/dev/null
 
 # El proyecto llega con `git push`: cada envío deja aquí los archivos al día
