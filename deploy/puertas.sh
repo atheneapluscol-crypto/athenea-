@@ -6,6 +6,7 @@ ask() { curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}' --path-as-i
 check() { case "$3" in $2) echo "bien  $1";; *) echo "MAL   $1: respondió $3"; bad=1;; esac; }
 
 check 'la página abre' '200*' "$(ask "$site/")"
+check 'con www llega a la misma' "301 $site/catalogo?a=1" "$(ask "${site%%//*}//www.${site#*//}/catalogo?a=1")"
 check 'su catálogo responde' '200*' "$(ask "$site/api/site")"
 # Con todas las formas de escribirlo que alguna pieza del camino podría entender distinto
 for path in /panel /panel/ /panel/entrar /panel.rsc /Panel /%70anel //panel /x/../panel /api/auth/me /API/auth/me /api/Admin/dashboard /api//admin/dashboard /api/%61dmin/dashboard /api%2Fadmin/dashboard /api/admin/dashboard /api/x/../admin/dashboard; do

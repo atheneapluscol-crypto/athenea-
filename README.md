@@ -87,7 +87,7 @@ Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A man
 
 **Sin dominio todavía**, se deja `COMPOSE_PROFILES` vacío, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
-`backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
+`backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas. `worker` lleva cada una a R2 (`R2_BACKUP_*`), a un depósito privado, con su propia clave, donde nadie puede borrarlas durante 30 días y se van solas a los 180. Para volver a una: bájala desde el panel de Cloudflare y `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
 
 ### De GitHub al servidor
 

@@ -26,6 +26,8 @@ const Env = z.object({
   DATABASE_TIMEOUT_MS: z.coerce.number().int().min(100).default(5_000),
   R2_ENDPOINT: optional, R2_BUCKET: optional, R2_ACCESS_KEY_ID: optional,
   R2_SECRET_ACCESS_KEY: optional, R2_PUBLIC_URL: optional,
+  /** La copia diaria de la base, en un depósito y con una clave aparte: quien tenga la de las fotos no llega a ella. */
+  BACKUP_DIR: optional, R2_BACKUP_BUCKET: optional, R2_BACKUP_KEY_ID: optional, R2_BACKUP_SECRET: optional,
   BUNNY_LIBRARY_ID: optional, BUNNY_TOKEN_KEY: optional, BUNNY_CDN_HOST: optional,
 });
 export type ConfigValues = z.output<typeof Env>;
