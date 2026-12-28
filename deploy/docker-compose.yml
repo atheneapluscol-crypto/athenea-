@@ -71,7 +71,7 @@ services:
 
   web1:
     <<: *web
-    build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, args: { SITE_URL: "${SITE_URL}" } }
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web, network: host, entitlements: [network.host], args: { SITE_URL: "${SITE_URL}" } }
   web2: { <<: *web }
 
   # Dos copias que se cambian de a una: nadie nota una versión nueva. Para los demás, cualquiera de las dos es `api`
