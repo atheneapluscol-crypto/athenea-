@@ -5,7 +5,7 @@ import 'reflect-metadata';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgresql://athenea:athenea@127.0.0.1:55432/athenea_test';
 /** Cada proceso de pruebas tiene su base y su Redis: los archivos corren a la vez sin estorbarse. */
-export const WORKERS = 4;
+export const WORKERS = process.env.CI ? 2 : 4;
 const worker = Number(process.env.VITEST_POOL_ID ?? 1);
 const redis = `${process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:56379'}/${10 + worker}`;
 Object.assign(process.env, {

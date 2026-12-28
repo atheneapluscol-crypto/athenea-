@@ -33,6 +33,10 @@ sysctl -q --system >/dev/null
 # El proyecto llega con `git push`: cada envío deja aquí los archivos al día
 [ -d /srv/athenea/.git ] || git init -q -b main /srv/athenea
 git -C /srv/athenea config receive.denyCurrentBranch updateInstead
+# La llave con la que publica GitHub, si se da: LLAVE_GITHUB='ssh-ed25519 …' delante de `sh servidor.sh`
+if [ -n "${LLAVE_GITHUB:-}" ] && ! grep -qF "$LLAVE_GITHUB" /root/.ssh/authorized_keys; then
+  echo "restrict,command=\"sh /srv/athenea/deploy/porteria.sh\" $LLAVE_GITHUB" >> /root/.ssh/authorized_keys
+fi
 systemctl enable --now docker >/dev/null 2>&1
 echo "Listo: $(. /etc/os-release; echo "$PRETTY_NAME"), $(docker --version), $(docker compose version | head -1)"
 [ ! -e /var/run/reboot-required ] || echo 'Hay que reiniciar para terminar de actualizar'
