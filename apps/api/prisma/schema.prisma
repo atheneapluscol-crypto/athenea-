@@ -99,6 +99,7 @@ model Product {
   imageUrls    String[]      @map("image_urls")
   categoryId   String        @map("category_id") @db.Uuid
   optionName   String?       @map("option_name")
+  formUrl      String?       @map("form_url")
   status       ProductStatus @default(ACTIVE)
   position     Int           @default(0)
   // Derivados de las variantes, para listar y ordenar sin joins

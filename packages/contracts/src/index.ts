@@ -86,6 +86,8 @@ export const ProductInput = z.object({
   description: optionalText(10_000),
   categoryId: z.uuid(),
   optionName: optionalText(60),
+  /** Donde se registra la venta o la solicitud: planes de telefonía, bancos. En la página es un botón. */
+  formUrl: optionalUrl,
   imageUrls: z.array(HttpUrl).max(12).default([]),
   status: ProductStatus.default('ACTIVE'),
   position: z.number().int().min(0).max(1_000_000).default(0),
@@ -121,7 +123,7 @@ export interface ProductCard {
   options: string[]; available: boolean;
 }
 export interface ProductDetail extends ProductCard {
-  description: string | null; imageUrls: string[];
+  description: string | null; formUrl: string | null; imageUrls: string[];
   variants: { id: string; label: string; price: number | null; available: boolean }[];
 }
 

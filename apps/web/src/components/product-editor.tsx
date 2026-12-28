@@ -23,12 +23,12 @@ import { ProductPrices } from './product-prices';
 import { Prose } from './site/prose';
 import { Badge, Button, Confirm, Failed, Field, Input, Skeleton, Textarea, buttonClass, cx } from './ui';
 
-interface Form { sku: string; name: string; description: string; categoryId: string; optionName: string; imageUrls: string[]; status: PStatus; position: number; variants: Variant[] }
-const EMPTY: Form = { sku: '', name: '', description: '', categoryId: '', optionName: '', imageUrls: [], status: 'DRAFT', position: 0, variants: [newVariant('Único')] };
+interface Form { sku: string; name: string; description: string; categoryId: string; optionName: string; formUrl: string; imageUrls: string[]; status: PStatus; position: number; variants: Variant[] }
+const EMPTY: Form = { sku: '', name: '', description: '', categoryId: '', optionName: '', formUrl: '', imageUrls: [], status: 'DRAFT', position: 0, variants: [newVariant('Único')] };
 const toForm = (p: ProductFull): Form => ({
-  sku: p.sku, name: p.name, description: p.description ?? '', categoryId: p.categoryId, optionName: p.optionName ?? '', imageUrls: p.imageUrls, status: p.status, position: p.position, variants: p.variants.map(fromSaved),
+  sku: p.sku, name: p.name, description: p.description ?? '', categoryId: p.categoryId, optionName: p.optionName ?? '', formUrl: p.formUrl ?? '', imageUrls: p.imageUrls, status: p.status, position: p.position, variants: p.variants.map(fromSaved),
 });
-const toBody = (f: Form) => ({ ...f, sku: f.sku || undefined, variants: f.variants.map(toSaved) });
+const toBody = (f: Form) => ({ ...f, sku: f.sku || undefined, formUrl: f.formUrl.trim() || null, variants: f.variants.map(toSaved) });
 const load = (id: string) => ({ queryKey: ['product', id], queryFn: () => api<ProductFull>(`/admin/catalog/products/${id}`), staleTime: 15_000 });
 const REFRESH = ['products', 'dashboard', 'categories'];
 
@@ -91,7 +91,7 @@ function Editor({ product }: { product?: ProductFull }) {
     if (!sent.categoryId) found.categoryId = 'Elige una categoría';
     if (!result.success) for (const issue of result.error.issues) {
       const path = issue.path.join('.');
-      found[path] ??= /^variants\.\d+\.label$/.test(path) ? 'Escribe el nombre de la opción' : /^variants\.\d+\.price$/.test(path) ? 'Máximo $ 100.000.000' : issue.message;
+      found[path] ??= path === 'formUrl' ? 'Pega el enlace completo, con https://' : /^variants\.\d+\.label$/.test(path) ? 'Escribe el nombre de la opción' : /^variants\.\d+\.price$/.test(path) ? 'Máximo $ 100.000.000' : issue.message;
     }
     setErrors(found);
     if (Object.keys(found).length) {
@@ -143,6 +143,7 @@ function Editor({ product }: { product?: ProductFull }) {
             </Field>
           </div>
           <ProductPrices variants={form.variants} reason={form.optionName} errors={errors} onReason={(optionName) => patch({ optionName })} onChange={(change: SetStateAction<Variant[]>) => setForm((f) => ({ ...f, variants: typeof change === 'function' ? change(f.variants) : change }))} />
+          <Field label="Formulario" error={errors.formUrl} hint="Para planes de telefonía, bancos y trámites. En la página sale como un botón, en lugar de la cantidad.">{(p) => <Input {...p} type="url" inputMode="url" value={form.formUrl} maxLength={2000} placeholder="https://docs.google.com/forms/…" onChange={(e) => patch({ formUrl: e.target.value })} />}</Field>
           <Description key={String(saved === initial)} value={form.description} error={errors.description} onChange={(description) => patch({ description })} />
           <div className="border-t border-line pt-5">
             <Field label="Código (SKU)" error={errors.sku} hint={id ? 'La carga masiva reconoce el producto por este código. Si lo cambias, creará otro.' : 'Si lo dejas vacío, se crea solo.'} className="max-w-96">{(p) => <Input {...p} value={form.sku} maxLength={80} onChange={(e) => patch({ sku: e.target.value })} />}</Field>

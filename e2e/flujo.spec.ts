@@ -60,6 +60,7 @@ test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ p
   await expect(page).toHaveURL(new RegExp(`/producto/${slug}`));
   await page.locator('form label', { hasText: '60' }).first().click();
   await expect(page.locator('.price')).toHaveText(/18\.000/);
+  await expect(page.getByRole('group', { name: 'Cantidad' })).toBeVisible();
   await page.getByRole('button', { name: 'Consultar por chat' }).click();
   const line = page.locator('dialog.channels a[href^="https://wa.me/"]').first();
   // Con una sola línea va derecho al chat; con varias, se elige
@@ -69,6 +70,21 @@ test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ p
   code = /\(consulta ([A-Z0-9]+)\)/.exec(text)?.[1] ?? '';
   expect(code, text).not.toBe('');
   expect(bad).toEqual([]);
+});
+
+test('un producto que se pide por formulario lleva a él, y no pregunta cantidades', async ({ page }) => {
+  await entrar(page);
+  const { items } = await (await page.request.get(`${PANEL}/api/admin/catalog/products?q=${mark}`)).json(), url = 'https://docs.google.com/forms/d/e/prueba/viewform';
+  await page.goto(`${PANEL}/panel/productos/${items[0].id}`);
+  await page.getByLabel('Formulario').fill(url);
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+  await expect(async () => {
+    await page.goto(`${SITIO}/producto/${slug}`);
+    await expect(page.getByRole('link', { name: 'Abrir el formulario' })).toHaveAttribute('href', url, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole('group', { name: 'Cantidad' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Consultar por chat' })).toBeVisible();
 });
 
 test('presenta a alguien, y repetirlo no lo duplica', async ({ page }) => {

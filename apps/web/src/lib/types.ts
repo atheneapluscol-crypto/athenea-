@@ -13,7 +13,7 @@ export interface ProductRow {
   category: { id: string; name: string };
 }
 export interface ProductFull extends Omit<ProductRow, 'category'> {
-  description: string | null; variants: { id: string; label: string; price: number | null; available: boolean }[];
+  description: string | null; formUrl: string | null; variants: { id: string; label: string; price: number | null; available: boolean }[];
 }
 export interface Category {
   id: string; slug: string; name: string; description: string | null; imageUrl: string | null; parentId: string | null;

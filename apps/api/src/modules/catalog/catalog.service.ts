@@ -71,8 +71,8 @@ export class CatalogService {
         },
       });
       if (!row) throw new NotFoundException('Producto no encontrado');
-      const { id, name, description, imageUrls, category, optionName, minPrice, maxPrice, variants } = row;
-      return { id, slug, name, description, imageUrl: imageUrls[0] ?? null, imageUrls, category, optionName, minPrice, maxPrice, variantCount: variants.length, ...summary(variants), variants };
+      const { id, name, description, formUrl, imageUrls, category, optionName, minPrice, maxPrice, variants } = row;
+      return { id, slug, name, description, formUrl, imageUrl: imageUrls[0] ?? null, imageUrls, category, optionName, minPrice, maxPrice, variantCount: variants.length, ...summary(variants), variants };
     });
   }
 

@@ -4,7 +4,7 @@ import { storable } from '@athenea/contracts';
 import { normalize, pathKey, slugify } from '../../platform/text.js';
 import type { BulkColumns, BulkProduct } from '../catalog/index.js';
 
-export const HEADERS = ['sku', 'nombre', 'categoria', 'descripcion', 'opcion', 'variante', 'precio', 'imagenes', 'estado'] as const;
+export const HEADERS = ['sku', 'nombre', 'categoria', 'descripcion', 'opcion', 'variante', 'precio', 'imagenes', 'estado', 'formulario'] as const;
 type Header = (typeof HEADERS)[number];
 const REQUIRED: Header[] = ['nombre', 'categoria', 'precio'];
 export const MAX_ROWS = 150_000;
@@ -43,7 +43,7 @@ export function parseTable(table: unknown[][]): ParsedImport {
   const header = (table[0] ?? []).map((h) => normalize(String(h ?? '')));
   const index = new Map(HEADERS.map((h) => [h, header.indexOf(h)] as const));
   const has = (h: Header) => index.get(h)! >= 0;
-  const columns: BulkColumns = { description: has('descripcion'), optionName: has('opcion'), imageUrls: has('imagenes'), status: has('estado') };
+  const columns: BulkColumns = { description: has('descripcion'), optionName: has('opcion'), formUrl: has('formulario'), imageUrls: has('imagenes'), status: has('estado') };
   const missing = REQUIRED.filter((h) => !has(h));
   if (missing.length) return { products: [], columns, rows: 0, errors: missing.map((column) => ({ row: 1, column, message: 'Falta esta columna' })) };
   if (table.length - 1 > MAX_ROWS) {
@@ -66,6 +66,7 @@ export function parseTable(table: unknown[][]): ParsedImport {
     const label = str('variante') || DEFAULT_VARIANT;
     const categoryPath = str('categoria').split('>').map((s) => s.trim()).filter(Boolean);
     const imageUrls = str('imagenes').split(/[\s|]+/).filter(Boolean);
+    const formUrl = str('formulario') || null;
     const status = STATUS_LABELS[(normalize(str('estado')) || 'activo') as keyof typeof STATUS_LABELS];
 
     if (!name || name.length > 200) fail('nombre', name ? 'Máximo 200 caracteres' : 'Obligatorio');
@@ -76,12 +77,13 @@ export function parseTable(table: unknown[][]): ParsedImport {
     if (str('descripcion').length > 10_000) fail('descripcion', 'Máximo 10.000 caracteres');
     if (str('opcion').length > 60) fail('opcion', 'Máximo 60 caracteres');
     if (imageUrls.length > 12 || imageUrls.some((u) => !/^https?:\/\//.test(u) || !URL.canParse(u))) fail('imagenes', 'Enlaces http(s) separados por espacio, máximo 12');
+    if (formUrl && (!/^https?:\/\//.test(formUrl) || !URL.canParse(formUrl) || formUrl.length > 2000)) fail('formulario', 'Un solo enlace, que empiece por https://');
     if (!status) fail('estado', 'Usa: activo, borrador o archivado');
 
     const variant = { label, price: price ?? null };
     const existing = bySku.get(sku);
     if (!existing) {
-      bySku.set(sku, { sku, name, categoryPath, description: str('descripcion') || null, optionName: str('opcion') || null, imageUrls, status: status ?? 'DRAFT', variants: [variant] });
+      bySku.set(sku, { sku, name, categoryPath, description: str('descripcion') || null, optionName: str('opcion') || null, formUrl, imageUrls, status: status ?? 'DRAFT', variants: [variant] });
       continue;
     }
     if (existing.name !== name) fail('nombre', `El SKU ${sku} ya se usó con otro nombre: ${existing.name}`);

@@ -7,7 +7,7 @@ import { sentenceCase } from '@/lib/copy';
 import { cop } from '@/lib/format';
 import { daysOf, monthly, optionLabel, splitOptions } from '@/lib/product';
 import { Contact, useChannels } from './channels';
-import { siteButton } from './parts';
+import { Arrow, siteButton } from './parts';
 
 // randomUUID solo existe en https y localhost; así también funciona al probar desde un celular en la red local
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(c) / 4)))).toString(16));
@@ -19,7 +19,7 @@ const Legend = ({ children }: { children: string }) => <legend className="mb-2.5
 type Variant = ProductDetail['variants'][number];
 
 /** Precio según lo elegido, y la consulta: se elige la línea y el chat se abre con el mensaje y el código. `about`: lo que se escribe sin consulta de por medio. */
-export function Ask({ variants, optionName, about }: { variants: Variant[]; optionName: string | null; about: string }) {
+export function Ask({ variants, optionName, formUrl, about }: { variants: Variant[]; optionName: string | null; formUrl: string | null; about: string }) {
   const [chosen, setChosen] = useState(() => (variants.find((v) => v.available) ?? variants[0])?.id);
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<'idle' | 'sending' | { error: string }>('idle');
@@ -65,6 +65,8 @@ export function Ask({ variants, optionName, about }: { variants: Variant[]; opti
   }
 
   const several = variants.length > 1;
+  // Un banco, un viaje o un plan de telefonía no se piden por unidades
+  const unpriced = variants.every((v) => v.price === null);
   const label = several ? optionLabel(variant.label) : null;
   const each = monthly(variant.price, variant.label);
   const title = sentenceCase(optionName ?? 'Elige una opción');
@@ -77,7 +79,7 @@ export function Ask({ variants, optionName, about }: { variants: Variant[]; opti
       <div className="flex items-start justify-between gap-4">
         <div aria-live="polite" className="min-w-0">
           <p key={variant.id} className={`price tnum font-display text-ink ${variant.price === null ? 'text-piece' : 'text-part'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
-          <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? 'Precio por unidad.'}</p>
+          <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? (formUrl ? null : 'Precio por unidad.')}</p>
         </div>
         <p className="flex shrink-0 items-center gap-1.5 pt-1 font-medium text-ok"><IconCircleCheck size={20} aria-hidden />Disponible</p>
       </div>
@@ -112,11 +114,13 @@ export function Ask({ variants, optionName, about }: { variants: Variant[]; opti
       ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Cantidad" className="flex h-12 items-center rounded-full border border-line-strong px-1">
-          <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={20} aria-hidden /></button>
-          <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>
-          <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={20} aria-hidden /></button>
-        </div>
+        {formUrl ? <a href={formUrl} target="_blank" rel="noopener" className={siteButton('outline', 'flex-1')}>Abrir el formulario<Arrow out /></a> : unpriced ? null : (
+          <div role="group" aria-label="Cantidad" className="flex h-12 items-center rounded-full border border-line-strong px-1">
+            <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={20} aria-hidden /></button>
+            <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>
+            <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={20} aria-hidden /></button>
+          </div>
+        )}
         <button ref={button} type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconMessageCircle size={20} aria-hidden />Consultar por chat<IconChevronDown size={20} aria-hidden className="-mr-1" /></button>
       </div>
       {variant.price && quantity > 1 ? <p className="tnum mt-3 text-text">Total por {quantity}: <span className="font-semibold text-ink">{cop(variant.price * quantity)}</span></p> : null}

@@ -38,7 +38,13 @@ describe('parseTable', () => {
   });
   it('avisa qué columnas obligatorias faltan', () => expect(parseTable([['sku', 'precio']]).errors.map((e) => e.column)).toEqual(['nombre', 'categoria']));
   it('no acepta archivos vacíos', () => expect(parseTable([HEAD]).errors).toHaveLength(1));
-  it('recuerda qué columnas opcionales no venían', () => expect(parseTable([HEAD, row()]).columns).toEqual({ description: false, optionName: true, imageUrls: false, status: true }));
+  it('recuerda qué columnas opcionales no venían', () => expect(parseTable([HEAD, row()]).columns).toEqual({ description: false, optionName: true, formUrl: false, imageUrls: false, status: true }));
+  it('el formulario es un enlace de verdad, o nada', () => {
+    const read = (value: string) => parseTable([[...HEAD, 'Formulario'], [...row(), value]]);
+    expect(read(' https://forms.gle/abc ').products[0]?.formUrl).toBe('https://forms.gle/abc');
+    expect(read('').products[0]?.formUrl).toBeNull();
+    for (const bad of ['javascript:alert(1)', 'forms.gle/abc', 'https://']) expect(read(bad).errors[0]?.column, bad).toBe('formulario');
+  });
   it('rechaza enlaces de imagen peligrosos', () => {
     expect(parseTable([[...HEAD, 'imagenes'], [...row(), 'javascript:alert(1)']]).errors[0]?.column).toBe('imagenes');
   });

@@ -9,11 +9,11 @@ import { ORDER_BY, searchWhere } from './catalog.service.js';
 import { createsCycle } from './tree.js';
 
 export interface BulkProduct {
-  sku: string; name: string; categoryPath: string[]; description: string | null; optionName: string | null;
+  sku: string; name: string; categoryPath: string[]; description: string | null; optionName: string | null; formUrl: string | null;
   imageUrls: string[]; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; variants: { label: string; price: number | null }[];
 }
 /** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. */
-export type BulkColumns = Record<'description' | 'optionName' | 'imageUrls' | 'status', boolean>;
+export type BulkColumns = Record<'description' | 'optionName' | 'formUrl' | 'imageUrls' | 'status', boolean>;
 
 const CHUNK = 1000, EXPORT_CHUNK = 5000;
 /** Lo que se rehace en la web: solo el árbol, que va en todas las listas; o todo. */
@@ -161,19 +161,20 @@ export class CatalogWriteService {
       const chunk = products.slice(i, i + CHUNK);
       const rows = chunk.map((p, n) => ({
         sku: p.sku, slug: productSlug(p.name, p.sku), name: p.name, description: p.description, image_urls: p.imageUrls,
-        category_id: categoryIds.get(pathKey(p.categoryPath)), option_name: p.optionName, status: p.status, position: i + n,
+        category_id: categoryIds.get(pathKey(p.categoryPath)), option_name: p.optionName, form_url: p.formUrl, status: p.status, position: i + n,
         search_text: searchText(p.name, p.sku),
       }));
       const saved = await tx.$queryRaw<{ id: string; sku: string }[]>`
-        INSERT INTO products AS p (id, sku, slug, name, description, image_urls, category_id, option_name, status, position, search_text, updated_at)
+        INSERT INTO products AS p (id, sku, slug, name, description, image_urls, category_id, option_name, form_url, status, position, search_text, updated_at)
         SELECT gen_random_uuid(), x.sku, x.slug, x.name, x.description,
-               ARRAY(SELECT jsonb_array_elements_text(x.image_urls)), x.category_id, x.option_name, x.status::"ProductStatus", x.position, x.search_text, now()
+               ARRAY(SELECT jsonb_array_elements_text(x.image_urls)), x.category_id, x.option_name, x.form_url, x.status::"ProductStatus", x.position, x.search_text, now()
         FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(
-          sku text, slug text, name text, description text, image_urls jsonb, category_id uuid, option_name text, status text, position int, search_text text)
+          sku text, slug text, name text, description text, image_urls jsonb, category_id uuid, option_name text, form_url text, status text, position int, search_text text)
         ON CONFLICT (sku) DO UPDATE SET
           name = EXCLUDED.name, category_id = EXCLUDED.category_id, search_text = EXCLUDED.search_text, position = EXCLUDED.position, updated_at = now(),
           description = CASE WHEN ${columns.description} THEN EXCLUDED.description ELSE p.description END,
           option_name = CASE WHEN ${columns.optionName} THEN EXCLUDED.option_name ELSE p.option_name END,
+          form_url = CASE WHEN ${columns.formUrl} THEN EXCLUDED.form_url ELSE p.form_url END,
           image_urls = CASE WHEN ${columns.imageUrls} THEN EXCLUDED.image_urls ELSE p.image_urls END,
           status = CASE WHEN ${columns.status} THEN EXCLUDED.status ELSE p.status END
         RETURNING id, sku`;
@@ -227,7 +228,7 @@ export class CatalogWriteService {
     const labels = Object.fromEntries(pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).labels);
     for (let at = 0; ; at += EXPORT_CHUNK) {
       const [page] = await this.db.$queryRaw<{ rows: string | null }[]>`
-        SELECT json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status)
+        SELECT json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status, p.form_url)
                         ORDER BY p.position, p.id, v.position)::text AS rows
         FROM (SELECT * FROM products ORDER BY position, id LIMIT ${EXPORT_CHUNK} OFFSET ${at}) p JOIN variants v ON v.product_id = p.id`;
       if (!page?.rows) return;

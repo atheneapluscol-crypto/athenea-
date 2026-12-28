@@ -59,7 +59,7 @@ describe('carga masiva', () => {
   });
   it('exportar, y volver a subir ese Excel, deja todo igual', async () => {
     const { admin, create } = await h.catalog();
-    await create({ name: '=FORMULA()', sku: 'F1', imageUrls: ['https://a.co/1.jpg', 'https://a.co/2.jpg'], description: 'Línea 1\nLínea 2', status: 'DRAFT' });
+    await create({ name: '=FORMULA()', sku: 'F1', imageUrls: ['https://a.co/1.jpg', 'https://a.co/2.jpg'], description: 'Línea 1\nLínea 2', formUrl: 'https://forms.gle/abc', status: 'DRAFT' });
     const snapshot = () => h.db.product.findMany({ orderBy: { sku: 'asc' }, omit: { updatedAt: true, position: true }, include: { variants: { orderBy: { label: 'asc' } } } });
     const before = await snapshot();
     const file = await h.call('GET', '/admin/imports/export', { cookie: admin.cookie });
@@ -73,7 +73,7 @@ describe('carga masiva', () => {
   it('la plantilla que descarga el dueño es válida', async () => {
     const admin = await h.admin();
     const file = await h.call('GET', '/admin/imports/template', { cookie: admin.cookie });
-    expect((await h.upload('/admin/imports', admin.cookie, 'p.xlsx', file.raw)).body).toMatchObject({ status: 'READY', summary: { products: 2 } });
+    expect((await h.upload('/admin/imports', admin.cookie, 'p.xlsx', file.raw)).body).toMatchObject({ status: 'READY', summary: { products: 3 } });
   });
   it('rechaza archivos dañados, ajenos o gigantes', async () => {
     const { cookie } = await h.admin();

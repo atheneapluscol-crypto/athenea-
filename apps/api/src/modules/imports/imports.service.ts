@@ -110,6 +110,7 @@ export class ImportsService {
       ['NETFLIX-PANTALLA', 'NETFLIX PANTALLA', 'SERVICIOS DIGITALES > STREAMING', 'Descripción del producto', 'DURACIÓN', '30 DIAS', 15000, 'https://ejemplo.com/imagen.jpg', 'activo'],
       ['NETFLIX-PANTALLA', 'NETFLIX PANTALLA', 'SERVICIOS DIGITALES > STREAMING', 'Descripción del producto', 'DURACIÓN', '60 DIAS', 29000, 'https://ejemplo.com/imagen.jpg', 'activo'],
       ['HOTELES', 'HOTELES Y ALOJAMIENTO', 'VIAJES Y TURISMO', 'Sin precio aparece como "Consultar"', null, null, null, null, 'activo'],
+      ['INTERNET-900', 'INTERNET 900 MB + PLAN MÓVIL', 'TELECOMUNICACIONES > ETB', 'Se registra por formulario', null, null, 94900, null, 'activo', 'https://docs.google.com/forms/d/e/ejemplo/viewform'],
     ]);
   }
 
