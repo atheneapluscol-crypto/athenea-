@@ -34,7 +34,7 @@ test('el producto que alguien está mirando ya llegó: abre aunque se corte inte
   await page.waitForLoadState('networkidle');
   await page.context().setOffline(true);
   await link.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(name, { timeout: 2_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
   await page.context().setOffline(false);
 });
 

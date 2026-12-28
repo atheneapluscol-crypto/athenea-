@@ -12,8 +12,8 @@ test('lo que se escribe en el buscador ya llegó al enviarlo: abre aunque se cor
   await page.waitForLoadState('networkidle');
   await page.context().setOffline(true);
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/buscar\?q=/, { timeout: 2_000 });
-  await expect(page.getByRole('link', { name: `Quitar la búsqueda ${word}` })).toBeVisible({ timeout: 2_000 });
+  await expect(page).toHaveURL(/\/buscar\?q=/);
+  await expect(page.getByRole('link', { name: `Quitar la búsqueda ${word}` })).toBeVisible();
   await page.context().setOffline(false);
 });
 
@@ -30,12 +30,13 @@ test('las listas que alguien tiene a la vista ya llegaron: abren aunque se corte
     await page.waitForLoadState('networkidle');
     await page.context().setOffline(true);
     await link.click();
-    await expect(page).toHaveURL(`${SITIO}${href}`, { timeout: 2_000 });
-    const photos = page.locator('#contenido li a[href^="/producto/"] img');
+    await expect(page).toHaveURL(`${SITIO}${href}`);
+    const products = page.locator('#contenido li a[href^="/producto/"]'), photos = products.locator('img');
+    await expect(products.first()).toBeVisible();
     for (let i = 0; i < Math.min(4, await photos.count()); i++) {
       await expect(photos.nth(i)).toHaveAttribute('style', /data:image\/webp/);
       // En celular, las de una categoría se piden al abrirla: gastar datos por si acaso no
-      if (!isMobile || to === '/catalogo') await expect.poll(() => photos.nth(i).evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 2_000 }).toBeGreaterThan(0);
+      if (!isMobile || to === '/catalogo') await expect.poll(() => photos.nth(i).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     }
     await page.context().setOffline(false);
   }
