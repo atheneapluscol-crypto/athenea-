@@ -55,7 +55,7 @@ test('la portada muestra todas sus secciones, haya o no una capacitación public
   await page.goto(SITIO);
   for (const name of ['¿Qué quieres vender?', 'La venta se cierra por chat', 'Empieza a vender con ATHENEA+', 'Centro de gestiones', 'Preguntas frecuentes', 'Una visión que se convierte en oportunidades', 'Pregunta antes de vender']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
   for (const name of ['Catálogo', 'Capacitaciones', 'Referidos', 'Gestiones', 'Preguntas', 'Contacto']) await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true })).toBeVisible();
-  for (const app of ['WhatsApp', 'Telegram', 'Discord']) await expect(page.getByRole('heading', { name: app })).toBeVisible();
+  for (const app of ['WhatsApp', 'Telegram', 'Discord']) await expect(page.locator('#contacto').getByText(app, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Unirme', exact: true }).click();
   await expect(page).toHaveURL(`${SITIO}/unirme`);
   await expect(page.getByRole('heading', { level: 1, name: 'Únete a ATHENEA+' })).toBeVisible();
