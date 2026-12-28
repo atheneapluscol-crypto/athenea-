@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PANEL, SITIO, entrar, quejas } from './comun';
+import { PANEL, SITIO, afuera, entrar, quejas } from './comun';
 
 /** Cada pantalla, en computador y en celular: abre, tiene título, nada se sale por los lados, ninguna foto está rota y el navegador no se queja. */
 async function sana(page: Page, url: string) {
@@ -14,12 +14,19 @@ async function sana(page: Page, url: string) {
   expect({ url, ...seen, quejas: bad }).toEqual({ url, sobra: 0, rotas: [], quejas: [] });
 }
 
+test.beforeEach(({ page }) => afuera(page));
+
 const PUBLICAS = ['/', '/catalogo', '/catalogo/menor-precio/1', '/buscar?q=prueba', '/capacitaciones', '/referidos', '/terminos', '/politica-privacidad'];
 for (const path of PUBLICAS) test(`página ${path}`, async ({ page }) => sana(page, SITIO + path));
 
 test('una categoría y un producto', async ({ page }) => {
   const { items } = await (await page.request.get(`${SITIO}/api/catalog/products?pageSize=1`)).json();
   for (const path of [`/producto/${items[0].slug}`, `/categoria/${items[0].category.slug}`]) await sana(page, SITIO + path);
+});
+
+test('una capacitación con su video y sus guías', async ({ page }) => {
+  const [course] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  for (const path of ['', ...course.lessons.map((l: { id: string }) => `/${l.id}`)]) await sana(page, `${SITIO}/capacitaciones/${course.slug}${path}`);
 });
 
 test('el mapa del sitio y robots hablan del dominio de la página, y del panel no dicen nada', async ({ request }) => {
@@ -33,5 +40,7 @@ const DEL_PANEL = ['', '/consultas', '/referidos', '/productos', '/productos/nue
 test('todas las pantallas del panel', async ({ page }) => {
   test.setTimeout(120_000);
   await entrar(page);
-  for (const path of DEL_PANEL) await sana(page, `${PANEL}/panel${path}`);
+  const [course] = await (await page.request.get(`${PANEL}/api/admin/training/courses`)).json();
+  const editors = ['', '/nuevo-video', '/nueva-guia', ...course.lessons.map((l: { id: string }) => `/${l.id}`)].map((path) => `/capacitaciones/${course.id}${path}`);
+  for (const path of [...DEL_PANEL, ...editors]) await sana(page, `${PANEL}/panel${path}`);
 });
