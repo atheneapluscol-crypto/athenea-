@@ -33,6 +33,8 @@ describe('tamaños de una imagen', () => {
     expect(webp!.subarray(8, 12).toString()).toBe('WEBP');
     const small = await sharp(files.find((f) => f.key.endsWith('/320.webp'))!.body).metadata();
     expect(files.map((f) => f.key)).toContain(own.share.replace('https://cdn.co/', ''));
+    // Va escrita dentro de cada página, 24 por lista: no puede pesar
+    expect(files.find((f) => own.mini.endsWith(f.key))!.body.length).toBeLessThan(400);
     expect((await sharp(files.find((f) => f.key.endsWith('compartir.jpg'))!.body).metadata()).width).toBe(1200);
     expect([small.format, small.width]).toEqual(['webp', 320]);
   });

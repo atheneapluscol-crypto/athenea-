@@ -3,21 +3,25 @@ import Link from 'next/link';
 import { sentenceCase } from '@/lib/copy';
 import { cop } from '@/lib/format';
 import { optionsLine, productName, terms } from '@/lib/product';
+import { getMini } from '@/lib/public-api';
 import { NoPhoto, Photo } from './parts';
 
 /** Rejilla de productos. Foto, nombre y precio comparten renglón con las tarjetas vecinas, sin huecos a mano. */
 export const SHELF = 'grid gap-x-3 gap-y-4 md:gap-x-5 md:gap-y-6';
 
-export function Card({ product, eager }: { product: ProductCard; eager: boolean | 'soon' }) {
+/** El tamaño de la foto en la tarjeta. */
+export const CARD_PHOTO = { upTo: 640, sizes: '(min-width: 1024px) 18rem, (min-width: 640px) 33vw, calc(50vw - 2.375rem)' };
+
+export async function Card({ product, eager }: { product: ProductCard; eager: boolean | 'soon' }) {
   const { title, detail } = productName(product.name);
   const { minPrice: min, maxPrice: max } = product;
   const days = terms(product.options), options = days ? '' : optionsLine(product.options);
   return (
     <li className="row-span-3 grid grid-rows-subgrid gap-y-0">
-      {/* Son 24 por lista y casi nadie abre más de una: la ficha se adelanta al acercarse, no antes (`Ahead`) */}
+      {/* La ficha la adelanta `Ahead`, de lo que alguien se queda mirando: no las 24 de golpe */}
       <Link href={`/producto/${product.slug}`} prefetch={false} className="card group row-span-3 grid grid-rows-subgrid gap-y-0 rounded-[1.375rem] border border-line bg-white p-1.5 sm:p-2">
         <span className="relative block aspect-square overflow-hidden rounded-2xl bg-night">
-          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} upTo={640} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, calc(50vw - 2.375rem)" /> : <NoPhoto category={product.category.name} />}
+          {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} {...CARD_PHOTO} under={await getMini(product.imageUrl)} /> : <NoPhoto category={product.category.name} />}
         </span>
         <span className="block px-2 pt-3 sm:px-2.5 sm:pt-4">
           <span className="line-clamp-2 leading-snug font-medium text-ink [overflow-wrap:anywhere] group-hover:text-brand">{title}</span>

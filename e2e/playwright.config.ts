@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   projects: [
     { name: 'flujo', testMatch: ['flujo.spec.ts', 'capacitaciones.spec.ts'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'computador', testMatch: 'paginas.spec.ts', dependencies: ['flujo'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'celular', testMatch: 'paginas.spec.ts', dependencies: ['flujo'], use: { ...base, ...devices['Pixel 7'] } },
+    { name: 'computador', testMatch: ['paginas.spec.ts', 'adelanto.spec.ts'], dependencies: ['flujo'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'celular', testMatch: ['paginas.spec.ts', 'adelanto.spec.ts'], dependencies: ['flujo'], use: { ...base, ...devices['Pixel 7'] } },
   ],
 });

@@ -30,6 +30,8 @@ export async function prepareImage(original: Buffer): Promise<PreparedImage> {
   const files: PreparedFile[] = [{ key: `${key}/original.${extension}`, body: original }];
   // Para la vista previa de un enlace: WhatsApp no siempre muestra las WebP
   files.push({ key: `${key}/compartir.jpg`, body: await open().resize({ width: 1200, withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer() });
+  // La foto en 150 bytes: viaja dentro de la página y se ve borrosa mientras llega la buena
+  files.push({ key: `${key}/mini.webp`, body: await open().resize({ width: 16 }).webp({ quality: 40, effort: 6 }).toBuffer() });
   const widths = imageWidths(width);
   // AVIF pesa cerca de un tercio menos que WebP y se ve igual; WebP queda para los navegadores que no la entienden
   for (const size of widths) {

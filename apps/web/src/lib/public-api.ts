@@ -1,4 +1,5 @@
 import { catalogTag } from '@athenea/contracts';
+import { ownImage } from '@athenea/contracts/images';
 import type { CategoryNode, CourseCard, CourseDetail, LessonContent, LiveSession, Page, ProductCard, ProductDetail } from '@athenea/contracts';
 import { headers } from 'next/headers';
 import type { Site } from './types';
@@ -40,6 +41,13 @@ export const getLesson = async (id: string): Promise<Omit<LessonContent, 'videoU
 export const getProduct = async (slug: string) => (/^[a-z0-9-]{1,200}$/.test(slug) ? read<ProductDetail>(`/catalog/products/${slug}`, [catalogTag.product(slug)]) : null);
 /** Las primeras de una categoría, para acompañar una ficha. */
 export const getRelated = async (category: string) => (await read<Page<ProductCard>>(`/catalog/products?category=${category}&pageSize=5&page=1&sort=default`, [catalogTag.list(category)]))?.items ?? [];
+
+/** La foto en 150 bytes, para escribirla en la página: se ve borrosa desde el primer instante. Si no se consigue, queda su color. */
+export async function getMini(url: string): Promise<string | undefined> {
+  const own = ownImage(url);
+  const res = own && await fetch(API + new URL(own.mini).pathname, { cache: 'force-cache', headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => undefined);
+  return res?.ok ? `data:image/webp;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}` : undefined;
+}
 
 export async function getProducts(params: URLSearchParams): Promise<Page<ProductCard> | null> {
   const path = `/catalog/products?${params}`;

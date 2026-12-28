@@ -2,17 +2,21 @@ import type { CategoryNode } from '@athenea/contracts';
 import { IconArrowLeft, IconArrowRight, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { preload } from 'react-dom';
 import { sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { listingUrl, type Sort, SORTS } from '@/lib/listing-url';
+import { avifSet, picture } from '@/lib/picture';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
-import { Card, SHELF } from './card';
+import { Card, CARD_PHOTO, SHELF } from './card';
 import { Contact } from './channels';
 import { Glyph } from './glyphs';
 import { PageHead, Search as SearchBox, siteButton, Wrap } from './parts';
 import { SortMenu } from './sort-menu';
 
 const PAGE_SIZE = 24;
+/** Cuántas fotos se ven sin bajar. */
+const IN_SIGHT = 6;
 const filled = (nodes: CategoryNode[]) => nodes.filter((c) => c.productCount > 0);
 
 const ROW = 'flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 py-1.5 leading-snug transition-colors duration-150 hover:bg-ice aria-[current=page]:bg-brand-wash aria-[current=page]:font-medium aria-[current=page]:text-ink';
@@ -56,6 +60,14 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 0;
   if (!result || (page > pages && !failed)) notFound();
 
+  // Estas fotos vienen con la lista aunque solo se haya adelantado: al abrirla ya están. En celular, donde cada dato
+  // cuesta, solo las del catálogo; las de una categoría, al abrirla. Con otros `sizes`: React toma dos avisos iguales por uno
+  const hint = category ? { imageSizes: '(min-width: 1024px) 18rem, 33vw', media: '(hover: hover)' } : { imageSizes: CARD_PHOTO.sizes, fetchPriority: 'high' as const };
+  for (const { imageUrl: src } of result.items.slice(0, IN_SIGHT)) {
+    const avif = src && avifSet(src, CARD_PHOTO.upTo);
+    if (avif) preload(picture(src, CARD_PHOTO.sizes, CARD_PHOTO.upTo).src, { as: 'image', type: 'image/avif', imageSrcSet: avif, ...hint });
+  }
+
   const title = category ? sentenceCase(category.name) : 'Catálogo';
   const lines = sellable(tree, tools.length > 0);
   // En celular, la segunda fila son las secciones de donde se está; en una que no tiene, sus hermanas
@@ -64,7 +76,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
 
   return (
     <>
-      <PageHead title={title} description={category?.description} trail={trail} figure={path[0] ? <Glyph name={path[0].name} className="size-12 shrink-0 md:size-16" /> : null}>
+      <PageHead title={title} description={category?.description} trail={trail} figure={path[0] ? <Glyph name={path[0].name} eager className="size-12 shrink-0 md:size-16" /> : null}>
         <SearchBox key={q} action="/buscar" className="md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
           {category ? <input type="hidden" name="en" value={category.slug} /> : null}
           {sort !== 'default' ? <input type="hidden" name="orden" value={SORTS[sort].slug} /> : null}
@@ -90,7 +102,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           </div>
 
           {result.items.length ? (
-            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < 3 || 'soon'} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < IN_SIGHT || 'soon'} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-piece text-ink">{failed ? 'No pudimos buscar en este momento' : q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>

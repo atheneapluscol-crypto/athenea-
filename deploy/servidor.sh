@@ -33,9 +33,23 @@ printf '%s\n' 'vm.swappiness=10' 'vm.overcommit_memory=1' 'net.core.somaxconn=40
   'net.core.default_qdisc=fq' 'net.ipv4.tcp_congestion_control=bbr' 'net.ipv4.tcp_slow_start_after_idle=0' > /etc/sysctl.d/60-athenea.conf
 sysctl -q --system >/dev/null
 
+# Lo primero que se le manda a cada visitante: hasta 40 paquetes y no 10. Ahí cabe la página entera, y quien está lejos se
+# ahorra un viaje. La red es de cada contenedor: se pone cada vez que nginx enciende
+cat > /usr/local/sbin/athenea-red <<'E'
+#!/bin/sh
+nginx=athenea-prod-nginx-1
+ajustar() { pid=$(docker inspect -f '{{.State.Pid}}' $nginx) && nsenter -t "$pid" -n sh -c 'ip route change $(ip route show default | sed "s/ initcwnd.*//") initcwnd 40'; }
+ajustar
+docker events --filter container=$nginx --filter event=start --format . | while read -r _; do ajustar; done
+E
+chmod 755 /usr/local/sbin/athenea-red
+printf '%s\n' '[Unit]' 'After=docker.service' 'Requires=docker.service' '[Service]' 'ExecStart=/usr/local/sbin/athenea-red' 'Restart=always' 'RestartSec=5' '[Install]' 'WantedBy=multi-user.target' > /etc/systemd/system/athenea-red.service
+systemctl daemon-reload
+
 # El proyecto llega con `git push`: cada envío deja aquí los archivos al día
 [ -d /srv/athenea/.git ] || git init -q -b main /srv/athenea
 git -C /srv/athenea config receive.denyCurrentBranch updateInstead
 systemctl enable --now docker >/dev/null 2>&1
+systemctl enable --now athenea-red >/dev/null 2>&1
 echo "Listo: $(. /etc/os-release; echo "$PRETTY_NAME"), $(docker --version), $(docker compose version | head -1)"
 [ ! -e /var/run/reboot-required ] || echo 'Hay que reiniciar para terminar de actualizar'
