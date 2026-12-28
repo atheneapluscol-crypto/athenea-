@@ -114,11 +114,18 @@ describe('panel', () => {
     expect(items[0]).toMatchObject({ method: 'POST', path: '/admin/catalog/categories', fields: ['name'] });
     expect(JSON.stringify(items)).not.toContain('Feliz');
   });
-  it('resume el negocio y firma subidas', async () => {
+  it('resume el negocio y guarda lo que se sube', async () => {
     const { admin } = await h.catalog();
     expect((await h.call('GET', '/admin/dashboard', admin)).body).toMatchObject({ products: { ACTIVE: 1, noImage: 1, noPrice: 0 } });
-    expect((await h.call('POST', '/admin/media/uploads', { ...admin, body: { contentType: 'image/png', size: 5 } })).body.publicUrl).toMatch(/^https:\/\/cdn\.test\/media\/.+\.png$/);
-    expect((await h.call('POST', '/admin/media/uploads', { ...admin, body: { contentType: 'text/html', size: 5 } })).status).toBe(400);
+    const up = (type: string, content: Buffer | string = 'hola', cookie = admin.cookie) => h.upload('/admin/media/uploads', cookie, '../../foto.html', content, type);
+    const { url } = (await up('image/png')).body as { url: string };
+    // El nombre lo ponemos nosotros: el del archivo no dice dónde se guarda ni qué es
+    expect(url).toMatch(/^https:\/\/web\.test\/media\/media\/[0-9a-f-]{36}\.png$/);
+    const kept = await h.app.inject(new URL(url).pathname);
+    expect([kept.statusCode, kept.body, kept.headers['content-type'], kept.headers['x-content-type-options']]).toEqual([200, 'hola', 'image/png', 'nosniff']);
+    for (const [type, content] of [['text/html', 'x'], ['image/svg+xml', 'x'], ['image/png', ''], ['image/png', Buffer.alloc(10 * 1024 * 1024 + 1)]] as const) expect((await up(type, content)).status, type).toBe(400);
+    expect((await up('image/png', 'x', '')).status).toBe(401);
+    expect((await h.call('POST', '/admin/media/uploads', { ...admin, body: { contentType: 'image/png', size: 5 } })).status).toBe(400);
   });
   it('salud', async () => expect((await h.call('GET', '/health/ready')).body).toEqual({ database: true, redis: true }));
 });

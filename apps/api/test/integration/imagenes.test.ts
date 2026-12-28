@@ -8,13 +8,13 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { ownImage } from '@athenea/contracts';
 import { download } from '../../src/modules/images/download.js';
 import { ImagesService } from '../../src/modules/images/images.service.js';
-import { createStorage } from '../../src/modules/images/storage.js';
+import { createStorage, type FileStorage } from '../../src/platform/storage.js';
 import { CatalogWriteService } from '../../src/modules/catalog/index.js';
 import { TrainingService } from '../../src/modules/training/index.js';
 import { loadConfig } from '../../src/platform/config.js';
 import { startApp, type Harness } from './harness.js';
 
-let h: Harness, images: ImagesService;
+let h: Harness, images: ImagesService, own: FileStorage;
 /** El sitio viejo, de verdad: cuántas fotos le han pedido y cuáles ya no tiene. */
 let OLD = '', asked = 0;
 const old = createServer((req, res) => {
@@ -26,6 +26,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => old.listen(0, '127.0.0.1', r)); OLD = `http://127.0.0.1:${(old.address() as AddressInfo).port}`;
   h = await startApp();
   const storage = createStorage(loadConfig({ DATABASE_URL: 'x', REDIS_URL: 'x', MEDIA_DIR: await mkdtemp(join(tmpdir(), 'athenea-')), MEDIA_PUBLIC_URL: 'https://sitio.co/media' }));
+  own = storage!;
   images = new ImagesService(h.db, h.app.get(CatalogWriteService), h.app.get(TrainingService), storage, (url) => download(url, true));
 });
 afterAll(async () => { await h.app.close(); old.closeAllConnections(); old.close(); });
@@ -56,13 +57,23 @@ it('cambia los enlaces de todo el sitio por copias propias, en su orden, y se ve
   expect(asked).toBe(0);
 });
 
+it('la que el dueño subió se toma del disco, sin salir a internet', async () => {
+  await own.put({ key: 'media/subida.png', body: await sharp({ create: { width: 700, height: 700, channels: 3, background: '#123456' } }).png().toBuffer() });
+  const { product } = await seed(['https://sitio.co/media/media/subida.png', 'https://sitio.co/media/media/no-esta.png']);
+  asked = 0;
+  expect(await images.sync()).toEqual({ ready: 2, failed: 1, more: false });
+  // La única que se pidió afuera es la de la categoría
+  expect(asked).toBe(1);
+  expect((await shown(product.slug)).map((u) => Boolean(ownImage(u)))).toEqual([true, false]);
+});
+
 it('con cientos pendientes trabaja por tandas, y la foto que el dueño acaba de poner no espera detrás', async () => {
   const { category } = await seed([]);
   await h.db.$executeRaw`INSERT INTO products (id, sku, slug, name, image_urls, category_id, position, search_text, updated_at)
     SELECT gen_random_uuid(), 'S' || i, 's-' || i, 'P' || i, ARRAY['https://viejo.co/' || i || '.jpg'], ${category.id}::uuid, i, 'p', now() - interval '1 hour' FROM generate_series(1, 260) i`;
   await h.db.product.update({ where: { sku: 'S255' }, data: { name: 'EDITADO' } });
   const asked: string[] = [], tiny = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#123' } }).png().toBuffer();
-  const many = new ImagesService(h.db, h.app.get(CatalogWriteService), h.app.get(TrainingService), { publicUrl: 'https://sitio.co/media', put: async () => undefined } as never, async (url) => { asked.push(url); return tiny; });
+  const many = new ImagesService(h.db, h.app.get(CatalogWriteService), h.app.get(TrainingService), { publicUrl: 'https://sitio.co/media', put: async () => undefined, read: () => null } as never, async (url) => { asked.push(url); return tiny; });
   expect(await many.sync()).toEqual({ ready: 240, failed: 0, more: true });
   // La de la categoría y la recién guardada, y después en el orden del catálogo
   expect(asked.slice(0, 2).toSorted()).toEqual([`${OLD}/categoria.jpg`, 'https://viejo.co/255.jpg'].toSorted());

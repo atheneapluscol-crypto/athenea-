@@ -23,7 +23,7 @@ export function quejas(page: Page) {
   return found;
 }
 
-/** Lo que está fuera del proyecto, de mentira: ni YouTube ni el almacén de archivos (R2) existen aquí. El video dura 10 segundos y se ve completo en uno. */
+/** Lo que está fuera del proyecto, de mentira: ni YouTube ni las guías existen aquí. El video dura 10 segundos y se ve completo en uno. */
 export async function afuera(page: Page) {
   const at = page.context(), headers = { 'access-control-allow-origin': '*' }, store = 'https://archivos.athenea.test';
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -33,8 +33,8 @@ export async function afuera(page: Page) {
     let at = 0; const tell = (info) => parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { duration: 10, ...info } }), '*');
     addEventListener('message', () => { if (at) return; at = 1; const t = setInterval(() => { tell({ currentTime: at, playerState: at < 10 ? 1 : 0 }); if (++at > 10) clearInterval(t); }, 100); });
   </script>` }));
-  await at.route('**/api/admin/media/uploads', (route) => route.fulfill({ json: { uploadUrl: `${store}/subir`, publicUrl: `${store}/guia.pdf`, headers: {} } }));
-  await at.route(`${store}/**`, (route) => route.fulfill({ headers, contentType: 'application/pdf', body: route.request().method() === 'GET' ? pdf() : '' }));
+  await at.route('**/api/admin/media/uploads', (route) => route.fulfill({ json: { url: `${store}/guia.pdf` } }));
+  await at.route(`${store}/**`, (route) => route.fulfill({ headers, contentType: 'application/pdf', body: pdf() }));
 }
 
 /** Un PDF de verdad, de dos hojas, con su índice bien hecho. */

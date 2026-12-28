@@ -14,7 +14,7 @@ export function Card({ product, eager }: { product: ProductCard; eager: boolean 
   const days = terms(product.options), options = days ? '' : optionsLine(product.options);
   return (
     <li className="row-span-3 grid grid-rows-subgrid gap-y-0">
-      {/* Sin adelantar la ficha: son 24 por lista, casi nadie abre más de una, y al tocarla llega en un solo viaje */}
+      {/* Son 24 por lista y casi nadie abre más de una: la ficha se adelanta al acercarse, no antes (`Ahead`) */}
       <Link href={`/producto/${product.slug}`} prefetch={false} className="card group row-span-3 grid grid-rows-subgrid gap-y-0 rounded-[1.375rem] border border-line bg-white p-1.5 sm:p-2">
         <span className="relative block aspect-square overflow-hidden rounded-2xl bg-night">
           {product.imageUrl ? <Photo src={product.imageUrl} alt="" eager={eager} upTo={640} sizes="(min-width: 1024px) 18rem, (min-width: 640px) 33vw, calc(50vw - 2.375rem)" /> : <NoPhoto category={product.category.name} />}

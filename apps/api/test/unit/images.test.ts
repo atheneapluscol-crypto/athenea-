@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { imageWidths, ownImage } from '@athenea/contracts';
 import { download, isPrivate } from '../../src/modules/images/download.js';
-import { createStorage } from '../../src/modules/images/storage.js';
+import { createStorage } from '../../src/platform/storage.js';
 import { prepareImage } from '../../src/modules/images/variants.js';
 import { loadConfig } from '../../src/platform/config.js';
 
@@ -21,11 +21,16 @@ describe('tamaños de una imagen', () => {
     expect(imageWidths(6000).at(-1)).toBe(1920);
   });
   it('la dirección dice medidas y color, y la web la entiende', async () => {
-    const { files } = await prepareImage(await photo().jpeg().toBuffer());
-    const own = ownImage(`https://cdn.co/${files.at(-1)!.key}`)!;
+    const { files, main } = await prepareImage(await photo().jpeg().toBuffer());
+    const own = ownImage(`https://cdn.co/${main}`)!;
     expect(own).toMatchObject({ width: 1254, height: 800, widths: [160, 320, 480, 640, 960, 1254] });
     expect(own.color).toMatch(/^#0[0-9a-f]{5}$/);
-    expect(files.map((f) => f.key)).toContain(own.at(320).replace('https://cdn.co/', ''));
+    // Cada tamaño que la web puede pedir existe, en los dos formatos
+    for (const w of own.widths) for (const kind of ['webp', 'avif'] as const) expect(files.map((f) => f.key)).toContain(own.at(w, kind).replace('https://cdn.co/', ''));
+    const [avif, webp] = ['avif', 'webp'].map((kind) => files.find((f) => f.key.endsWith(`/960.${kind}`))!.body);
+    expect((await sharp(avif).metadata()).compression).toBe('av1');
+    expect(avif!.subarray(4, 12).toString()).toBe('ftypavif');
+    expect(webp!.subarray(8, 12).toString()).toBe('WEBP');
     const small = await sharp(files.find((f) => f.key.endsWith('/320.webp'))!.body).metadata();
     expect(files.map((f) => f.key)).toContain(own.share.replace('https://cdn.co/', ''));
     expect((await sharp(files.find((f) => f.key.endsWith('compartir.jpg'))!.body).metadata()).width).toBe(1200);
@@ -79,24 +84,18 @@ describe('dónde se guardan', () => {
   it('en una carpeta, sin dejar archivos a medias', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'athenea-'));
     const storage = createStorage(loadConfig({ ...env, MEDIA_DIR: dir, MEDIA_PUBLIC_URL: 'https://sitio.co/media/' }))!;
-    await storage.put({ key: 'img/a/320.webp', body: Buffer.from('hola'), contentType: 'image/webp' });
+    await storage.put({ key: 'img/a/320.webp', body: Buffer.from('hola') });
     expect(storage.publicUrl).toBe('https://sitio.co/media');
     expect(await readdir(join(dir, 'img/a'))).toEqual(['320.webp']);
     expect(String(await readFile(join(dir, 'img/a/320.webp')))).toBe('hola');
   });
-  it('en R2, firmado y para siempre; si R2 lo rechaza, se sabe', async () => {
-    const r2 = { ...env, R2_ENDPOINT: '', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secreto', R2_PUBLIC_URL: 'https://cdn.co' };
-    const bucket = createServer((req, res) => { void req.toArray().then((parts) => { sent = { method: req.method, url: req.url, cache: req.headers['cache-control'], signature: req.headers.authorization, body: String(Buffer.concat(parts)) }; res.writeHead(full ? 507 : 200).end(); }); });
-    let sent: object = {}, full = false;
-    await new Promise<void>((r) => bucket.listen(0, '127.0.0.1', r));
-    const file = { key: 'img/a/320.webp', body: Buffer.from('hola'), contentType: 'image/webp' };
-    const storage = createStorage(loadConfig({ ...r2, R2_ENDPOINT: `http://127.0.0.1:${(bucket.address() as AddressInfo).port}/` }))!;
-    try {
-      await storage.put(file);
-      expect(sent).toEqual({ method: 'PUT', url: '/b/img/a/320.webp', cache: 'public, max-age=31536000, immutable', signature: expect.stringContaining('AWS4-HMAC-SHA256'), body: 'hola' });
-      full = true;
-      await expect(storage.put(file)).rejects.toThrow('507');
-    } finally { bucket.closeAllConnections(); bucket.close(); }
+  it('lee lo suyo, y nada que esté fuera de su carpeta', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'athenea-'));
+    const storage = createStorage({ MEDIA_DIR: join(dir, 'fotos'), MEDIA_PUBLIC_URL: 'https://sitio.co/media' })!;
+    await storage.put({ key: 'media/a.png', body: Buffer.from('hola') });
+    await writeFile(join(dir, 'secreto'), 'no');
+    expect(String(await storage.read('https://sitio.co/media/media/a.png'))).toBe('hola');
+    for (const url of ['https://sitio.co/media/../secreto', 'https://sitio.co/media/media/../../secreto', 'https://otro.co/media/media/a.png', 'https://sitio.co/media/']) expect(storage.read(url), url).toBeNull();
   });
   it('sin configurar, no hace nada', () => expect(createStorage(loadConfig(env))).toBeNull());
 });

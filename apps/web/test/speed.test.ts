@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FIGURES } from '../figures/figures';
 import { imageRetry, WAITS, type Shot } from '../src/lib/image-retry';
 import { listingUrl, pageFrom, SORTS, sortFrom, type Sort } from '../src/lib/listing-url';
-import { picture, shared, small } from '../src/lib/picture';
+import { avifSet, picture, shared, small } from '../src/lib/picture';
 
 const OWN = 'https://cdn.co/img/0123456789abcdef-1254x800-0a1f3c/1254.webp', OTHER = 'https://otro.co/foto.jpg';
 
@@ -14,6 +14,10 @@ describe('fotos', () => {
     expect(src).toMatch(/\/640\.webp$/);
     expect(style).toEqual({ backgroundColor: '#0a1f3c' });
     expect(picture(OWN, '100vw').src).toBe(OWN);
+  });
+  it('en AVIF ofrece los mismos tamaños que en WebP, y nada si la foto no es nuestra', () => {
+    expect(avifSet(OWN, 640)).toBe(picture(OWN, '50vw', 640).srcSet!.replaceAll('.webp', '.avif'));
+    expect(avifSet(OTHER)).toBeUndefined();
   });
   it('la que aún está en otro sitio va directa, sin decirle de dónde se visita', () => expect(picture(OTHER, '50vw')).toEqual({ src: OTHER, referrerPolicy: 'no-referrer' }));
   it('miniatura y vista previa del enlace', () => {

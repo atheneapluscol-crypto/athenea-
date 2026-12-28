@@ -20,11 +20,6 @@ x-api-env: &api-env
   LOG_LEVEL: info
   MEDIA_DIR: /media
   MEDIA_PUBLIC_URL: ${SITE_URL}/media
-  R2_ENDPOINT: ${R2_ENDPOINT:-}
-  R2_BUCKET: ${R2_BUCKET:-}
-  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
-  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
-  R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
   BUNNY_LIBRARY_ID: ${BUNNY_LIBRARY_ID:-}
   BUNNY_TOKEN_KEY: ${BUNNY_TOKEN_KEY:-}
   BUNNY_CDN_HOST: ${BUNNY_CDN_HOST:-}
@@ -44,7 +39,8 @@ x-api: &api
   image: athenea-api
   networks: { default: { aliases: [api] } }
   environment: { <<: *api-env, NODE_OPTIONS: "--max-old-space-size=512" }
-  volumes: ["media:/media:ro"]
+  # Aquí deja lo que el dueño sube
+  volumes: ["media:/media"]
   depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }
   # Leer un Excel con todo el catálogo se lleva 1 GB durante unos segundos
   mem_limit: 1800m
@@ -56,17 +52,18 @@ services:
     image: nginx:1.29-alpine
     restart: always
     logging: *logs
-    # Solo desde este servidor: a la calle sale por el túnel, y así nadie llega sin pasar por Cloudflare
-    ports: ["127.0.0.1:${HTTP_PORT:-80}:80"]
+    # WEB_ADDRESS=0.0.0.0 lo abre a internet. Sin él, solo este equipo lo ve
+    ports: ["${WEB_ADDRESS:-127.0.0.1}:${HTTP_PORT:-80}:80", "${WEB_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443"]
+    environment: { HTTPS_NAMES: "${HTTPS_NAMES:-}" }
     # La carpeta, no el archivo: así `nginx -s reload` ve los cambios sin apagarse
-    command: nginx -c /etc/nginx/athenea/nginx.conf -g "daemon off;"
-    volumes: ["./nginx:/etc/nginx/athenea:ro", "media:/srv/media:ro", "paginas:/var/cache/nginx"]
+    command: [sh, -c, "sh /etc/nginx/athenea/entrada.sh && exec nginx -c /etc/nginx/athenea/nginx.conf -g 'daemon off;'"]
+    volumes: ["./nginx:/etc/nginx/athenea:ro", "media:/srv/media:ro", "paginas:/var/cache/nginx", "certificados:/certificados"]
     depends_on: [web1, web2, web3, api1, api2]
     mem_limit: 256m
     cpu_shares: 65536
     healthcheck: { test: [CMD, wget, -q, -T, "4", -O, /dev/null, "http://127.0.0.1/figuras/star.svg"], interval: 10s, timeout: 6s, retries: 3 }
 
-  # La salida a internet: el servidor llama a Cloudflare, y ningún puerto queda abierto. Los dos dominios se configuran allá
+  # El camino anterior, por Cloudflare. Se quita en cuanto el dominio apunte directo a este servidor
   tunel:
     image: cloudflare/cloudflared:2026.12.2
     profiles: [publico]
@@ -101,6 +98,7 @@ services:
       <<: *api-env
       NODE_OPTIONS: "--max-old-space-size=768"
       BACKUP_DIR: /respaldos
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
       R2_BACKUP_BUCKET: ${R2_BACKUP_BUCKET:-}
       R2_BACKUP_KEY_ID: ${R2_BACKUP_KEY_ID:-}
       R2_BACKUP_SECRET: ${R2_BACKUP_SECRET:-}
@@ -158,4 +156,4 @@ services:
           else echo "El respaldo falló, se reintenta en 10 minutos"; sleep 600; fi
         done
 
-volumes: { pgdata: {}, redisdata: {}, media: {}, paginas: {}, hechas: {} }
+volumes: { pgdata: {}, redisdata: {}, media: {}, paginas: {}, hechas: {}, certificados: {} }

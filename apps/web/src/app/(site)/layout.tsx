@@ -1,6 +1,7 @@
 import type { Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
+import { Ahead } from '@/components/site/ahead';
 import { ChannelsProvider } from '@/components/site/channels';
 import { Footer } from '@/components/site/footer';
 import { Header } from '@/components/site/header';
@@ -29,6 +30,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         <Header links={links} logo={hero.logoUrl} />
         <main id="contenido" className="flex-1">{children}</main>
         <ImageRetry />
+        <Ahead />
         <Footer contact={contact} channels={channels} links={links.filter((l) => !l.href.startsWith('#'))} />
       </ChannelsProvider>
     </div>

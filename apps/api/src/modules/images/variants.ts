@@ -8,12 +8,13 @@ sharp.cache(false);
 const MAX_PIXELS = 50_000_000;
 const EXTENSIONS: Record<string, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', heif: 'avif', gif: 'gif', svg: 'svg' };
 
-export interface PreparedFile { key: string; body: Buffer; contentType: string }
-export interface PreparedImage { key: string; files: PreparedFile[] }
+export interface PreparedFile { key: string; body: Buffer }
+/** `main` es la dirección que se guarda: de ella salen todas las demás. */
+export interface PreparedImage { key: string; main: string; files: PreparedFile[] }
 
 /**
  * Todos los tamaños de una imagen. La dirección lo dice todo: huella, medidas y color de fondo
- * (`img/<huella>-<ancho>x<alto>-<color>/<ancho>.webp`), así la web sabe qué pedir sin consultar nada más.
+ * (`img/<huella>-<ancho>x<alto>-<color>/<ancho>.webp` o `.avif`), así la web sabe qué pedir sin consultar nada más.
  * La huella sale del contenido: el archivo nunca cambia y se puede guardar para siempre.
  */
 export async function prepareImage(original: Buffer): Promise<PreparedImage> {
@@ -26,9 +27,14 @@ export async function prepareImage(original: Buffer): Promise<PreparedImage> {
   const color = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('');
   const hash = createHash('sha256').update(original).digest('hex').slice(0, 16);
   const key = `img/${hash}-${width}x${height}-${color}`;
-  const files: PreparedFile[] = [{ key: `${key}/original.${extension}`, body: original, contentType: `image/${extension === 'jpg' ? 'jpeg' : extension === 'svg' ? 'svg+xml' : extension}` }];
+  const files: PreparedFile[] = [{ key: `${key}/original.${extension}`, body: original }];
   // Para la vista previa de un enlace: WhatsApp no siempre muestra las WebP
-  files.push({ key: `${key}/compartir.jpg`, contentType: 'image/jpeg', body: await open().resize({ width: 1200, withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer() });
-  for (const size of imageWidths(width)) files.push({ key: `${key}/${size}.webp`, contentType: 'image/webp', body: await open().resize({ width: size }).webp({ quality: 78, effort: 5, smartSubsample: true }).toBuffer() });
-  return { key, files };
+  files.push({ key: `${key}/compartir.jpg`, body: await open().resize({ width: 1200, withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer() });
+  const widths = imageWidths(width);
+  // AVIF pesa cerca de un tercio menos que WebP y se ve igual; WebP queda para los navegadores que no la entienden
+  for (const size of widths) {
+    const sized = open().resize({ width: size });
+    files.push({ key: `${key}/${size}.avif`, body: await sized.clone().avif({ quality: 58, effort: 3 }).toBuffer() }, { key: `${key}/${size}.webp`, body: await sized.webp({ quality: 78, effort: 5, smartSubsample: true }).toBuffer() });
+  }
+  return { key, main: `${key}/${widths.at(-1)}.webp`, files };
 }

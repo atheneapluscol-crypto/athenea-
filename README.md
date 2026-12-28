@@ -45,7 +45,7 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 - Si a un visitante se le cae la página (un archivo que no llegó, un corte de internet), se recarga sola una vez. El fallo queda en el registro de la web como `Fallo en el navegador`, con la ruta y la causa, sin datos de la persona.
 - Una pestaña abierta se entera de que hay otra versión (`/version`) y se actualiza al volver a ella o en el siguiente enlace. En el panel, solo en el siguiente enlace y avisando si hay cambios sin guardar.
 - Para publicar sin cortes, compila aparte, deja en la versión nueva los archivos de `.next/static` de la anterior y cambia al final. Así siguen funcionando las pestañas que ya estaban abiertas.
-- Las guías en PDF se leen dentro de la página. Para eso el almacenamiento (R2) debe permitir en su configuración de CORS `GET` desde la dirección de la página, y `GET` y `PUT` desde la del panel. Un PDF de otro sitio que no lo permita se ofrece para abrir aparte.
+- Las guías en PDF se leen dentro de la página. Uno de otro sitio que no lo permita se ofrece para abrir aparte.
 - Cada orden y cada página del catálogo tienen su dirección (`/catalogo/menor-precio/2`, ver `src/lib/listing-url.ts`) y se guardan ya hechos. Lo único que se arma en cada visita es una búsqueda (`/buscar?q=…`). No uses `?` para cambiar lo que muestra una página ya hecha: al navegar, Next no lo distingue.
 - Las figuras son archivos (`public/figuras`). Se dibujan en `figures/figures.ts` y se escriben con `npm run figures`.
 - Las direcciones `/categoria/…`, `/producto/…`, `/terminos` y `/politica-privacidad` son las de la página anterior.
@@ -56,14 +56,24 @@ La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese 
 Visitar la página nunca descarga ni convierte una foto: solo entrega archivos listos.
 
 1. Se puede enlazar una imagen de cualquier sitio, en el panel o en el Excel.
-2. El proceso de tareas la nota en segundos, la trae, la guarda en varios tamaños (WebP, y un JPG para la vista previa en WhatsApp) y cambia el enlace. Mientras tanto se ve la original.
+2. El proceso de tareas la nota en segundos, la trae, la guarda en varios tamaños (AVIF, WebP para los navegadores viejos y un JPG para la vista previa en WhatsApp) y cambia el enlace. Mientras tanto se ve la original.
 3. Si no se pudo traer, conserva el enlace y reintenta al minuto, a los 10, a la hora y luego cada día. El motivo queda en la tabla `images`.
 
-Se guardan en R2 si está configurado; si no, en `MEDIA_DIR`, que la API entrega en `/media`. El nombre sale del contenido: el archivo nunca cambia y el navegador lo guarda para siempre.
+Se guardan en el disco del servidor (`MEDIA_DIR`), igual que lo que el dueño sube desde el panel, y nginx las entrega sin pasar por nadie. El nombre sale del contenido: el archivo nunca cambia y el navegador lo guarda para siempre.
+
+Al acercarse a un producto (el cursor encima, o el dedo al tocar), su ficha y su foto grande empiezan a llegar (`components/site/ahead.tsx`). Mientras termina la grande se ve la que ya estaba en la lista: nunca hay un hueco.
 
 ## Publicar
 
-En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). Sale a internet por un túnel de Cloudflare, que pone el HTTPS: el servidor no abre ningún puerto web. Antes de la primera vez, prepara lo de "La página y el panel, separados".
+Un solo comando, desde este equipo y en `main`, con todo guardado en git:
+
+```bash
+npm run publicar
+```
+
+Prueba (tipos, web, API con base y Redis de verdad, dependencias), sube a GitHub, publica en el servidor y pregunta por internet si la página ya atiende con ese cambio. Si algo falla se detiene y lo dice, y producción sigue como estaba. Es el único camino: así GitHub, el servidor y este equipo nunca quedan distintos. Está en `deploy/subir.sh`.
+
+En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). nginx atiende directo a internet y saca y renueva solo sus certificados (`nginx/entrada.sh`).
 
 Un servidor nuevo, con Ubuntu y tu llave SSH (aquí se llama `athenea` en `~/.ssh/config`):
 
@@ -76,30 +86,27 @@ git push servidor main                                                   # así 
 Y allá, en `/srv/athenea/deploy`:
 
 ```bash
-cp .env.example .env                      # las dos direcciones, la clave del túnel y las demás
+cp .env.example .env                      # las dos direcciones, las claves y los dominios que se atienden
 docker compose build api1
 docker compose up -d --wait api1 api2 worker    # la web necesita la API encendida para compilarse
 docker compose build web1
 docker compose up -d
 ```
 
-Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A mano es lo mismo: `git push servidor main` y allá `sh publicar.sh`. Guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`).
+Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior. Antes de cambiar la web, una copia de la nueva a la que todavía no le llega nadie deja hechas las 4.000 páginas más visitadas del día. Compilar pasa en el mismo servidor, con la prioridad más baja (`cpu_shares`).
 
-**Sin dominio todavía**, se deja `COMPOSE_PROFILES` vacío, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
+**Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES`, `WEB_ADDRESS` y `COMPOSE_PROFILES`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
 `backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas. `worker` lleva cada una a R2 (`R2_BACKUP_*`), a un depósito privado, con su propia clave, donde nadie puede borrarlas durante 30 días y se van solas a los 180. Para volver a una: bájala desde el panel de Cloudflare y `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
 
-### De GitHub al servidor
+### Probar el armado completo
 
-Nada llega a producción sin pasar por `.github/workflows/publicar.yml`:
+Cuando cambie algo de `deploy/` (Docker, nginx, los guiones), además se arma aquí igual que en producción y se usa desde un navegador, como el dueño y como un visitante:
 
-1. **¿Toca producción?** Si el cambio es solo de documentos, no se prueba ni se publica nada (`.github/cambios.sh`).
-2. **¿Rompe algo?** A la vez: tipos, reglas y web; la API con base y Redis de verdad; y el proyecto armado completo con el mismo `publicar.sh` de producción, usado desde un navegador como el dueño y como un visitante.
-3. **Veredicto.** Si todo está bien y es `main`, se publica. Si allá la versión nueva no arranca, el servidor vuelve solo a la anterior. A veces un equipo de GitHub no logra conectarse con el servidor: entonces publica otro (`.github/publicar.sh`). Y si la conexión se corta a mitad, la publicación sigue sola en el servidor.
-
-Se trabaja directo en `main`: cada `git push` se prueba y, si pasa, sale a producción. Si falla, producción se queda como estaba y se corrige con otro envío. Quien puede escribir en `main` puede cambiar producción: que sean pocos.
-
-En el repositorio hacen falta tres secretos (*Settings, Secrets and variables, Actions*): `VPS` (`root@` y la IP), `VPS_LLAVE` (la llave privada de GitHub, que no es la tuya) y `VPS_HUELLA` (lo que da `ssh-keyscan -t ed25519` con la IP). En el servidor esa llave solo puede enviar el proyecto y publicarlo (`deploy/porteria.sh`). Se agrega al prepararlo, con `LLAVE_GITHUB`.
+```bash
+sh e2e/montar.sh && sh deploy/puertas.sh http://localhost:4800 http://panel.localhost:4800
+cd e2e && npm test
+```
 
 Una migración que quita o cambia columnas va en una versión posterior a la que deja de usarlas: mientras se publica, la versión anterior sigue atendiendo con la base nueva. `test/unit/migraciones.test.ts` lo exige.
 
@@ -108,15 +115,11 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 | Dominio | Qué hay |
 |---|---|
 | `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar una contraseña |
-| `panel.atheneaplus.com` | El panel. Cloudflare pide un código al correo del dueño antes de mostrar nada, y después va su contraseña. "Ver en la página" abre en el otro dominio |
+| `panel.atheneaplus.com` | El panel, con la contraseña del dueño. "Ver en la página" abre en el otro dominio |
 
 La separación está dos veces: en nginx, por el nombre con el que llegan, y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
 
-En Cloudflare, con el dominio ya allá, una sola vez:
-
-1. **Access, antes que el túnel**, para que el panel nunca quede a la vista: una aplicación *self-hosted* para `panel.atheneaplus.com`, con el código por correo (*One-time PIN*) y una política *Allow* con el correo del dueño y el de quien desarrolla. La sesión, de un mes: así no lo pide a cada rato.
-2. **El túnel**: créalo, copia su clave en `TUNNEL_TOKEN` y dale dos direcciones públicas, la de la página y la del panel, ambas a `http://nginx:80`. En la del panel activa *Protect with Access*: el túnel rechaza lo que no haya pasado por el código.
-3. En el servidor, cierra en el cortafuegos todo menos SSH. nginx ya solo atiende al propio servidor.
+Solo se atienden los dominios de `HTTPS_NAMES`; a cualquier otro, y a la IP pelada, no se le responde nada. Para publicar el panel: su registro DNS (tipo A, a la IP del servidor) y su nombre en `HTTPS_NAMES`.
 
 Después de publicar, y cada vez que se toque algo de esto, desde cualquier equipo:
 
@@ -182,7 +185,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
-| `media` | Subidas firmadas a R2 y video firmado de Bunny |
+| `media` | Lo que el dueño sube, y video firmado de Bunny |
 | `backoffice` | Resumen, salud y el rastro de cambios (`audit_logs`), que solo se consulta en la base |
 
 ## Reglas

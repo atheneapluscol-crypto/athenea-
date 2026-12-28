@@ -5,7 +5,7 @@ import { PrismaService } from '../../platform/prisma.service.js';
 import { CatalogWriteService } from '../catalog/index.js';
 import { TrainingService } from '../training/index.js';
 import { download } from './download.js';
-import { createStorage, type ImageStorage } from './storage.js';
+import { createStorage, type FileStorage } from '../../platform/storage.js';
 import { prepareImage } from './variants.js';
 
 export const STORAGE = Symbol('STORAGE');
@@ -32,7 +32,7 @@ export class ImagesService {
   constructor(
     private readonly db: PrismaService,
     private readonly catalog: CatalogWriteService, private readonly training: TrainingService,
-    @Inject(STORAGE) private readonly storage: ImageStorage | null,
+    @Inject(STORAGE) private readonly storage: FileStorage | null,
     @Inject(DOWNLOAD) private readonly fetchImage: (url: string) => Promise<Buffer>,
   ) {}
 
@@ -72,11 +72,12 @@ export class ImagesService {
 
   private isOurs(url: string) { return url.startsWith(`${this.storage!.publicUrl}/`) && ownImage(url) !== null; }
 
+  /** Lo que el dueño subió ya está en este servidor: no se sale a internet a buscarlo. */
   private async adopt(source: string, attempts: number): Promise<string | null> {
     try {
-      const { files } = await prepareImage(await this.fetchImage(source));
+      const { files, main: key } = await prepareImage(await (this.storage!.read(source) ?? this.fetchImage(source)));
       for (const file of files) await this.storage!.put(file);
-      const url = `${this.storage!.publicUrl}/${files.at(-1)!.key}`;
+      const url = `${this.storage!.publicUrl}/${key}`;
       await this.db.image.upsert({ where: { source }, create: { source, url }, update: { url, error: null, nextTryAt: null } });
       return url;
     } catch (error) {

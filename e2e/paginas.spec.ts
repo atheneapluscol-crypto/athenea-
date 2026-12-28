@@ -24,6 +24,20 @@ test('una categoría y un producto', async ({ page }) => {
   for (const path of [`/producto/${items[0].slug}`, `/categoria/${items[0].category.slug}`]) await sana(page, SITIO + path);
 });
 
+test('el producto que alguien está mirando ya llegó: abre aunque se corte internet', async ({ page, isMobile }) => {
+  await page.goto(`${SITIO}/catalogo`);
+  const link = page.locator('#contenido a[href^="/producto/"]').first(), name = (await link.locator('.font-medium').first().innerText()).trim();
+  const came = page.waitForResponse((r) => r.url().includes('/producto/') && !r.request().headers()['next-router-prefetch']);
+  await link.scrollIntoViewIfNeeded();
+  if (!isMobile) await link.hover();
+  await (await came).finished();
+  await page.waitForLoadState('networkidle');
+  await page.context().setOffline(true);
+  await link.click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name, { timeout: 2_000 });
+  await page.context().setOffline(false);
+});
+
 test('una capacitación con su video y sus guías', async ({ page }) => {
   const [course] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
   for (const path of ['', ...course.lessons.map((l: { id: string }) => `/${l.id}`)]) await sana(page, `${SITIO}/capacitaciones/${course.slug}${path}`);

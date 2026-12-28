@@ -2,7 +2,7 @@ import { IconArrowRight, IconArrowUpRight, IconChevronRight, IconSearch } from '
 import Form from 'next/form';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
-import { picture } from '@/lib/picture';
+import { avifSet, picture } from '@/lib/picture';
 import { plain } from '@/lib/copy';
 import { Glyph } from './glyphs';
 
@@ -52,11 +52,17 @@ export function Search({ action, label, className = '', children, ...input }: { 
 
 /**
  * Una foto que llena su espacio. `eager`: a la vista al llegar; `soon`: todavía no, pero enseguida. `upTo`: el ancho más grande que hace falta ahí.
- * Las eager van en un <picture>: sin él, React descarga las fotos de cada página que apenas se adelanta, aunque nadie la abra.
+ * `under`: la misma, más pequeña y ya descargada: se ve mientras llega la buena.
+ * Siempre en un <picture>: además de ofrecer AVIF, sin él React descarga las fotos de cada página que apenas se adelanta, aunque nadie la abra.
  */
-export function Photo({ src, alt, sizes, upTo, className = '', eager }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean | 'soon' }) {
-  const img = <img {...picture(src, sizes, upTo)} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager === true ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />;
-  return eager ? <picture className="contents">{img}</picture> : img;
+export function Photo({ src, alt, sizes, upTo, className = '', eager, under }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean | 'soon'; under?: string }) {
+  const img = picture(src, sizes, upTo), avif = avifSet(src, upTo), style = under ? { ...img.style, backgroundImage: `url("${under}")`, backgroundSize: 'cover' } : img.style;
+  return (
+    <picture className="contents">
+      {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
+      <img {...img} style={style} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager === true ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />
+    </picture>
+  );
 }
 
 /** Producto sin foto: la pieza de su categoría sobre la noche, en vez de un hueco. */

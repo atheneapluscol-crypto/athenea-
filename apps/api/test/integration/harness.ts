@@ -63,10 +63,10 @@ export async function startApp() {
       const res = await call('POST', '/auth/login', { body: { email, password: PASSWORD } });
       return { id: user.id, email, cookie: cookieOf(res.headers) };
     },
-    upload(url: string, cookie: string, filename: string, content: Buffer | string) {
+    upload(url: string, cookie: string, filename: string, content: Buffer | string, type = 'application/octet-stream') {
       const boundary = 'X-LIMITE';
       const payload = Buffer.concat([
-        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`),
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${type}\r\n\r\n`),
         Buffer.from(content), Buffer.from(`\r\n--${boundary}--\r\n`),
       ]);
       return call('POST', url, { cookie, body: payload, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } });

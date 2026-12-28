@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contracts';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
-import { bunnyEmbedUrl, presignUpload } from '../../src/modules/media/signing.js';
+import { bunnyEmbedUrl } from '../../src/modules/media/signing.js';
 import { hashPassword, verifyPassword } from '../../src/modules/identity/password.js';
 import { since, trendRange } from '../../src/modules/orders/periods.js';
 import { orderMessage } from '../../src/modules/orders/message.js';
@@ -48,13 +48,6 @@ describe('firmas', () => {
   it('Bunny: sha256(clave + video + vencimiento)', () => {
     // echo -n 'claveVIDEO1700000000' | sha256sum
     expect(bunnyEmbedUrl('123', 'clave', 'VIDEO', 1700000000)).toBe('https://iframe.mediadelivery.net/embed/123/VIDEO?token=a9f3d04ed9eacfcbf8d3a3148b9c6f34b3c45046ce2969ca92efd7cdf5c79e18&expires=1700000000');
-  });
-  it('R2: firma tipo y tamaño del archivo, sin exponer el secreto', async () => {
-    const url = new URL(await presignUpload({ endpoint: 'https://r2.test/', bucket: 'b', accessKeyId: 'id', secretAccessKey: 'secreto' }, 'media/a.png', 'image/png', 10));
-    expect(url.pathname).toBe('/b/media/a.png');
-    expect(url.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;content-type;host');
-    expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
-    expect(url.href).not.toContain('secreto');
   });
 });
 

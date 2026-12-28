@@ -80,9 +80,8 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /admin/tasks': [['/admin/tasks', { title: 't', day: '2026-01-01', time: '10:00', done: false }]],
     'PUT /admin/tasks/:id': [[`/admin/tasks/${task.id}`, { title: 't', day: '2026-01-01', time: null, done: true }]],
     'PATCH /admin/referrals/:id': [[`/admin/referrals/${referralId}`, { status: 'JOINED' }]],
-    'POST /admin/media/uploads': [['/admin/media/uploads', { contentType: 'image/png', size: 10 }]],
   };
-  const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/imports', 'POST /admin/imports/:id/confirm']);
+  const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads']);
   const missing = h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method)).map((r) => `${r.method} ${r.path}`).filter((r) => !(r in BODIES) && !NO_BODY.has(r));
   expect(missing).toEqual([]);
 

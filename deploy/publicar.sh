@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pone en marcha esta versión: la primera vez y todas las demás. Si no arranca bien, vuelve a la anterior.
-# GitHub monta con esto mismo el proyecto completo para probarlo antes de tocar producción.
+# `e2e/montar.sh` arma con esto mismo el proyecto completo, para probarlo.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p respaldos
@@ -45,9 +45,10 @@ swap web1 web2 web3
 say 'Web cambiada'
 docker compose up -d --wait --remove-orphans
 # Con un error en su configuración, `-t` lo dice y sigue atendiendo con la que tenía
+docker compose exec -T nginx sh /etc/nginx/athenea/entrada.sh
 docker compose exec -T nginx nginx -t -q -c /etc/nginx/athenea/nginx.conf
 docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf
-code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $(sed -n 's#^SITE_URL=.*//##p' .env)" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo")
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H "Host: $(sed -n 's#^SITE_URL=.*//##p' .env)" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo")
 [ "$code" = 200 ] || { say "El catálogo respondió $code"; exit 1; }
 # Todas las copias, sin excepción, tienen que ser de este cambio
 for s in api1 api2 worker web1 web2 web3; do
