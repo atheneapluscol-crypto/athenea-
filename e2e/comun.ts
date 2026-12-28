@@ -3,11 +3,19 @@ import { expect, type Page } from '@playwright/test';
 export const SITIO = process.env.SITIO ?? 'http://localhost:4800', PANEL = process.env.PANEL ?? 'http://administrar.localhost:4800';
 export const CODIGO = process.env.CODIGO ?? 'PRBA-2345-WXYZ';
 
-export async function entrar(page: Page) {
+/** Entrar tiene un tope por minuto: cada proceso de las pruebas entra una vez y sigue con esa sesión. `aparte`: una propia, para poder cerrarla. */
+let abierta: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> | undefined;
+export async function entrar(page: Page, { aparte = false } = {}) {
+  if (abierta && !aparte) {
+    await page.context().addCookies(abierta);
+    await page.goto(`${PANEL}/panel`);
+    return expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
+  }
   await page.goto(`${PANEL}/panel/entrar`);
   await page.getByLabel('Código de acceso').fill(CODIGO);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible();
+  if (!aparte) abierta = await page.context().cookies(PANEL);
 }
 
 /** Como quien ya se registró en Únete: sin eso, las capacitaciones opcionales no se le abren cuando hay una inicial. */

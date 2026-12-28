@@ -4,15 +4,17 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { ISSUES, PRODUCT_STATUS, SORTS, STATUSES } from '@/components/labels';
 import { More } from '@/components/more';
+import { Faces } from '@/components/together';
 import { Picker } from '@/components/picker';
 import { Button, Empty, Failed, LinkButton, Search, Skeleton, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
 import { count, plural, priceRange } from '@/lib/format';
-import { useCategories, useSave, useUrlState } from '@/lib/hooks';
+import { useCategories, useDashboard, useSave, useUrlState } from '@/lib/hooks';
 import { small } from '@/lib/picture';
 import { productName } from '@/lib/product';
 import { useProductHref, useProductList } from '@/lib/product-list';
+import { useThere } from '@/lib/together';
 import { descendants, flatten, type TreeItem } from '@/lib/tree';
 import type { ProductRow } from '@/lib/types';
 
@@ -25,6 +27,7 @@ export default function Products() {
   const [, set] = useUrlState();
   const href = useProductHref();
   const { items, counts, total, filters, error, refetch, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useProductList();
+  const products = useDashboard().data?.products, pending = products?.noReview ?? 0, all = products ? products.DRAFT + products.ACTIVE : 0;
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const key = JSON.stringify(filters), ready = items.length > 0;
@@ -42,9 +45,10 @@ export default function Products() {
         <h1 className="mr-auto text-xl tracking-[-0.015em]">Productos</h1>
         <Search value={filters.q} onSearch={(q) => set({ q })} placeholder="Buscar por nombre o SKU" className="w-full max-md:order-last md:w-72" />
         <LinkButton href="/panel/productos/nuevo"><IconPlus size={16} aria-hidden /><span>Nuevo<span className="max-sm:sr-only"> producto</span></span></LinkButton>
-        {counts?.DRAFT ? <LinkButton href={`/panel/productos/revisar${query({ categoria: filters.category })}`} variant="primary">Revisar {count(counts.DRAFT)}</LinkButton> : null}
+        {pending ? <LinkButton href={`/panel/productos/revisar${query({ categoria: filters.category })}`} variant="primary">Revisar</LinkButton> : null}
       </header>
 
+      {pending ? <Progress done={all - pending} all={all} /> : null}
       <div className="mt-5 flex flex-wrap items-end gap-x-6 border-b border-line">
         <div role="group" aria-label="Estado" className="-mb-px flex gap-5 overflow-x-auto [scrollbar-width:none]">
           {STATUSES.map((s) => (
@@ -68,7 +72,8 @@ export default function Products() {
           <ul className={cx(GRID, 'transition-opacity duration-150', isPlaceholderData && 'opacity-60')}>
             {items.map((p) => <Tile key={p.id} product={p} href={href(p.id)} picking={picking} chosen={selected.has(p.id)} onToggle={() => toggle(p.id)} />)}
           </ul>
-        ) : filters.status === 'DRAFT' && !filtered ? <Empty title="No queda nada por revisar" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo que subas como borrador aparecerá aquí.</Empty>
+        ) : filters.status === 'DRAFT' && !filtered ? <Empty title="No hay borradores" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo que guardes sin publicar aparecerá aquí.</Empty>
+          : filters.issue === 'no_review' && !filters.q && !filters.status ? <Empty title="Ya están todos revisados" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo nuevo que se cree o se suba volverá a aparecer aquí.</Empty>
           : filtered || filters.status ? <Empty title="Nada coincide con estos filtros" action={<Button onClick={clear}>Quitar filtros</Button>}>Prueba con otra palabra o categoría.</Empty>
           : <Empty title="Todavía no hay productos" action={<LinkButton href="/panel/carga" variant="primary">Subir un Excel</LinkButton>}>Súbelos todos de una vez con la plantilla, o crea el primero a mano.</Empty>}
         <More when={hasNextPage && !isFetchingNextPage} load={() => void fetchNextPage()} />
@@ -78,6 +83,14 @@ export default function Products() {
     </>
   );
 }
+
+/** Cuánto va de la revisión, entre todos. */
+const Progress = ({ done, all }: { done: number; all: number }) => (
+  <div className="mt-4 flex items-center gap-3">
+    <p className="tnum shrink-0 text-muted"><span className="font-medium text-ink">{count(done)}</span> de {count(all)} revisados</p>
+    <span aria-hidden className="h-1.5 w-full max-w-72 overflow-hidden rounded-full bg-ink/8"><span className="block h-full rounded-full bg-ok transition-[width] duration-300" style={{ width: `${(done / all) * 100}%` }} /></span>
+  </div>
+);
 
 /** Las líneas del negocio y, dentro de una, sus categorías. Las vacías no se ofrecen. */
 function Lines({ value, onChange }: { value: string; onChange: (slug: string) => void }) {
@@ -106,7 +119,7 @@ function Lines({ value, onChange }: { value: string; onChange: (slug: string) =>
 
 function Tile({ product: p, href, picking, chosen, onToggle }: { product: ProductRow; href: string; picking: boolean; chosen: boolean; onToggle: () => void }) {
   const [broken, setBroken] = useState(false);
-  const { title, detail } = productName(p.name);
+  const { title, detail } = productName(p.name), there = useThere(`/panel/productos/${p.id}`);
   const src = p.imageUrls[0];
   // Lo normal es estar publicado: solo se marca lo que se sale de ahí
   const flag = p.status === 'ACTIVE' ? null : PRODUCT_STATUS[p.status];
@@ -116,17 +129,18 @@ function Tile({ product: p, href, picking, chosen, onToggle }: { product: Produc
         {src && !broken ? <img src={small(src, 320)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={cx('size-full object-cover', p.status === 'ARCHIVED' && 'opacity-45 grayscale')} />
           : <span className="flex size-full flex-col items-center justify-center gap-1.5 text-muted"><IconPhotoPlus size={24} stroke={1.5} aria-hidden />{src ? 'La foto no abre' : 'Falta la foto'}</span>}
         {flag ? <span className={cx('absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-medium', p.status === 'DRAFT' ? 'bg-warn-wash text-warn' : 'bg-sheet text-muted')}>{flag.label}</span> : null}
+        {there.length && !picking ? <span className="absolute top-2 right-2"><Faces people={there} size="size-7 text-[0.6875rem]" /></span> : null}
         {picking ? <span aria-hidden className={cx('absolute top-2 right-2 grid size-6 place-items-center rounded-full border-2 transition-colors duration-150', chosen ? 'border-brand bg-brand text-sheet' : 'border-white bg-ink/35 text-transparent')}><IconCheck size={15} stroke={3} /></span> : null}
       </span>
       <span className="mt-2.5 line-clamp-2 font-medium text-pretty text-ink [overflow-wrap:anywhere]">{title}{detail ? <span className="font-normal text-muted"> {detail}</span> : null}</span>
-      <span className="tnum mt-0.5 flex flex-wrap gap-x-2"><span className={p.minPrice === null ? 'text-muted' : 'text-ink'}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="text-muted">{p.variantCount} opciones</span> : null}</span>
+      <span className="tnum mt-0.5 flex flex-wrap gap-x-2"><span className={p.minPrice === null ? 'text-muted' : 'text-ink'}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="text-muted">{p.variantCount} opciones</span> : null}{p.reviewedAt ? <span title={`Revisado por ${p.reviewedBy}`} className="ml-auto text-ok"><IconCheck size={17} aria-hidden /><span className="sr-only">Revisado</span></span> : null}</span>
     </>
   );
   const look = 'group block w-full rounded-xl text-left';
   return (
     <li className="min-w-0">
       {picking ? <button type="button" role="checkbox" aria-checked={chosen} aria-label={`Seleccionar ${p.name}`} onClick={onToggle} className={look}>{body}</button>
-        : <Link href={href} title={p.name} aria-label={`${p.status === 'DRAFT' ? 'Revisar' : 'Editar'} ${p.name}`} onClick={() => { left = { search: window.location.search, y: window.scrollY }; }} className={look}>{body}</Link>}
+        : <Link href={href} title={p.name} aria-label={`Editar ${p.name}`} onClick={() => { left = { search: window.location.search, y: window.scrollY }; }} className={look}>{body}</Link>}
     </li>
   );
 }

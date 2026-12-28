@@ -122,7 +122,7 @@ test('presenta a alguien: al panel abierto le llega solo, y repetirlo no lo dupl
 });
 
 test('el dueño ve la consulta y el referido, y al salir ya no puede volver', async ({ page }) => {
-  await entrar(page);
+  await entrar(page, { aparte: true });
   await page.goto(`${PANEL}/panel/consultas?q=${code}`);
   await expect(page.locator('li', { hasText: shown }).first()).toBeVisible();
   await page.goto(`${PANEL}/panel/referidos`);

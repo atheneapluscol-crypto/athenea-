@@ -64,7 +64,9 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'PUT /auth/photo': [['/auth/photo', { image: '/9j/AAAA' }]],
     'POST /admin/catalog/products': [['/admin/catalog/products', { ...product, sku: 'P-2' }]],
     'PATCH /admin/catalog/products': [['/admin/catalog/products', { ids: [saved.id], status: 'ACTIVE', categoryId: category, priceChangePercent: 10 }]],
-    'PUT /admin/catalog/products/:id': [[`/admin/catalog/products/${saved.id}`, product]],
+    'PUT /admin/catalog/products/:id': [[`/admin/catalog/products/${saved.id}`, { ...product, reviewed: true }]],
+    'PUT /admin/catalog/products/:id/review': [[`/admin/catalog/products/${saved.id}/review`, { reviewed: true }]],
+    'POST /admin/people': [['/admin/people', { name: 'Ana' }]],
     'POST /admin/catalog/categories': [['/admin/catalog/categories', { name: 'H', slug: 'h', description: 'd', imageUrl: 'https://a.co', parentId: category, position: 1, isActive: true }]],
     'PUT /admin/catalog/categories/:id': [[`/admin/catalog/categories/${category}`, { name: 'C', description: 'd', parentId: null, position: 0, isActive: true }]],
     'PUT /admin/catalog/categories/order': [['/admin/catalog/categories/order', { parentId: null, ids: [category] }]],
@@ -80,7 +82,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'PUT /admin/tasks/:id': [[`/admin/tasks/${task.id}`, { title: 't', day: '2026-01-01', time: null, done: true }]],
     'PATCH /admin/referrals/:id': [[`/admin/referrals/${referralId}`, { status: 'JOINED' }]],
   };
-  const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads']);
+  const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/people/:id/code', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads']);
   const missing = h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method)).map((r) => `${r.method} ${r.path}`).filter((r) => !(r in BODIES) && !NO_BODY.has(r));
   expect(missing).toEqual([]);
 

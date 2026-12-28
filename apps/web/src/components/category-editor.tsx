@@ -164,7 +164,7 @@ function Products({ category: c, published }: { category: Category; published: n
     <section>
       <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-base">Productos</h2>
-        <p className="tnum mr-auto text-muted">{count(published)} en la página{waiting ? `, ${count(waiting)} por revisar` : ''}</p>
+        <p className="tnum mr-auto text-muted">{count(published)} en la página{waiting ? `, ${count(waiting)} sin publicar` : ''}</p>
         {data?.total ? <Link href={list} className="inline-flex items-center gap-1 font-medium text-brand hover:text-ink">Ver {data.total > 1 ? `los ${count(data.total)}` : 'el producto'}<IconChevronRight size={16} aria-hidden /></Link> : null}
       </div>
       <ul className="grid grid-cols-4 gap-2 @xl:grid-cols-8">

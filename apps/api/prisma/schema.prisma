@@ -33,9 +33,19 @@ enum ReferralStatus {
   DISCARDED
 }
 
+enum UserRole {
+  OWNER
+  DEVELOPER
+  MEMBER
+}
 model User {
   id           String          @id @default(uuid(7)) @db.Uuid
-  email        String          @unique
+  email        String?         @unique
+  role         UserRole        @default(MEMBER)
+  /// Con el que se ve su cursor: un número de la paleta de la web
+  color        Int             @default(0)
+  /// Los cuatro primeros signos de su código. Vacío en uno anterior a esto, hasta que entre
+  codeStart    String?         @unique @map("code_start")
   name         String
   passwordHash String          @map("password_hash")
   /// JPG cuadrado y pequeño: viene ya recortado del navegador
@@ -108,12 +118,15 @@ model Product {
   maxPrice     Int?          @map("max_price")
   variantCount Int           @default(0) @map("variant_count")
   searchText   String        @map("search_text")
+  updatedBy    String?       @map("updated_by")
+  reviewedAt   DateTime?     @map("reviewed_at") @db.Timestamptz(3)
+  reviewedBy   String?       @map("reviewed_by")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   variants     Variant[]
 
-  // Además, uno solo con los que no tienen foto (migración 0013)
+  // Además, uno solo con los que no tienen foto (migración 0013) y otro con los que faltan por revisar (0014)
   @@index([position, id])
   @@index([status, position, id])
   @@index([categoryId, status, position, id])

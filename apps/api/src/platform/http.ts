@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export type Req = FastifyRequest & { user?: SessionUser };
 
-/** public: cualquiera · admin: exige sesión del panel (es lo que aplica si no se indica nada) */
-export type AccessLevel = 'public' | 'admin';
+/** public: cualquiera · admin: exige sesión del panel (es lo que aplica si no se indica nada) · owner: además, ser el dueño o quien desarrolla */
+export type AccessLevel = 'public' | 'admin' | 'owner';
 export const ACCESS = 'access';
 export const Access = (level: AccessLevel) => SetMetadata(ACCESS, level);
 

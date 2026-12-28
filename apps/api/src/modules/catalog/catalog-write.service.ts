@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { catalogTag, type AdminProductQuery, type BulkProductPatch, type CategoryInput, type CategoryOrder, type ProductInput } from '@athenea/contracts';
+import { catalogTag, type AdminProductQuery, type BulkProductPatch, type CategoryInput, type CategoryOrder, type ProductInput, type ProductSave } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
@@ -39,6 +39,7 @@ export class CatalogWriteService {
       ...(category ? { categoryId: { in: await this.branchIds(category) } } : {}),
       ...(issue === 'no_price' ? { variants: { some: { price: null } } } : {}),
       ...(issue === 'no_image' ? { imageUrls: { isEmpty: true } } : {}),
+      ...(issue === 'no_review' ? { reviewedAt: null, AND: [{ status: { not: 'ARCHIVED' } }] } : {}),
     };
     const [items, groups] = await Promise.all([
       this.db.product.findMany({
@@ -62,35 +63,44 @@ export class CatalogWriteService {
     return this.db.product.findUniqueOrThrow({ where: { id }, omit: { searchText: true }, include: { variants: { orderBy: { position: 'asc' } } } });
   }
 
-  async create(input: z.output<typeof ProductInput>) {
+  async create(input: z.output<typeof ProductInput>, by: string) {
     const { variants, ...data } = input;
     const sku = input.sku ?? slugify(input.name).toUpperCase();
     const ids: string[] = [];
     await this.write(ids, async (tx) => {
-      const { id } = await tx.product.create({ data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku) }, select: { id: true } });
+      const { id } = await tx.product.create({ data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku), updatedBy: by }, select: { id: true } });
       ids.push(id);
       await this.setVariants(tx, ids, variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
     return this.get(ids[0]!);
   }
 
-  async update(id: string, input: z.output<typeof ProductInput>) {
-    const { variants, sku: newSku, ...data } = input;
+  async update(id: string, input: z.output<typeof ProductSave>, by: string) {
+    const { variants, sku: newSku, seen, reviewed, ...data } = input;
     await this.write([id], async (tx) => {
-      const current = await tx.product.findUniqueOrThrow({ where: { id }, select: { sku: true } });
+      const current = await tx.product.findUniqueOrThrow({ where: { id }, select: { sku: true, updatedAt: true, updatedBy: true } });
+      // Los cambios van de a uno (takeTurn): entre esta pregunta y el guardado no se cuela nadie
+      if (seen && current.updatedAt.getTime() !== Date.parse(seen)) throw new ConflictException(`${current.updatedBy ?? 'Alguien'} guardó este producto mientras lo editabas`);
       const sku = newSku ?? current.sku;
       // El slug no cambia: los enlaces compartidos por WhatsApp y Google siguen sirviendo
-      await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name, sku) } });
+      await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name, sku), updatedBy: by, ...(reviewed ? { reviewedAt: new Date(), reviewedBy: by } : {}) } });
       await this.setVariants(tx, [id], variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
     return this.get(id);
   }
 
+  /** No es un cambio del producto: ni la página se rehace, ni a quien lo está editando le llega como un cambio. */
+  async review(id: string, reviewed: boolean, by: string) {
+    const done = await this.db.$executeRaw`UPDATE products SET reviewed_at = ${reviewed ? new Date() : null}, reviewed_by = ${reviewed ? by : null} WHERE id = ${id}::uuid`;
+    if (!done) throw new NotFoundException('No encontrado');
+    return this.get(id);
+  }
+
   async remove(id: string) { await this.write([id], (tx) => tx.product.delete({ where: { id } })); }
 
-  async patchMany({ ids, status, categoryId, priceChangePercent }: z.output<typeof BulkProductPatch>) {
+  async patchMany({ ids, status, categoryId, priceChangePercent }: z.output<typeof BulkProductPatch>, by: string) {
     return this.write(ids, async (tx) => {
-      const { count } = await tx.product.updateMany({ where: { id: { in: ids } }, data: { status, categoryId } });
+      const { count } = await tx.product.updateMany({ where: { id: { in: ids } }, data: { status, categoryId, updatedAt: new Date(), updatedBy: by } });
       if (priceChangePercent) {
         const factor = 1 + priceChangePercent / 100;
         await tx.$executeRaw`

@@ -27,12 +27,19 @@ npx turbo run build --filter=@athenea/api
 cd apps/api
 node --env-file=.env ../../node_modules/.bin/prisma migrate deploy
 npm run db:seed                           # categorías
-npm run acceso                            # el código para entrar al panel
+npm run acceso                            # el código del dueño para entrar al panel
 cd ../..
 npm run dev                               # sitio en :3100, panel en :3100/panel, API en :4000 y proceso de tareas
 ```
 
-El panel lo maneja una sola persona, el dueño. Entra con un único código de doce signos, que inventa el sistema. En **Perfil** cambia su nombre, su foto y crea otro código (el anterior deja de servir y se cierran los demás equipos); en **Personalización**, el tema, el color, el tamaño, el orden del menú y del Resumen, y cómo abre cada cosa. Se guarda en su cuenta (`users.preferences`), así que lo sigue a cualquier equipo. La primera vez, o si pierde el código, en `apps/api` corre `npm run acceso`: muestra uno nuevo, una sola vez. En producción: `ssh athenea 'cd /srv/athenea/deploy && docker compose exec -T api1 node dist/access.js'`.
+Al panel entran varias personas, cada una con su propio código de doce signos, que inventa el sistema. El dueño y quien desarrolla las agregan en **Personas** con solo el nombre, les dan otro código o las quitan; en lo demás, todas pueden lo mismo. En **Perfil** cada quien cambia su nombre, su foto y crea otro código (el anterior deja de servir y se cierran los demás equipos); en **Personalización**, el tema, el color, el tamaño, el orden del menú y del Resumen, y cómo abre cada cosa. Se guarda en su cuenta (`users.preferences`), así que lo sigue a cualquier equipo. Los dos códigos que no se piden en el panel salen de `apps/api`: `npm run acceso` da uno nuevo al dueño y `npm run acceso -- desarrollador "Su nombre"` a quien desarrolla. Se muestran una sola vez. En producción: `ssh athenea 'cd /srv/athenea/deploy && docker compose exec -T api1 node dist/access.js'`.
+
+### Varias personas a la vez
+
+- Se ve quién más está, en qué producto, su cursor y el campo donde escribe. Va por una conexión abierta (`/api/admin/live`, módulo `live`); entre las copias de la API se cuenta por Redis. No se guarda nada de por dónde se movió nadie, y si la conexión falla, el panel sigue funcionando igual.
+- El cursor se manda como "a media altura del campo Precio" y no en píxeles (`lib/spot.ts`): cae en el mismo sitio en pantallas de distinto tamaño. Un `Field` ya se reconoce solo; a otra pieza se le pone `data-at`.
+- Nadie le borra el trabajo a nadie: al guardar un producto se manda de cuándo es la versión que se estaba editando (`seen`), y si alguien guardó antes, la API responde 409. Lo que guarda el otro llega solo al editor y se suma (`lib/merge.ts`); si los dos cambiaron lo mismo, se pregunta. Esto vale para productos; en lo demás del panel queda lo último que se guarde.
+- **Revisado** dice qué productos ya miró alguien, y quién. No cambia nada en la página. En la cola de revisión cada uno avanza por los que nadie tiene abiertos.
 
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
 
@@ -116,7 +123,7 @@ Una migración que quita o cambia columnas va en una versión posterior a la que
 | Dominio | Qué hay |
 |---|---|
 | `atheneaplus.com` | La página. Aquí `/panel`, `/api/admin` y `/api/auth` no existen: responden 404, ni siquiera se puede intentar un código |
-| El del panel, uno propio (`PANEL_URL`) | El panel, con el código del dueño. "Ver en la página" abre en el otro dominio |
+| El del panel, uno propio (`PANEL_URL`) | El panel, con el código de cada persona. "Ver en la página" abre en el otro dominio |
 
 La separación está dos veces: en nginx, donde cada dominio es una puerta con su certificado (`nginx/nginx.conf` y `nginx/panel.conf`), y en la API, con `PANEL_URL`. Cada dominio solo puede escribir en lo suyo, y la sesión no sale del panel. Sin `PANEL_URL` (al desarrollar) todo comparte dominio.
 
@@ -166,7 +173,7 @@ sh e2e/montar.sh                          # lo arma con Docker en localhost:4800
 cd e2e && npm install && npx playwright install chromium && npm test
 ```
 
-`flujo` es un día de trabajo: subir el catálogo, corregir un precio, consultar por chat, presentar a alguien y verlo en el panel. `paginas` abre cada pantalla en computador y en celular, y falla si algo se sale, una foto está rota o el navegador se queja. Una pantalla nueva se agrega a su lista.
+`flujo` es un día de trabajo: subir el catálogo, corregir un precio, consultar por chat, presentar a alguien y verlo en el panel. `juntos` son dos personas trabajando en el mismo producto. `paginas` abre cada pantalla en computador y en celular, y falla si algo se sale, una foto está rota o el navegador se queja. Una pantalla nueva se agrega a su lista.
 
 No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son servidores de verdad, y para que algo falle se le corta el cable (`wire.ts`). Las que más encuentran:
 
@@ -180,7 +187,8 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 
 | Módulo | Responsabilidad |
 |---|---|
-| `identity` | La cuenta del panel, que es una sola: código de acceso, perfil y personalización |
+| `identity` | Quiénes entran al panel: códigos de acceso, perfil y personalización |
+| `live` | Quién más está en el panel, su cursor y el aviso de que algo cambió |
 | `catalog` | Categorías, productos, variantes, edición en lote |
 | `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |

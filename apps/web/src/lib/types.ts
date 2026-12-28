@@ -9,7 +9,7 @@ export type Site = { [K in SiteKey]: SiteValue<K> };
 
 export interface ProductRow {
   id: string; sku: string; slug: string; name: string; imageUrls: string[]; categoryId: string; optionName: string | null;
-  status: PStatus; position: number; minPrice: number | null; maxPrice: number | null; variantCount: number; updatedAt: string;
+  status: PStatus; position: number; minPrice: number | null; maxPrice: number | null; variantCount: number; updatedAt: string; /** Quién guardó de último y quién lo dio por revisado. */ updatedBy: string | null; reviewedAt: string | null; reviewedBy: string | null;
   category: { id: string; name: string };
 }
 export interface ProductFull extends Omit<ProductRow, 'category'> {
@@ -47,5 +47,5 @@ export interface Lesson {
 }
 export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; initial: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }
 export interface Dashboard {
-  products: Record<PStatus | 'noPrice' | 'noImage', number>; orders: Record<Period | 'ALL', number>; applicants: Record<RStatus, number>; referrals: Record<RStatus, number>;
+  products: Record<PStatus | 'noPrice' | 'noImage' | 'noReview', number>; orders: Record<Period | 'ALL', number>; applicants: Record<RStatus, number>; referrals: Record<RStatus, number>;
 }

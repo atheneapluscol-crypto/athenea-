@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ACCESS, type AccessLevel, type Req } from '../../platform/http.js';
 import { AuthService } from './auth.service.js';
@@ -17,6 +17,7 @@ export class AccessGuard implements CanActivate {
     const token = req.cookies[SESSION_COOKIE];
     req.user = token ? await this.auth.resolve(token) : undefined;
     if (!req.user) throw new UnauthorizedException('Inicia sesión para continuar');
+    if (level === 'owner' && req.user.role === 'MEMBER') throw new ForbiddenException('Solo el dueño puede hacer esto');
     return true;
   }
 }

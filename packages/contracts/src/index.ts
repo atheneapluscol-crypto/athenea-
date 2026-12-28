@@ -47,6 +47,11 @@ const AccessCode = z.string().max(64).transform((v) => v.replace(/[\s-]/g, '').t
 export const LoginInput = z.object({ code: AccessCode });
 export const NewCodeInput = z.object({ current: AccessCode });
 export const ProfileInput = z.object({ name: text(80) });
+/** El dueño y quien desarrolla crean y quitan a los demás. Trabajar, trabajan todos por igual. */
+export type Role = 'OWNER' | 'DEVELOPER' | 'MEMBER';
+export const PersonInput = z.object({ name: text(80) });
+/** Una persona que entra al panel. De su código solo se saben los cuatro primeros signos. */
+export interface Person { id: string; name: string; role: Role; color: number; photo: string | null; since: string; codeStart: string | null }
 /** JPG en base64, ya recortado. */
 export const PhotoInput = z.object({ image: z.base64().max(200_000).startsWith('/9j/', 'Usa una foto JPG') });
 
@@ -72,7 +77,7 @@ export function readPreferences(saved: unknown): Preferences {
   return Object.fromEntries(Object.entries(Preferences.shape).map(([key, field]) => { const r = field.safeParse(from[key]); return [key, r.success ? r.data : USUAL[key as keyof Preferences]]; })) as Preferences;
 }
 
-export interface SessionUser { id: string; name: string; /** Dirección de su foto; cambia cuando la foto cambia. */ photo: string | null; since: string; preferences: Preferences }
+export interface SessionUser { id: string; role: Role; color: number; name: string; /** Dirección de su foto; cambia cuando la foto cambia. */ photo: string | null; since: string; preferences: Preferences }
 
 // ---------- Catálogo ----------
 export const ProductStatus = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']);
@@ -84,7 +89,7 @@ export const ProductQuery = Paging.extend({
 });
 export const AdminProductQuery = ProductQuery.extend({
   status: ProductStatus.optional(),
-  issue: z.enum(['no_price', 'no_image']).optional(),
+  issue: z.enum(['no_price', 'no_image', 'no_review']).optional(),
 });
 export const VariantInput = z.object({ label: text(160), price: Price, available: z.boolean().default(true) });
 export const ProductInput = z.object({
@@ -101,6 +106,9 @@ export const ProductInput = z.object({
   variants: z.array(VariantInput).min(1).max(100)
     .refine((v) => new Set(v.map((x) => x.label.toLowerCase())).size === v.length, 'Variantes repetidas'),
 });
+/** `seen`: de cuándo es lo que se estaba editando. Si alguien guardó después, no se guarda encima: se avisa. */
+export const ProductSave = ProductInput.extend({ seen: z.iso.datetime().optional(), reviewed: z.boolean().optional() });
+export const ReviewInput = z.object({ reviewed: z.boolean() });
 export const BulkProductPatch = z.object({
   ids: z.array(z.uuid()).min(1).max(1000),
   status: ProductStatus.optional(),
@@ -293,3 +301,25 @@ export const UploadInput = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf']),
   size: z.number().int().min(1).max(10 * 1024 * 1024),
 });
+
+// ---------- En vivo: quién más está en el panel ----------
+/** Un punto dentro de una pieza de la pantalla, no de la pantalla: así coincide en monitores de distinto tamaño. Sin pieza (`at` vacío), `y` va en miles de píxeles. */
+const Spot = z.object({ at: z.string().max(200), x: z.number().min(-1).max(2), y: z.number().min(-1).max(200) });
+export type Spot = z.infer<typeof Spot>;
+/** Lo que cuenta cada navegador. */
+export const LiveInput = z.discriminatedUnion('t', [
+  /** Dónde está, cómo se llama esa pantalla, en qué campo escribe y si dejó la pestaña atrás. */
+  z.object({ t: z.literal('here'), path: z.string().max(200).startsWith('/panel'), title: z.string().max(120), field: z.string().max(200).nullable(), away: z.boolean() }),
+  z.object({ t: z.literal('move'), spot: Spot.nullable(), touch: z.boolean().default(false) }),
+]);
+export type LiveInput = z.infer<typeof LiveInput>;
+/** `conn` es una pestaña abierta; una persona puede tener varias. */
+export interface LivePeer { conn: string; id: string; name: string; color: number; photo: string | null; path: string; title: string; field: string | null; away: boolean }
+/** Lo que le llega. `changed`: alguien guardó algo en esa dirección de la API. */
+export type LiveOutput =
+  | { t: 'hello'; conn: string }
+  | { t: 'people'; people: LivePeer[] }
+  | { t: 'move'; conn: string; spot: Spot | null; touch: boolean }
+  | { t: 'changed'; path: string; by: string; conn: string | null };
+/** Con este encabezado, quien guarda no recibe el aviso de su propio cambio. */
+export const LIVE_HEADER = 'x-live';

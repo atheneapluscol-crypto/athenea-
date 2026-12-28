@@ -1,5 +1,5 @@
 'use client';
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconCheck } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { sentenceCase } from '@/lib/copy';
@@ -7,14 +7,16 @@ import { count, price } from '@/lib/format';
 import { useUrlState } from '@/lib/hooks';
 import { productName } from '@/lib/product';
 import { useProductHref, useProductList } from '@/lib/product-list';
+import { byPerson, useOthers } from '@/lib/together';
 import { ISSUES, STATUSES } from './labels';
 import { More } from './more';
 import { Picker } from './picker';
+import { Faces } from './together';
 import { Failed, Search, Skeleton, Thumb, cx } from './ui';
 
 /** La lista al lado de la ficha: se pasa de un producto a otro sin salir. */
 export function ProductQueue({ current }: { current: string }) {
-  const [, set] = useUrlState();
+  const [, set] = useUrlState(), others = useOthers();
   const href = useProductHref();
   const { items, counts, filters, error, refetch, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useProductList();
   const active = useRef<HTMLAnchorElement>(null), box = useRef<HTMLDivElement>(null);
@@ -41,13 +43,15 @@ export function ProductQueue({ current }: { current: string }) {
                       <span className="block truncate font-medium text-ink">{title}</span>
                       <span className="flex justify-between gap-3 text-xs text-muted"><span className="truncate">{detail ?? sentenceCase(p.category.name)}</span><span className="tnum shrink-0">{price(p.minPrice)}</span></span>
                     </span>
-                    {p.status === 'DRAFT' && filters.status !== 'DRAFT' ? <span title="Por revisar" className="size-2 shrink-0 rounded-full bg-warn"><span className="sr-only">Por revisar</span></span> : null}
+                    {p.status === 'DRAFT' && filters.status !== 'DRAFT' ? <span title="Borrador" className="size-2 shrink-0 rounded-full bg-warn"><span className="sr-only">Borrador</span></span> : null}
+                    <Faces people={p.id === current ? [] : byPerson(others.filter((o) => o.path === `/panel/productos/${p.id}` && !o.away))} size="size-6 text-[0.625rem]" most={2} />
+                    {p.reviewedAt && filters.issue !== 'no_review' ? <IconCheck size={16} aria-label={`Revisado por ${p.reviewedBy}`} className="shrink-0 text-ok" /> : null}
                   </Link>
                 </li>
               );
             })}
           </ul>
-        ) : <p className="px-2 py-6 text-muted">{filters.status === 'DRAFT' && !filters.q ? 'No queda nada por revisar.' : 'Nada coincide.'}</p>}
+        ) : <p className="px-2 py-6 text-muted">{filters.status === 'DRAFT' && !filters.q ? 'No quedan borradores.' : filters.issue === 'no_review' && !filters.q ? 'Ya están todos revisados.' : 'Nada coincide.'}</p>}
         <More when={hasNextPage && !isFetchingNextPage} load={() => void fetchNextPage()} root={box} />
       </div>
       {ready ? <p className="sr-only" role="status">{count(items.length)} productos en la lista</p> : null}

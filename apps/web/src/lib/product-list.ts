@@ -34,9 +34,12 @@ export function useProductHref() {
   return useMemo(() => (id = '') => `/panel/productos${id && `/${id}`}${search && `?${search}`}`, [search]);
 }
 
-/** Los vecinos de un producto. En una cola (por revisar, sin foto, sin precio) después del último se vuelve al primero. */
-export function neighbours<T extends { id: string }>(items: T[], id: string, loop: boolean) {
+/**
+ * Los vecinos de un producto. En una cola (por revisar, sin foto, sin precio) después del último se vuelve al primero,
+ * y se saltan los que otra persona tiene abiertos (`taken`): entre dos, cada uno avanza por los suyos.
+ */
+export function neighbours<T extends { id: string }>(items: T[], id: string, loop: boolean, taken?: ReadonlySet<string>) {
   const at = items.findIndex((p) => p.id === id);
-  const other = loop ? items.find((p) => p.id !== id) : undefined;
-  return { at, prev: at > 0 ? items[at - 1] : undefined, next: at < 0 ? other : items[at + 1] ?? other };
+  const queue = loop ? [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0))] : at < 0 ? [] : items.slice(at + 1, at + 2);
+  return { at, prev: at > 0 ? items[at - 1] : undefined, next: (loop && queue.find((p) => !taken?.has(p.id))) || queue[0] };
 }

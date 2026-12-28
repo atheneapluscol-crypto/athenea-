@@ -37,7 +37,7 @@ export function LoginForm({ back }: { back: string }) {
         <Field label="Código de acceso" error={error}>{(p) => <CodeInput {...p} name="code" required autoFocus />}</Field>
         <Button type="submit" variant="primary" loading={busy} className="mt-2 h-11">Entrar</Button>
       </form>
-      <p className="mt-7 text-xs text-muted">¿Perdiste el código? Pídele uno nuevo a quien desarrolló la página.</p>
+      <p className="mt-7 text-xs text-muted">¿Perdiste el código? Pídele otro a quien te lo dio.</p>
     </>
   );
 }

@@ -22,13 +22,13 @@ export default function Overview() {
   const figures = [
     { label: 'Consultas hoy', value: data && count(data.orders.TODAY), note: 'Desde la página', href: '/panel/consultas?periodo=TODAY' },
     { label: 'Consultas en 7 días', value: data && count(data.orders.WEEK), note: data && `${count(data.orders.ALL)} desde el comienzo`, href: '/panel/consultas?periodo=WEEK' },
-    { label: 'Productos por revisar', value: p && count(p.DRAFT), note: p && `${count(p.ACTIVE)} publicados`, href: '/panel/productos?estado=DRAFT' },
+    { label: 'Productos por revisar', value: p && count(p.noReview), note: p && `${count(p.DRAFT + p.ACTIVE - p.noReview)} de ${count(p.DRAFT + p.ACTIVE)} revisados`, href: '/panel/productos?falta=no_review' },
     { label: 'Referidos nuevos', value: data && count(data.referrals.NEW), note: data && plural(data.referrals.JOINED, 'ya vende', 'ya venden'), href: '/panel/referidos?estado=NEW' },
   ];
   const pending = p ? [
     { n: data!.applicants.NEW, text: plural(data!.applicants.NEW, 'aspirante por contactar', 'aspirantes por contactar'), href: '/panel/aspirantes?estado=NEW' },
     { n: data!.referrals.NEW, text: plural(data!.referrals.NEW, 'referido por contactar', 'referidos por contactar'), href: '/panel/referidos?estado=NEW' },
-    { n: p.DRAFT, text: plural(p.DRAFT, 'producto espera tu revisión', 'productos esperan tu revisión'), href: '/panel/productos?estado=DRAFT' },
+    { n: p.DRAFT, text: plural(p.DRAFT, 'borrador sin publicar', 'borradores sin publicar'), href: '/panel/productos?estado=DRAFT' },
     { n: p.noImage, text: plural(p.noImage, 'producto no tiene imagen', 'productos no tienen imagen'), href: '/panel/productos?falta=no_image' },
     { n: p.noPrice, text: plural(p.noPrice, 'producto dice "Consultar" en vez de precio', 'productos dicen "Consultar" en vez de precio'), href: '/panel/productos?falta=no_price' },
   ].filter((x) => x.n > 0) : [];
@@ -80,7 +80,7 @@ export default function Overview() {
   return (
     <>
       <PageHeader title="Resumen" description="Cómo va el negocio y qué está pendiente.">
-        {p?.DRAFT ? <LinkButton href="/panel/productos/revisar" variant="primary">Revisar productos</LinkButton> : null}
+        {p?.noReview ? <LinkButton href="/panel/productos/revisar" variant="primary">Revisar productos</LinkButton> : null}
       </PageHeader>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-8 xl:grid-cols-3">{blocks.map((b) => parts[b])}</div>
       {blocks.length ? null : <Empty title="El Resumen está vacío" action={<LinkButton href="/panel/personalizacion">Elegir qué ver</LinkButton>}>Ocultaste todas sus partes.</Empty>}

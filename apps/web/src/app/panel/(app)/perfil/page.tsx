@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { initials } from '@/components/avatar';
 import { CodeInput } from '@/components/login';
+import { NewCode } from '@/components/new-code';
 import { PhotoCrop } from '@/components/photo-crop';
 import { Button, Field, Input, cx } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -108,11 +109,7 @@ function Code() {
     <form method="post" noValidate onSubmit={(e) => void submit(e)} className={ROW}>
       <div><h2 className="text-base">Código de acceso</h2><p className="mt-1 text-muted">Es lo único que se pide para entrar. Si crees que alguien más lo tiene, crea otro.</p></div>
       {fresh ? (
-        <div role="status" className="flex max-w-md flex-col gap-4">
-          <p className="text-muted">Este es tu código nuevo. Guárdalo ahora, porque no se vuelve a mostrar. El anterior ya no sirve y se cerró la sesión en los demás equipos.</p>
-          <p className="tnum rounded-xl border border-line bg-wash px-4 py-3 text-lg font-semibold tracking-[0.06em] text-ink select-all">{fresh}</p>
-          <p className="flex gap-2"><Button variant="primary" onClick={() => void navigator.clipboard.writeText(fresh).then(() => toast.success('Código copiado'))}>Copiar código</Button><Button variant="ghost" onClick={() => setFresh(undefined)}>Ya lo guardé</Button></p>
-        </div>
+        <NewCode code={fresh} onDone={() => setFresh(undefined)}>Este es tu código nuevo. Guárdalo ahora, porque no se vuelve a mostrar. El anterior ya no sirve y se cerró la sesión en los demás equipos.</NewCode>
       ) : (
         <div className="flex max-w-md flex-col gap-4">
           <Field label="Código actual" error={error} hint="Para confirmar que eres tú quien lo cambia.">{(p) => <CodeInput {...p} className="h-9" name="current" value={current} onChange={(e) => { setCurrent(e.target.value); setError(undefined); }} />}</Field>

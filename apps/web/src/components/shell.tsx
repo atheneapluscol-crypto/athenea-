@@ -1,6 +1,6 @@
 'use client';
 import {
-  IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconPalette, IconSchool, IconUserCircle, IconUserPlus, IconX, type Icon,
+  IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconPalette, IconSchool, IconUserCircle, IconUserPlus, IconUsers, IconX, type Icon,
 } from '@tabler/icons-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Section, SessionUser } from '@athenea/contracts';
@@ -12,7 +12,9 @@ import { api, ApiError } from '@/lib/api';
 import { count } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
 import { GROUPS, SECTION_NAMES, useMe, visible, wear } from '@/lib/taste';
+import { useTogether } from '@/lib/together';
 import { Avatar } from './avatar';
+import { Cursors, Present } from './together';
 import { Button, Failed, cx } from './ui';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -41,13 +43,13 @@ function Nav({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void 
   const pathname = usePathname();
   const { data } = useDashboard();
   const { menu, menuHidden } = user.preferences;
-  const badges: Partial<Record<Section, Pick<Item, 'badge' | 'badgeLabel'>>> = { aspirantes: { badge: data?.applicants.NEW, badgeLabel: 'nuevos' }, referidos: { badge: data?.referrals.NEW, badgeLabel: 'nuevos' }, productos: { badge: data?.products.DRAFT, badgeLabel: 'por revisar' } };
+  const badges: Partial<Record<Section, Pick<Item, 'badge' | 'badgeLabel'>>> = { aspirantes: { badge: data?.applicants.NEW, badgeLabel: 'nuevos' }, referidos: { badge: data?.referrals.NEW, badgeLabel: 'nuevos' }, productos: { badge: data?.products.noReview, badgeLabel: 'por revisar' } };
   const groups: { label: string; items: Item[] }[] = [
     ...GROUPS.map(({ label, sections }, i) => ({ label, items: [
       ...(i === 0 ? [{ href: '/panel', label: 'Resumen', icon: IconHome }] : []),
       ...visible(menu, menuHidden).filter((s) => sections.includes(s)).map((s) => ({ href: `/panel/${s}`, label: SECTION_NAMES[s], icon: SECTION_ICONS[s], ...badges[s] })),
     ] })),
-    { label: 'Cuenta', items: [{ href: '/panel/perfil', label: 'Perfil', icon: IconUserCircle }, { href: '/panel/personalizacion', label: 'Personalización', icon: IconPalette }] },
+    { label: 'Cuenta', items: [{ href: '/panel/perfil', label: 'Perfil', icon: IconUserCircle }, ...(user.role === 'MEMBER' ? [] : [{ href: '/panel/personas', label: 'Personas', icon: IconUsers }]), { href: '/panel/personalizacion', label: 'Personalización', icon: IconPalette }] },
   ].filter((g) => g.items.length);
   return (
     <nav aria-label="Panel" className="flex flex-col gap-6">
@@ -103,6 +105,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { if (expired) router.replace(`/panel/entrar?volver=${encodeURIComponent(window.location.pathname + window.location.search)}`); }, [expired, router]);
   const { theme, accent, size, start, menuHidden } = user?.preferences ?? {}, known = Boolean(user);
   useLayoutEffect(() => { if (theme && accent && size) wear({ theme, accent, size }); }, [theme, accent, size]);
+  useTogether(known && !expired);
   // Al abrir el panel se llega a la sección preferida
   const [arrived, setArrived] = useState(false);
   useLayoutEffect(() => {
@@ -117,11 +120,11 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a href="#contenido" className="sr-only z-50 rounded-lg bg-ink px-3 py-2 text-sheet focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Ir al contenido</a>
       <aside className="sticky top-0 hidden h-dvh flex-col gap-3 px-3 pt-6 pb-3 lg:flex">
-        <Link href="/panel" className="self-start rounded-lg px-2" aria-label="ATHENEA+, resumen"><Brand /></Link>
+        <div className="flex h-9 items-center justify-between"><Link href="/panel" className="rounded-lg px-2" aria-label="ATHENEA+, resumen"><Brand /></Link><Present me={user.id} /></div>
         <div className={MENU}><Nav user={user} /></div><Account user={user} />
       </aside>
       <div className="flex items-center justify-between px-4 py-3 lg:hidden">
-        <Brand /><Button variant="ghost" size="icon" aria-label="Abrir menú" onClick={() => menu.current?.showModal()}><IconMenu2 size={20} /></Button>
+        <Brand /><span className="flex items-center gap-1"><Present me={user.id} align="right" /><Button variant="ghost" size="icon" aria-label="Abrir menú" onClick={() => menu.current?.showModal()}><IconMenu2 size={20} /></Button></span>
       </div>
       <dialog ref={menu} aria-label="Menú" onClick={(e) => { if (e.target === menu.current) menu.current?.close(); }} className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-canvas p-0 shadow-float">
         <div className="flex h-full flex-col gap-3 p-3 pt-4">
@@ -132,6 +135,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main id="contenido" className="min-h-[calc(100dvh-4rem)] rounded-t-2xl border border-line bg-sheet px-5 pt-6 shadow-sheet sm:px-8 sm:pt-7 lg:my-2.5 lg:mr-2.5 lg:min-h-[calc(100dvh-1.25rem)] lg:rounded-2xl">
         <div className="mx-auto max-w-[80rem] pb-8">{children}</div>
       </main>
+      <Cursors />
     </div>
   );
 }

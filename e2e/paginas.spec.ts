@@ -50,7 +50,7 @@ test('el mapa del sitio y robots hablan del dominio de la página, y del panel n
   expect(map + robots).not.toMatch(/panel/i);
 });
 
-const DEL_PANEL = ['', '/consultas', '/aspirantes', '/referidos', '/productos', '/productos/nuevo', '/productos/revisar', '/categorias', '/categorias/nueva', '/carga', '/capacitaciones', '/sesiones', '/perfil', '/personalizacion'];
+const DEL_PANEL = ['', '/consultas', '/aspirantes', '/referidos', '/productos', '/productos/nuevo', '/productos/revisar', '/categorias', '/categorias/nueva', '/carga', '/capacitaciones', '/sesiones', '/perfil', '/personas', '/personalizacion'];
 test('todas las pantallas del panel', async ({ page }) => {
   test.setTimeout(120_000);
   await entrar(page);

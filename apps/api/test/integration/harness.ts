@@ -59,7 +59,7 @@ export async function startApp() {
       return { category, admin, create, product: (await create()).body };
     },
     async admin() {
-      const user = await db.user.findFirst() ?? await db.user.create({ data: { email: 'dueno', name: 'Admin', passwordHash } });
+      const user = await db.user.findFirst({ where: { role: 'OWNER' } }) ?? await db.user.create({ data: { role: 'OWNER', name: 'Admin', passwordHash } });
       const res = await call('POST', '/auth/login', { body: { code: CODE } });
       return { id: user.id, cookie: cookieOf(res.headers) };
     },

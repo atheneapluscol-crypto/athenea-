@@ -18,6 +18,6 @@ await db.category.createMany({
 });
 
 // Solo para probar, con un código conocido. El de verdad lo da `npm run acceso`
-if (process.env.SEED_CODE && !(await db.user.count())) await db.user.create({ data: { email: 'dueno', name: 'Administrador', passwordHash: await hashCode(process.env.SEED_CODE.replaceAll('-', '')) } });
+if (process.env.SEED_CODE && !(await db.user.count())) await db.user.create({ data: { role: 'OWNER', name: 'Administrador', passwordHash: await hashCode(process.env.SEED_CODE.replaceAll('-', '')) } });
 console.log(`Listo: ${await db.category.count()} categorías, ${await db.user.count()} cuenta(s) del panel`);
 await db.$disconnect();

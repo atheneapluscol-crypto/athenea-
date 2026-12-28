@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput, ProductQuery } from '@athenea/contracts';
+import { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput, ProductQuery, ProductSave, ReviewInput, type SessionUser } from '@athenea/contracts';
 import { z } from 'zod';
-import { Access, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
+import { Access, CurrentUser, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { CatalogWriteService } from './catalog-write.service.js';
 import { CatalogService } from './catalog.service.js';
 
@@ -23,9 +23,10 @@ class AdminCatalogController {
   constructor(private readonly catalog: CatalogWriteService) {}
   @Get('products') list(@Query(zod(AdminProductQuery)) query: z.output<typeof AdminProductQuery>) { return this.catalog.list(query); }
   @Get('products/:id') get(@Param('id', uuid) id: string) { return this.catalog.get(id); }
-  @Post('products') create(@Body(zod(ProductInput)) body: z.output<typeof ProductInput>) { return this.catalog.create(body); }
-  @Patch('products') patchMany(@Body(zod(BulkProductPatch)) body: z.output<typeof BulkProductPatch>) { return this.catalog.patchMany(body); }
-  @Put('products/:id') update(@Param('id', uuid) id: string, @Body(zod(ProductInput)) body: z.output<typeof ProductInput>) { return this.catalog.update(id, body); }
+  @Post('products') create(@Body(zod(ProductInput)) body: z.output<typeof ProductInput>, @CurrentUser() user: SessionUser) { return this.catalog.create(body, user.name); }
+  @Patch('products') patchMany(@Body(zod(BulkProductPatch)) body: z.output<typeof BulkProductPatch>, @CurrentUser() user: SessionUser) { return this.catalog.patchMany(body, user.name); }
+  @Put('products/:id') update(@Param('id', uuid) id: string, @Body(zod(ProductSave)) body: z.output<typeof ProductSave>, @CurrentUser() user: SessionUser) { return this.catalog.update(id, body, user.name); }
+  @Put('products/:id/review') review(@Param('id', uuid) id: string, @Body(zod(ReviewInput)) { reviewed }: z.output<typeof ReviewInput>, @CurrentUser() user: SessionUser) { return this.catalog.review(id, reviewed, user.name); }
   @Delete('products/:id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.catalog.remove(id); }
   @Get('categories') categories() { return this.catalog.listCategories(); }
   @Post('categories') createCategory(@Body(zod(CategoryInput)) body: z.output<typeof CategoryInput>) { return this.catalog.createCategory(body); }

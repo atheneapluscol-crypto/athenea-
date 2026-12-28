@@ -66,7 +66,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
   const id = useId();
   const note = error ?? hint;
   return (
-    <div className={className}>
+    <div data-at={label} className={className}>
       <label htmlFor={id} className="mb-1.5 block font-medium text-ink">{label}</label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? `${id}-n` : undefined })}
       {note ? <p id={`${id}-n`} className={cx('mt-1.5 text-xs', error ? 'text-bad' : 'text-muted')}>{note}</p> : null}

@@ -1,17 +1,20 @@
 'use client';
 import { ProductInput } from '@athenea/contracts';
-import { IconArchive, IconArrowLeft, IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconArchive, IconArrowLeft, IconCheck, IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type SetStateAction } from 'react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
-import { count } from '@/lib/format';
+import { ago, count } from '@/lib/format';
 import { useCategories, useSave, useUnsavedGuard } from '@/lib/hooks';
+import { merge, type Clash } from '@/lib/merge';
 import { productName } from '@/lib/product';
 import { neighbours, useProductHref, useProductList } from '@/lib/product-list';
+import { useMe } from '@/lib/taste';
+import { useTaken, useThere } from '@/lib/together';
 import { flatten } from '@/lib/tree';
 import type { PStatus, ProductFull } from '@/lib/types';
 import { fromSaved, newVariant, toSaved, type Variant } from '@/lib/variants';
@@ -21,6 +24,7 @@ import { LeaveDialog, useSubmitKey } from './leave';
 import { Photos } from './photos';
 import { ProductPrices } from './product-prices';
 import { Prose } from './site/prose';
+import { Faces, first } from './together';
 import { Badge, Button, Confirm, Failed, Field, Input, Skeleton, Textarea, buttonClass, cx } from './ui';
 
 interface Form { sku: string; name: string; description: string; categoryId: string; optionName: string; formUrl: string; imageUrls: string[]; status: PStatus; position: number; variants: Variant[] }
@@ -28,21 +32,21 @@ const EMPTY: Form = { sku: '', name: '', description: '', categoryId: '', option
 const toForm = (p: ProductFull): Form => ({
   sku: p.sku, name: p.name, description: p.description ?? '', categoryId: p.categoryId, optionName: p.optionName ?? '', formUrl: p.formUrl ?? '', imageUrls: p.imageUrls, status: p.status, position: p.position, variants: p.variants.map(fromSaved),
 });
-const toBody = (f: Form) => ({ ...f, sku: f.sku || undefined, formUrl: f.formUrl.trim() || null, variants: f.variants.map(toSaved) });
+const toBody = (f: Form, more: { seen?: string; reviewed?: boolean } = {}) => ({ ...f, ...more, sku: f.sku || undefined, formUrl: f.formUrl.trim() || null, variants: f.variants.map(toSaved) });
 const load = (id: string) => ({ queryKey: ['product', id], queryFn: () => api<ProductFull>(`/admin/catalog/products/${id}`), staleTime: 15_000 });
 const REFRESH = ['products', 'dashboard', 'categories'];
 
 export function ProductEditor({ id }: { id?: string }) {
   const { data, error, refetch, isStale, isFetchedAfterMount } = useQuery({ ...load(id ?? ''), enabled: Boolean(id), refetchOnWindowFocus: false });
-  // Se empieza a editar con lo último guardado y después nada lo cambia por debajo
+  // Se empieza a editar con lo último guardado. Lo que otro guarde después se suma en el editor, sin borrar lo que se lleva escrito
   const [product, setProduct] = useState<ProductFull>();
   if (!product && data && (isFetchedAfterMount || !isStale)) setProduct(data);
   if (error && !product) return <Failed error={error} retry={() => void refetch()} />;
   if (id && !product) return <div role="status" aria-label="Cargando" className="space-y-6"><Skeleton className="h-7 w-32" /><div className="grid gap-8 sm:grid-cols-[14rem_1fr]"><Skeleton className="aspect-square w-full" /><div className="space-y-4"><Skeleton className="h-9 w-3/4" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div></div></div>;
-  return <Editor product={product} />;
+  return <Editor product={product} latest={data} gone={error instanceof ApiError && error.status === 404} />;
 }
 
-function Editor({ product }: { product?: ProductFull }) {
+function Editor({ product, latest = product, gone = false }: { product?: ProductFull; latest?: ProductFull; gone?: boolean }) {
   const id = product?.id;
   const router = useRouter(), client = useQueryClient();
   const categories = useCategories();
@@ -55,14 +59,20 @@ function Editor({ product }: { product?: ProductFull }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState<string>();
+  const [clashes, setClashes] = useState<Clash[]>([]);
+  /** Las veces que se ha guardado desde aquí: después de cada una, la descripción vuelve a leerse como en la página. */
+  const [round, setRound] = useState(0);
+  /** De cuándo es lo que se está editando. */
+  const [seen, setSeen] = useState(product?.updatedAt);
+  const me = useMe().data, there = useThere(`/panel/productos/${id}`, me?.id), taken = useTaken(me?.id);
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedGuard(dirty, setLeaving);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
-  // Por revisar, sin foto y sin precio son colas: al resolver uno se pasa al siguiente
+  // Sin revisar, sin foto, sin precio y los borradores son colas: al resolver uno se pasa al siguiente
   const draft = saved.status === 'DRAFT';
   const queue = Boolean(id) && (filters.status === 'DRAFT' || Boolean(filters.issue));
-  const { at, prev, next } = neighbours(items, id ?? '', queue);
+  const { at, prev, next } = neighbours(items, id ?? '', queue, taken);
   const nextId = next?.id;
   // El siguiente ya viene en camino: al publicar aparece de una vez
   useEffect(() => { if (nextId) void client.prefetchQuery(load(nextId)); }, [client, nextId]);
@@ -70,10 +80,17 @@ function Editor({ product }: { product?: ProductFull }) {
   const advance = () => router.push(next ? href(next.id) : href());
 
   const save = useSave(
-    ({ form: sent }: { form: Form; to?: string }) => api<ProductFull>(id ? `/admin/catalog/products/${id}` : '/admin/catalog/products', { method: id ? 'PUT' : 'POST', body: toBody(sent) }),
+    async ({ form: sent, reviewed }: { form: Form; to?: string; reviewed?: boolean }) => {
+      try { return await api<ProductFull>(id ? `/admin/catalog/products/${id}` : '/admin/catalog/products', { method: id ? 'PUT' : 'POST', body: toBody(sent, { seen, reviewed }) }); }
+      catch (cause) {
+        // Otro guardó un instante antes: lo suyo se trae, se suma a lo escrito y se vuelve a guardar a sabiendas
+        if (cause instanceof ApiError && cause.status === 409 && seen) await client.refetchQueries({ queryKey: ['product', id] });
+        throw cause;
+      }
+    },
     { refresh: REFRESH, onSuccess: (stored, { form: sent, to }) => {
       client.setQueryData(['product', stored.id], stored);
-      setSaved(sent); setForm(sent);
+      const kept = toForm(stored); setSaved(kept); setForm(kept); setSeen(stored.updatedAt); setRound((n) => n + 1);
       toast.success(sent.status === 'ARCHIVED' && saved.status !== 'ARCHIVED' ? 'Producto archivado' : sent.status === 'ACTIVE' && saved.status !== 'ACTIVE' ? 'Producto publicado' : 'Cambios guardados');
       if (to) router.push(to);
       else if (queue && sent.status !== 'DRAFT') advance();
@@ -82,8 +99,26 @@ function Editor({ product }: { product?: ProductFull }) {
   );
   const remove = useSave(() => api(`/admin/catalog/products/${id}`, { method: 'DELETE' }), { done: 'Producto eliminado', refresh: REFRESH, onSuccess: () => (queue ? advance() : router.replace(href())) });
 
-  const submit = useCallback((status: PStatus = form.status, to?: string) => {
+  const review = useSave((reviewed: boolean) => api<ProductFull>(`/admin/catalog/products/${id}/review`, { method: 'PUT', body: { reviewed } }), { refresh: REFRESH, onSuccess: (stored, reviewed) => {
+    client.setQueryData(['product', stored.id], stored);
+    if (reviewed && queue) advance();
+  } });
+
+  // Lo que otro guarda mientras tanto llega solo, y se suma. Una foto propia también cambia de dirección cuando el servidor la prepara
+  const news = latest && seen && !save.isPending && (Date.parse(latest.updatedAt) > Date.parse(seen) || (latest.updatedAt === seen && String(latest.imageUrls) !== String(saved.imageUrls))) ? latest : undefined;
+  if (news) {
+    const theirs = toForm(news), named = categories.data, result = merge(saved, form, theirs, (field, f) => (field === 'categoryId' ? sentenceCase(named?.find((c) => c.id === f.categoryId)?.name ?? 'Otra') : field === 'imageUrls' ? (f.imageUrls.length ? `${f.imageUrls.length} ${f.imageUrls.length > 1 ? 'fotos' : 'foto'}` : 'Sin foto') : field === 'status' ? PRODUCT_STATUS[f.status].label : String(f[field]) || 'Vacío'));
+    setSaved(theirs); setForm(result.form); setSeen(news.updatedAt);
+    // Lo que ya estaba por decidir y nadie volvió a tocar, sigue por decidir
+    setClashes((old) => [...result.clashes, ...old.filter((c) => !result.clashes.some((n) => n.key === c.key))]);
+  }
+  const by = latest?.updatedBy, told = useRef(seen);
+  useEffect(() => { if (seen === told.current) return; told.current = seen; if (by && by !== me?.name) toast.info(`${first(by)} guardó cambios en este producto`, { id: 'otro', description: 'Ya los estás viendo.' }); }, [seen, by, me?.name]);
+  const settle = (clash: Clash, take: boolean) => { if (take) setForm(clash.take); setClashes((all) => all.filter((c) => c !== clash)); };
+
+  const submit = useCallback((status: PStatus = form.status, to?: string, reviewed?: boolean) => {
     if (save.isPending) return;
+    if (clashes.length) { toast.error('Elige primero con cuál versión quedarte'); document.getElementById('decidir')?.scrollIntoView({ block: 'center' }); return; }
     const sent = { ...form, status };
     const result = ProductInput.safeParse(toBody(sent));
     const found: Record<string, string> = {};
@@ -99,11 +134,13 @@ function Editor({ product }: { product?: ProductFull }) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
-    save.mutate({ form: sent, to });
-  }, [form, save]);
+    save.mutate({ form: sent, to, reviewed });
+  }, [form, save, clashes]);
 
-  const main = draft ? 'ACTIVE' as const : form.status;
-  useSubmitKey(() => { if (!leaving && !deleting) submit(main); });
+  const main = draft ? 'ACTIVE' as const : form.status, reviewing = queue && filters.issue === 'no_review', reviewed = latest?.reviewedAt ? latest : undefined;
+  // Publicar un borrador es darlo por revisado. En la cola de revisión, seguir también
+  const go = () => { if (reviewing && !draft && !dirty && !clashes.length) review.mutate(true); else submit(main, undefined, draft || reviewing || undefined); };
+  useSubmitKey(() => { if (!leaving && !deleting && !gone) go(); });
 
   const read = productName(form.name);
   const priced = form.variants.filter((v) => v.price !== null).length;
@@ -123,13 +160,17 @@ function Editor({ product }: { product?: ProductFull }) {
       <h1 className="sr-only">{saved.name || 'Nuevo producto'}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href={href()} scroll={false} aria-label="Volver al catálogo" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
-        {id ? <span role="status"><Badge tone={state.tone}>{queue && draft && filters.status === 'DRAFT' ? `Quedan ${count(total)} por revisar` : state.label}</Badge></span> : <p className="text-base font-semibold text-ink">Nuevo producto</p>}
-        {queue && filters.issue ? <p className="tnum text-muted">{filters.issue === 'no_image' ? `${count(total)} sin foto` : `${count(total)} sin precio`}</p> : null}
+        {id ? <span role="status"><Badge tone={state.tone}>{queue && draft && filters.status === 'DRAFT' ? `Quedan ${count(total)} borradores` : state.label}</Badge></span> : <p className="text-base font-semibold text-ink">Nuevo producto</p>}
+        {queue && filters.issue ? <p className="tnum text-muted">{filters.issue === 'no_image' ? `${count(total)} sin foto` : filters.issue === 'no_price' ? `${count(total)} sin precio` : `Quedan ${count(total)} por revisar`}</p> : null}
+        <Faces people={there} />
         <span className="ml-auto flex items-center">
           {product && saved.status === 'ACTIVE' ? <a href={`/producto/${product.slug}`} target="_blank" rel="noopener" className={buttonClass({ variant: 'ghost', size: 'sm' })}><IconExternalLink size={16} aria-hidden /><span className="max-sm:sr-only">Ver en la página</span></a> : null}
           {id && at >= 0 ? <>{step(prev, 'Producto anterior', IconChevronLeft)}<span className="tnum text-muted max-sm:hidden">{count(at + 1)} de {count(total)}</span>{step(items[at + 1], 'Producto siguiente', IconChevronRight)}</> : null}
         </span>
       </div>
+
+      {gone ? <p role="alert" className="mb-6 rounded-xl bg-bad-wash px-4 py-3 text-bad">Alguien eliminó este producto mientras lo tenías abierto. Ya no se puede guardar.</p> : null}
+      {clashes.length ? <Decide clashes={clashes} who={by ? first(by) : 'La otra persona'} onSettle={settle} /> : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 @xl:grid-cols-[13.5rem_minmax(0,1fr)] @3xl:grid-cols-[17rem_minmax(0,1fr)]">
         <div className="@xl:sticky @xl:top-6 @xl:self-start"><Photos value={form.imageUrls} onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))} /></div>
@@ -144,7 +185,7 @@ function Editor({ product }: { product?: ProductFull }) {
           </div>
           <ProductPrices variants={form.variants} reason={form.optionName} errors={errors} onReason={(optionName) => patch({ optionName })} onChange={(change: SetStateAction<Variant[]>) => setForm((f) => ({ ...f, variants: typeof change === 'function' ? change(f.variants) : change }))} />
           <Field label="Formulario" error={errors.formUrl} hint="Para planes de telefonía, bancos y trámites. En la página sale como un botón, en lugar de la cantidad.">{(p) => <Input {...p} type="url" inputMode="url" value={form.formUrl} maxLength={2000} placeholder="https://docs.google.com/forms/…" onChange={(e) => patch({ formUrl: e.target.value })} />}</Field>
-          <Description key={String(saved === initial)} value={form.description} error={errors.description} onChange={(description) => patch({ description })} />
+          <Description key={round} value={form.description} error={errors.description} onChange={(description) => patch({ description })} />
           <div className="border-t border-line pt-5">
             <Field label="Código (SKU)" error={errors.sku} hint={id ? 'La carga masiva reconoce el producto por este código. Si lo cambias, creará otro.' : 'Si lo dejas vacío, se crea solo.'} className="max-w-96">{(p) => <Input {...p} value={form.sku} maxLength={80} onChange={(e) => patch({ sku: e.target.value })} />}</Field>
             {id ? <div className="mt-5 -ml-3 flex flex-wrap gap-1">
@@ -160,15 +201,39 @@ function Editor({ product }: { product?: ProductFull }) {
           {dirty ? <span className="text-ink">Cambios sin guardar</span> : null}{dirty && missing.length ? <span className="text-muted"> · </span> : null}
           {missing.length ? <span className="text-warn">Falta {missing.length > 1 ? `${missing.slice(0, -1).join(', ')} y ${missing.at(-1)}` : missing[0]}</span> : dirty ? null : <span className="text-muted">{soldOut ? 'Todo está agotado' : 'Está completo'}</span>}
         </p>
+        {id && !draft && !reviewing ? <Button variant="ghost" aria-pressed={Boolean(reviewed)} loading={review.isPending} title={reviewed ? `Revisado por ${reviewed.reviewedBy}, ${ago(reviewed.reviewedAt!)}` : 'Para saber cuáles ya se miraron. No cambia nada en la página'} className={reviewed ? 'text-ok!' : undefined} onClick={() => review.mutate(!reviewed)}><IconCheck size={17} aria-hidden />{reviewed ? <>Revisado<span className="max-sm:hidden"> por {first(reviewed.reviewedBy ?? '')}</span></> : 'Marcar revisado'}</Button> : null}
         {queue && next ? <Link href={href(next.id)} className={buttonClass({ variant: 'ghost' })}>Saltar</Link> : null}
         {draft ? <Button disabled={!dirty && Boolean(id)} onClick={() => submit('DRAFT')}><span>Guardar<span className="max-sm:hidden"> borrador</span></span></Button> : null}
         {saved.status === 'ARCHIVED' ? <Button onClick={() => submit('ACTIVE')}>Volver a publicar</Button> : null}
-        <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending} disabled={!draft && !dirty} title="Ctrl + Enter" onClick={() => submit(main)}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
+        <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending || (reviewing && review.isPending)} disabled={gone || (!draft && !dirty && !reviewing)} title="Ctrl + Enter" onClick={go}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : reviewing ? (next ? 'Revisado y seguir' : 'Marcar revisado') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
       </div>
 
       <LeaveDialog to={leaving} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
+  );
+}
+
+/** Los dos cambiaron lo mismo: se ve lo de cada uno y se elige, uno por uno. */
+function Decide({ clashes, who, onSettle }: { clashes: Clash[]; who: string; onSettle: (clash: Clash, take: boolean) => void }) {
+  return (
+    <section id="decidir" role="alert" aria-label="Cambios que chocan" className="mb-6 rounded-xl bg-warn-wash p-4">
+      <h2 className="text-base text-warn">{who} cambió lo mismo que tú</h2>
+      <p className="mt-0.5 text-text">Elige con cuál quedarte. Lo demás que guardó ya está sumado.</p>
+      <ul className="mt-3 space-y-2">
+        {clashes.map((c) => (
+          <li key={c.key} className="grid items-center gap-x-4 gap-y-2 rounded-lg bg-sheet p-3 @xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]">
+            <p className="font-medium text-ink">{c.label}</p>
+            {([['Lo tuyo', c.mine, false, 'Dejar lo mío'], [`Lo de ${who}`, c.theirs, true, `Usar lo de ${who}`]] as const).map(([title, value, take, action]) => (
+              <div key={title} className="flex min-w-0 items-center justify-between gap-3">
+                <p className="min-w-0"><span className="block text-xs text-muted">{title}</span><span className="tnum line-clamp-3 text-ink [overflow-wrap:anywhere]">{value}</span></p>
+                <Button size="sm" className="shrink-0" onClick={() => onSettle(c, take)}>{action}</Button>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

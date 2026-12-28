@@ -50,5 +50,9 @@ describe('pasar de un producto a otro', () => {
   it('si ya salió de la cola, sigue el primero que quede', () => {
     expect(neighbours(items, 'z', true).next).toEqual({ id: 'a' });
     expect(neighbours(items, 'z', false).next).toBeUndefined();
+    // Lo que otra persona tiene abierto se salta; si no queda nada más, se comparte
+    expect(neighbours(items, 'a', true, new Set(['b'])).next).toEqual({ id: 'c' });
+    expect(neighbours(items, 'a', true, new Set(['b', 'c'])).next).toEqual({ id: 'b' });
+    expect(neighbours(items, 'a', false, new Set(['b'])).next).toEqual({ id: 'b' });
   });
 });

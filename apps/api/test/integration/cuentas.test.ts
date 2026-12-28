@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { USUAL } from '@athenea/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { giveCode } from '../../src/modules/identity/index.js';
+import { addPerson, giveCode } from '../../src/modules/identity/index.js';
 import { CODE, startApp, type Harness } from './harness.js';
 
 let h: Harness;
@@ -28,18 +28,18 @@ describe('cuentas', () => {
   it('no existe registro público', async () => expect((await h.call('POST', '/auth/register', { body: {} })).status).toBe(404));
   it('sesión y cierre', async () => {
     const { cookie } = await h.admin();
-    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), name: 'Admin', photo: null, since: expect.any(String), preferences: USUAL });
+    expect((await h.call('GET', '/auth/me', { cookie })).body).toEqual({ id: expect.any(String), role: 'OWNER', color: 0, name: 'Admin', photo: null, since: expect.any(String), preferences: USUAL });
     await h.call('POST', '/auth/logout', { cookie });
     expect((await h.call('GET', '/auth/me', { cookie })).status).toBe(401);
   });
   const login = async (code: string, ip?: string) => h.call('POST', '/auth/login', { body: { code }, ip });
   const inside = async (cookie: string) => (await h.call('GET', '/auth/me', { cookie })).status;
-  it('el comando da el código: crea la cuenta una sola vez, y cada código nuevo jubila al anterior y cierra las sesiones', async () => {
-    const first = await giveCode(h.db);
+  it('cada código nuevo jubila al anterior y cierra las sesiones', async () => {
+    const { id } = await addPerson(h.db, 'Dueño', 'OWNER'), first = await giveCode(h.db, id);
     expect(first).toMatch(/^([2-9A-HJKMNP-TV-Z]{4}-){2}[2-9A-HJKMNP-TV-Z]{4}$/);
     const entered = await login(first), cookie = h.cookieOf(entered.headers);
     expect([entered.status, await inside(cookie)]).toEqual([200, 200]);
-    const second = await giveCode(h.db);
+    const second = await giveCode(h.db, id);
     expect([second === first, await h.db.user.count(), await inside(cookie), (await login(first)).status, (await login(second)).status]).toEqual([false, 1, 401, 401, 200]);
   });
   it('se puede escribir en minúscula, con espacios o sin guiones', async () => {

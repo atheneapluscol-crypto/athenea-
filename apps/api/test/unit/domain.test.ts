@@ -40,7 +40,7 @@ describe('código de acceso', () => {
   it('verifica, rechaza, y lo que no tiene forma de código ni se compara', async () => {
     const stored = await hashCode('PRBA2345WXYZ');
     expect(stored).toMatch(/^\$argon2id\$/);
-    expect(await Promise.all([matches(stored, 'PRBA2345WXYZ'), matches(stored, 'PRBA2345WXYA'), matches(undefined, 'PRBA2345WXYZ')])).toEqual([true, false, false]);
+    expect(await Promise.all([matches(stored, 'PRBA2345WXYZ'), matches(stored, 'PRBA2345WXYA'), matches('', 'PRBA2345WXYZ')])).toEqual([true, false, false]);
     expect(await matches(await hashCode('corto'), 'corto')).toBe(false);
   });
 });

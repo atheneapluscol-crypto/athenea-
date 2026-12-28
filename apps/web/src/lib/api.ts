@@ -1,6 +1,11 @@
+import { LIVE_HEADER } from '@athenea/contracts';
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly issues: { path: string; message: string }[] = []) { super(message); }
 }
+
+/** La conexión en vivo de esta pestaña (lib/together.ts): quien guarda no recibe el aviso de su propio cambio. */
+export const tab = { conn: '' };
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown };
 
@@ -9,7 +14,7 @@ export async function api<T = void>(path: string, { method = 'GET', body }: Opti
   const res = await fetch(`/api${path}`, {
     method, cache: 'no-store',
     ...(body === undefined ? {} : { body: isFile ? body : JSON.stringify(body) }),
-    ...(body === undefined || isFile ? {} : { headers: { 'content-type': 'application/json' } }),
+    headers: { ...(body === undefined || isFile ? {} : { 'content-type': 'application/json' }), ...(tab.conn && method !== 'GET' ? { [LIVE_HEADER]: tab.conn } : {}) },
   }).catch(() => { throw new ApiError(0, 'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'); });
   const text = await res.text();
   const data = text && res.headers.get('content-type')?.includes('json') ? JSON.parse(text) : undefined;
