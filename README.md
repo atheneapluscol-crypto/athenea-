@@ -96,7 +96,7 @@ Nada llega a producción sin pasar por `.github/workflows/publicar.yml`:
 2. **¿Rompe algo?** A la vez: tipos, reglas y web; la API con base y Redis de verdad; y el proyecto armado completo con el mismo `publicar.sh` de producción, usado desde un navegador como el dueño y como un visitante.
 3. **Veredicto.** Si todo está bien y es `main`, se publica. Si allá la versión nueva no arranca, el servidor vuelve solo a la anterior.
 
-Lo normal es trabajar en una rama y abrir un *pull request*: se revisa igual, sin publicar, y al unirlo a `main` sale. Quien puede escribir en `main` puede cambiar producción: que sean pocos.
+Se trabaja directo en `main`: cada `git push` se prueba y, si pasa, sale a producción. Si falla, producción se queda como estaba y se corrige con otro envío. Quien puede escribir en `main` puede cambiar producción: que sean pocos.
 
 En el repositorio hacen falta tres secretos (*Settings, Secrets and variables, Actions*): `VPS` (`root@` y la IP), `VPS_LLAVE` (la llave privada de GitHub, que no es la tuya) y `VPS_HUELLA` (lo que da `ssh-keyscan -t ed25519` con la IP). En el servidor esa llave solo puede enviar el proyecto y publicarlo (`deploy/porteria.sh`). Se agrega al prepararlo, con `LLAVE_GITHUB`.
 
