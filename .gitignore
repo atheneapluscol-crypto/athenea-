@@ -16,4 +16,3 @@ next-env.d.ts
 .vercel
 deploy/.env
 deploy/respaldos/
-deploy/.puerta

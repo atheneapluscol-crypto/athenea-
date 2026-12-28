@@ -18,7 +18,7 @@ DO \$\$ DECLARE c record; BEGIN
   LOOP EXECUTE format('UPDATE public.%I SET %I = replace(%I::text, %L, %L)::%s WHERE strpos(%I::text, %L) > 0', c.t, c.n, c.n, '$old/media/', '$new/media/', c.kind, c.n, '$old/media/'); END LOOP;
 END \$\$;
 SQL
-docker compose up -d --wait api worker
+docker compose up -d --wait api1 api2 worker
 docker compose exec -T redis redis-cli flushdb >/dev/null
 docker compose build web1
 docker compose up -d --wait

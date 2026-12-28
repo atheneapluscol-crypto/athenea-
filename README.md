@@ -76,13 +76,13 @@ Y allá, en `/srv/athenea/deploy`:
 
 ```bash
 cp .env.example .env                      # las dos direcciones, la clave del túnel y las demás
-docker compose build api
-docker compose up -d --wait api worker    # la web necesita la API encendida para compilarse
+docker compose build api1
+docker compose up -d --wait api1 api2 worker    # la web necesita la API encendida para compilarse
 docker compose build web1
 docker compose up -d
 ```
 
-Para una versión nueva, `git push servidor main` y los mismos pasos desde `build api`. Con solo cambios en la web, `docker compose build web1` y luego `docker compose up -d --no-deps web1`, y después `web2`: siempre queda una atendiendo.
+Las versiones siguientes las publica GitHub (ver "De GitHub al servidor"). A mano es lo mismo: `git push servidor main` y allá `sh publicar.sh`. Guarda la base, compila, cambia las copias de a una para que nadie lo note y, si la versión nueva no arranca, vuelve a la anterior.
 
 **Sin dominio todavía**, se deja `COMPOSE_PROFILES` vacío, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
