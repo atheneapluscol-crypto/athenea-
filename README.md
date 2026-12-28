@@ -64,8 +64,17 @@ Se guardan en R2 si está configurado; si no, en `MEDIA_DIR`, que la API entrega
 
 En `deploy/` está todo para un servidor con Docker (unos 8 GB de RAM). Sale a internet por un túnel de Cloudflare, que pone el HTTPS: el servidor no abre ningún puerto web. Antes de la primera vez, prepara lo de "La página y el panel, separados".
 
+Un servidor nuevo, con Ubuntu y tu llave SSH (aquí se llama `athenea` en `~/.ssh/config`):
+
 ```bash
-cd deploy
+ssh athenea 'cat > servidor.sh && sh servidor.sh' < deploy/servidor.sh   # solo entra SSH y con llave, parches automáticos, Docker
+git remote add servidor athenea:/srv/athenea
+git push servidor main                                                   # así llega cada versión
+```
+
+Y allá, en `/srv/athenea/deploy`:
+
+```bash
 cp .env.example .env                      # las dos direcciones, la clave del túnel y las demás
 docker compose build api
 docker compose up -d --wait api worker    # la web necesita la API encendida para compilarse
@@ -73,7 +82,9 @@ docker compose build web1
 docker compose up -d
 ```
 
-Para una versión nueva, los mismos pasos. Con solo cambios en la web, `docker compose build web1` y luego `docker compose up -d --no-deps web1`, y después `web2`: siempre queda una atendiendo.
+Para una versión nueva, `git push servidor main` y los mismos pasos desde `build api`. Con solo cambios en la web, `docker compose build web1` y luego `docker compose up -d --no-deps web1`, y después `web2`: siempre queda una atendiendo.
+
+**Sin dominio todavía**, se deja `COMPOSE_PROFILES` vacío, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://panel.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://panel.…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
 `backup` guarda la base cada día en `deploy/respaldos`. **No quita las copias viejas**: hazlo cada tanto y llévalas también fuera del servidor.
 
