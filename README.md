@@ -39,6 +39,8 @@ Al panel entran varias personas, cada una con su propio código de doce signos, 
 - Se ve quién más está, en qué producto, su cursor y el campo donde escribe. Va por una conexión abierta (`/api/admin/live`, módulo `live`); entre las copias de la API se cuenta por Redis. No se guarda nada de por dónde se movió nadie, y si la conexión falla, el panel sigue funcionando igual.
 - El cursor se manda como "a media altura del campo Precio" y no en píxeles (`lib/spot.ts`): cae en el mismo sitio en pantallas de distinto tamaño. Un `Field` ya se reconoce solo; a otra pieza se le pone `data-at`.
 - Nadie le borra el trabajo a nadie: al guardar un producto se manda de cuándo es la versión que se estaba editando (`seen`), y si alguien guardó antes, la API responde 409. Lo que guarda el otro llega solo al editor y se suma (`lib/merge.ts`); si los dos cambiaron lo mismo, se pregunta. Esto vale para productos; en lo demás del panel queda lo último que se guarde.
+- En **Personas** se ve qué cambió cada quien, con el antes y el después; lo ven solo el dueño y quien desarrolla. Se anota en palabras al guardar. De aspirantes y referidos no se copia el nombre: si se borran, no queda en el historial.
+- El tope de solicitudes del panel se cuenta por persona, no por dirección: un equipo en la misma oficina comparte una sola.
 - **Revisado** dice qué productos ya miró alguien, y quién. No cambia nada en la página. En la cola de revisión cada uno avanza por los que nadie tiene abiertos.
 
 La web reenvía `/api/*` a `API_URL` (por defecto `http://localhost:4000`). Ese valor queda fijo **al compilar**: en producción defínelo antes de `npm run build`.
@@ -173,7 +175,7 @@ sh e2e/montar.sh                          # lo arma con Docker en localhost:4800
 cd e2e && npm install && npx playwright install chromium && npm test
 ```
 
-`flujo` es un día de trabajo: subir el catálogo, corregir un precio, consultar por chat, presentar a alguien y verlo en el panel. `juntos` son dos personas trabajando en el mismo producto. `paginas` abre cada pantalla en computador y en celular, y falla si algo se sale, una foto está rota o el navegador se queja. Una pantalla nueva se agrega a su lista.
+`flujo` es un día de trabajo: subir el catálogo, corregir un precio, consultar por chat, presentar a alguien y verlo en el panel. `juntos` son dos personas trabajando en el mismo producto, y `equipo`, cuatro a la vez. `paginas` abre cada pantalla en computador y en celular, y falla si algo se sale, una foto está rota o el navegador se queja. Una pantalla nueva se agrega a su lista.
 
 No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son servidores de verdad, y para que algo falle se le corta el cable (`wire.ts`). Las que más encuentran:
 
@@ -198,7 +200,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 | `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Lo que el dueño sube, y video firmado de Bunny |
-| `backoffice` | Resumen, salud y el rastro de cambios (`audit_logs`), que solo se consulta en la base |
+| `backoffice` | Resumen, salud y qué cambió cada persona (`history.ts`, tabla `audit_logs`) |
 
 ## Reglas
 

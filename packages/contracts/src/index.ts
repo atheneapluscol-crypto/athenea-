@@ -307,6 +307,14 @@ export const UploadInput = z.object({
 const Spot = z.object({ at: z.string().max(200), x: z.number().min(-1).max(2), y: z.number().min(-1).max(200) });
 export type Spot = z.infer<typeof Spot>;
 /** Lo que cuenta cada navegador. */
+// ---- Qué cambió cada persona ----
+export const HistoryQuery = z.object({ person: z.uuid().optional(), before: z.uuid().optional() });
+export type HistoryAction = 'created' | 'edited' | 'deleted' | 'reviewed' | 'unreviewed' | 'ordered' | 'imported' | 'code';
+export type HistoryKind = 'product' | 'products' | 'category' | 'course' | 'lesson' | 'live' | 'task' | 'referral' | 'applicant' | 'person' | 'import';
+/** Un dato, antes y después, ya en palabras. `of`: la opción del producto. Vacío es que no había, o que ya no está. */
+export interface HistoryChange { field: string; of?: string; from: string; to: string }
+export interface HistoryItem { id: string; at: string; person: { id: string; name: string }; action: HistoryAction; kind: HistoryKind; subjectId: string | null; subject: string; changes: HistoryChange[] }
+
 export const LiveInput = z.discriminatedUnion('t', [
   /** Dónde está, cómo se llama esa pantalla, en qué campo escribe y si dejó la pestaña atrás. */
   z.object({ t: z.literal('here'), path: z.string().max(200).startsWith('/panel'), title: z.string().max(120), field: z.string().max(200).nullable(), away: z.boolean() }),

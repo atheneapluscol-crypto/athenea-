@@ -361,10 +361,18 @@ model Image {
 model AuditLog {
   id        String   @id @default(uuid(7)) @db.Uuid
   actorId   String   @map("actor_id") @db.Uuid
+  actorName String?  @map("actor_name")
   method    String
   path      String
   fields    String[]
+  // Lo que se muestra en Personas. Sin `kind` solo sirve para rastrear un problema: no se ve en el panel
+  action    String?
+  kind      String?
+  subjectId String?  @map("subject_id") @db.Uuid
+  subject   String?
+  changes   Json     @default("[]")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  // Además, dos índices solo con lo que se muestra (migración 0015)
   @@map("audit_logs")
 }

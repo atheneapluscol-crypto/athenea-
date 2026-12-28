@@ -27,15 +27,22 @@ export function useThere(path: string, me?: string) { const others = useOthers()
 /** Los productos que otra persona tiene abiertos ahora. */
 export function useTaken(me?: string) { const others = useOthers(); return useMemo(() => new Set(others.filter((p) => p.id !== me && !p.away).map((p) => p.path.split('/panel/productos/')[1] ?? '')), [others, me]); }
 
-const CURSOR_MS = 50, LOOK_MS = 700, SLOWEST_MS = 20_000;
+const CURSOR_MS = 50, LOOK_MS = 700, LISTS_MS = 3_000, SLOWEST_MS = 20_000;
 /** La sesión de esta pestaña terminó. */
 const SESSION_OVER = 4401;
 
 function connect(client: QueryClient) {
   let socket: WebSocket | undefined, tries = 0, sent = '', stopped = false, retry: ReturnType<typeof setTimeout>, refresh: ReturnType<typeof setTimeout> | undefined;
   const say = (message: LiveInput) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
-  /** Todo lo que está a la vista se vuelve a pedir. Varios cambios seguidos, una sola vez. */
-  const again = () => { refresh ??= setTimeout(() => { refresh = undefined; void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); }, 250); };
+  /**
+   * Alguien guardó algo. Si es el producto que se tiene abierto, se trae ya; las listas y los totales se vuelven a pedir como mucho
+   * cada 3 segundos, por más que otros guarden: con un equipo entero trabajando, cada cambio no puede costar una pantalla completa a cada uno.
+   */
+  const again = (path = '') => {
+    const id = /[0-9a-f-]{36}/.exec(path)?.[0];
+    void client.invalidateQueries({ queryKey: id ? ['product', id] : ['product'] });
+    refresh ??= setTimeout(() => { refresh = undefined; void client.invalidateQueries({ predicate: ({ queryKey: [what] }) => what !== 'me' && what !== 'product' }); }, path ? LISTS_MS : 0);
+  };
 
   const here = () => {
     const active = document.activeElement, field = active?.matches('input:not([type=file]), textarea, [contenteditable=true]') ? pieceOf(active)?.name || null : null;
@@ -51,7 +58,7 @@ function connect(client: QueryClient) {
       if (m.t === 'hello') { tab.conn = m.conn; sent = ''; here(); if (tries) again(); tries = 0; }
       else if (m.t === 'people') { const next = m.people.filter((p) => p.conn !== tab.conn); for (const conn of cursors.keys()) if (!next.some((p) => p.conn === conn)) cursors.delete(conn); tell(next); }
       else if (m.t === 'move') cursors.set(m.conn, { spot: m.spot, touch: m.touch, at: performance.now() });
-      else again();
+      else again(m.path);
     };
     socket.onclose = ({ code }) => {
       tab.conn = ''; cursors.clear(); tell([]);

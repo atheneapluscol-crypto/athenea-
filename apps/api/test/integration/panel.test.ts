@@ -105,14 +105,14 @@ describe('referidos', () => {
 });
 
 describe('panel', () => {
-  it('lo que se guarda deja rastro, sin guardar valores', async () => {
+  it('lo que se guarda deja rastro, y lo que no se pudo guardar no', async () => {
     const { cookie } = await h.admin(), category = { name: 'Feliz 2027' };
     expect((await h.call('POST', '/admin/catalog/categories', { cookie, body: category })).status).toBe(201);
     expect((await h.call('POST', '/admin/catalog/categories', { cookie, body: { name: '' } })).status).toBe(400);
     const items = await h.db.auditLog.findMany();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ method: 'POST', path: '/admin/catalog/categories', fields: ['name'] });
-    expect(JSON.stringify(items)).not.toContain('Feliz');
+    expect(items[0]).toMatchObject({ action: 'created', kind: 'category', subject: 'Feliz 2027' });
   });
   it('resume el negocio y guarda lo que se sube', async () => {
     const { admin } = await h.catalog();

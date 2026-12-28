@@ -65,6 +65,11 @@ describe('cuentas', () => {
     expect(all.filter((r) => r.status === 429)).toHaveLength(30);
     expect((await login(CODE, '9.9.9.8')).status).toBe(200);
   });
+  it('en el panel cada persona tiene su propio tope, aunque todo el equipo salga por la misma dirección', async () => {
+    const { cookie } = await h.admin(), other = h.cookieOf((await login(CODE)).headers), left = async (session?: string) => Number((await h.call('GET', '/admin/tasks', { cookie: session, ip: '7.7.7.7' })).headers['x-ratelimit-remaining']);
+    const start = await left(cookie); await left(cookie); await left(cookie);
+    expect([await left(cookie), await left(other), await left()]).toEqual([start - 3, start, start]);
+  });
   it('las lecturas del servidor web no gastan el límite por IP; todo lo demás sí', async () => {
     const limited = async (method: 'GET' | 'POST', url: string, key: string) => 'x-ratelimit-limit' in (await h.call(method, url, { headers: { 'x-web-key': key }, body: method === 'POST' ? {} : undefined })).headers;
     expect(await limited('GET', '/site', 'clave-del-servidor-web-123')).toBe(false);

@@ -9,9 +9,11 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Redis } from 'ioredis';
 import { AppModule } from './app.module.js';
+import { SESSION_COOKIE } from './modules/identity/index.js';
 import { REDIS } from './platform/cache.service.js';
 import { CONFIG, type ConfigValues } from './platform/config.js';
 import { ErrorFilter } from './platform/http.js';
+import { sha256 } from './platform/text.js';
 
 const MEDIA = '/media/';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -34,6 +36,9 @@ export async function setUp(app: NestFastifyApplication, redis?: Redis): Promise
   await app.register(etag);
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute', ...(redis ? { redis } : {}), skipOnError: true,
+    // En el panel se cuenta por persona: todo un equipo puede salir a internet con la misma dirección. Quien invente sesiones
+    // para saltárselo se topa con nginx, que cuenta por dirección. Entrar (/auth) sigue contándose por dirección
+    keyGenerator: (req) => { const session = req.url.startsWith('/admin/') && req.cookies?.[SESSION_COOKIE]; return session ? `${req.ip}:${sha256(session)}` : req.ip; },
     allowList: (req) => req.url.startsWith('/health/')
       || req.url.startsWith(MEDIA) || (!!config.WEB_SERVER_KEY && req.method === 'GET' && req.headers['x-web-key'] === config.WEB_SERVER_KEY),
     errorResponseBuilder: () => ({ statusCode: 429, message: 'Demasiadas solicitudes. Espera un minuto.' }),

@@ -1,6 +1,6 @@
 import { Controller, Get, Headers, Inject, Injectable, Logger, Module, NotFoundException, Query, ServiceUnavailableException, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { LIVE_HEADER } from '@athenea/contracts';
+import { HistoryQuery, LIVE_HEADER } from '@athenea/contracts';
 import type { Redis } from 'ioredis';
 import { mergeMap } from 'rxjs';
 import { z } from 'zod';
@@ -9,24 +9,28 @@ import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { Access, zod, type Req } from '../../platform/http.js';
 import { LiveBus } from '../../platform/live-bus.js';
 import { PrismaService } from '../../platform/prisma.service.js';
+import { readHistory, watch } from './history.js';
 import { OrdersModule, OrdersService } from '../orders/index.js';
 
-/** Registra qué se cambió en el panel, para que quien desarrolla pueda rastrear un problema: no se ve en el panel. Guarda los nombres de los campos, nunca sus valores. A los demás que estén en el panel les avisa que algo cambió. */
+/** Anota qué cambió cada persona en el panel (ver history.ts) y les avisa a los demás que estén ahí. */
 @Injectable()
 class AuditInterceptor implements NestInterceptor {
   private readonly log = new Logger('Audit');
   constructor(private readonly db: PrismaService, private readonly live: LiveBus) {}
-  intercept(ctx: ExecutionContext, next: CallHandler) {
+  async intercept(ctx: ExecutionContext, next: CallHandler) {
     const req = ctx.switchToHttp().getRequest<Req>();
     const path = req.url.split('?')[0]!;
     if (req.method === 'GET' || !req.user || !path.startsWith('/admin/')) return next.handle();
     const body = req.body;
     const fields = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body).slice(0, 50) : [];
-    const actorId = req.user.id, by = req.user.name, conn = req.headers[LIVE_HEADER];
+    const { id: actorId, name: actorName } = req.user, conn = req.headers[LIVE_HEADER];
+    // Ni mirar el antes ni anotar el después pueden impedir un cambio: si fallan se avisa en el registro, no se le miente a la persona con un error
+    const quiet = (e: unknown) => { this.log.error(e); return undefined; };
+    const finish = await watch(this.db, req.method, path).catch(quiet);
     return next.handle().pipe(mergeMap(async (result: unknown) => {
-      // El cambio ya se guardó: si falla la auditoría se avisa, no se le miente al usuario con un error
-      await this.db.auditLog.create({ data: { actorId, method: req.method, path, fields } }).catch((e) => this.log.error(e));
-      this.live.emit({ t: 'changed', path, by, conn: typeof conn === 'string' ? conn : null });
+      const told = await finish?.(result, body).catch(quiet);
+      await this.db.auditLog.create({ data: { actorId, actorName, method: req.method, path, fields, ...told } }).catch(quiet);
+      this.live.emit({ t: 'changed', path, by: actorName, conn: typeof conn === 'string' ? conn : null });
       return result;
     }));
   }
@@ -35,6 +39,10 @@ class AuditInterceptor implements NestInterceptor {
 @Controller('admin') @Access('admin')
 class BackofficeController {
   constructor(private readonly db: PrismaService, private readonly orders: OrdersService) {}
+
+  /** Lo último primero, de a 30. `before`: el último que ya se tiene. */
+  @Get('history') @Access('owner')
+  history(@Query(zod(HistoryQuery)) query: z.output<typeof HistoryQuery>) { return readHistory(this.db, query); }
 
   @Get('dashboard')
   async dashboard() {
