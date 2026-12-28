@@ -100,6 +100,13 @@ it('una imagen rota no frena a las demás, conserva su enlace y se reintenta má
   expect(asked).toBe(1);
 });
 
+it('un candado sin fecha no las detiene para siempre', async () => {
+  await seed([`${OLD}/a.jpg`]);
+  await h.db.image.create({ data: { source: 'lock', nextTryAt: null } });
+  expect((await images.sync()).failed).toBe(0);
+  expect(asked).toBeGreaterThan(0);
+});
+
 it('dos procesos a la vez no traen lo mismo dos veces', async () => {
   await seed([`${OLD}/a.jpg`]);
   await Promise.all([images.sync(), images.sync(), images.sync()]);

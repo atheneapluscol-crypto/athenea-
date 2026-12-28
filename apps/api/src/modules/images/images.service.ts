@@ -42,7 +42,7 @@ export class ImagesService {
     if (!this.storage) return { ready: 0, failed: 0 };
     const [lock] = await this.db.$queryRaw<{ ok: boolean }[]>`
       INSERT INTO images (source, next_try_at, updated_at) VALUES ('lock', now() + interval '2 minutes', now())
-      ON CONFLICT (source) DO UPDATE SET next_try_at = EXCLUDED.next_try_at WHERE images.next_try_at < now() RETURNING true AS ok`;
+      ON CONFLICT (source) DO UPDATE SET next_try_at = EXCLUDED.next_try_at WHERE images.next_try_at IS NULL OR images.next_try_at < now() RETURNING true AS ok`;
     if (!lock) return { ready: 0, failed: 0 };
     try { return await this.run(); } finally { await this.db.image.update({ where: { source: 'lock' }, data: { nextTryAt: new Date(0) } }); }
   }
