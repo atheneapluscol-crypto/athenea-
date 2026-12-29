@@ -52,5 +52,9 @@ describe('videos y guías', () => {
   it('cada nombre encuentra su figura', () => {
     expect(['Telecomunicaciones', 'Servicios financieros', 'Cómo vender tu primera cuenta', 'Vender internet y televisión', 'Digitación de venta hogar', 'Servicios digitales', 'Garantías'].map((n) => pieceOf(n))).toEqual(['signal', 'coin', 'bubble', 'signal', 'board', 'screen', 'star']);
     expect(pieceOf('Garantías', 'cap')).toBe('cap');
+    // Las secciones de Tienda, como están escritas en el panel: ninguna repite figura
+    const store = ['CELULARES', 'COMPUTACION', 'TV Y VIDEO', 'AUDIO Y SONIDO', 'GAMMING', 'FOTOGRAFIA', 'CONECTIVIDAD', 'HOGAR INTELIGENTE', 'ILUMINACION', 'ELECTRODOMESTICOS', 'HOGAR Y CUIDADO', 'ROPA Y CALZADO', 'CUIDADO PERSONAL', 'FAMILIA', 'HERRAMIENTAS Y AUTO', 'MOVILIDAD Y DEPORTE', 'HOGAR Y VIAJES', 'BOLD'];
+    expect(new Set(store.map((n) => pieceOf(n))).size).toBe(store.length);
+    expect(['Tienda', 'Viajes y turismo', 'Juegos', 'Servicios especiales'].map((n) => pieceOf(n))).toEqual(['parcel', 'plane', 'pad', 'diamond']);
   });
 });

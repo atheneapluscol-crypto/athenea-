@@ -44,8 +44,7 @@ export default async function Home() {
   const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: opening(c) ? 'Subiendo productos' : plural(c.productCount, 'opción', 'opciones'),
-    // Por abrir, sus secciones se nombran pero no llevan a ninguna parte: adentro aún no hay nada
-    inside: c.children.filter((child) => opening(c) || child.productCount > 0).map((child) => ({ slug: opening(c) ? undefined : child.slug, name: sentenceCase(child.name) })),
+    inside: c.children.map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
   }));
 
   const invite = (

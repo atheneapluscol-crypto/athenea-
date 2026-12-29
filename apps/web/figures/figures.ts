@@ -6,6 +6,8 @@
 type Point = [number, number];
 /** `line`: solo el contorno, para lo que todavía no está. */
 interface Face { d: string; fill: string; line?: boolean }
+/** `parts`: la figura por partes con nombre, para mover cada una desde la página. */
+interface Drawing { faces?: Face[]; mark?: string; parts?: Record<string, Face[]> }
 
 const TONES = ['#6df1ff', '#1fe0f8', '#0bd4f9', '#14a5ef', '#0a8fea', '#037fe1', '#0073e5', '#0766bd', '#0a4f9e'];
 const LIGHT = (-125 * Math.PI) / 180;
@@ -36,6 +38,9 @@ const star = (x: number, y: number, r: number): Face[] => {
   return tips.flatMap((tip, i) => [face([[x, y], tip, waist[i]!], fills[i * 2]!), face([[x, y], waist[i]!, tips[(i + 1) % 4]!], fills[i * 2 + 1]!)]);
 };
 
+/** Una barra entre dos puntos, partida en dos caras. */
+const link = (a: Point, b: Point, w: number) => { const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2, dx = Math.cos(angle) * w, dy = Math.sin(angle) * w; return [face([a, b, [b[0] + dx, b[1] + dy], [a[0] + dx, a[1] + dy]], '#0766bd'), face([a, b, [b[0] - dx, b[1] - dy], [a[0] - dx, a[1] - dy]], '#0a8fea')]; };
+
 const signal = (): Face[] => {
   const [x, y] = [100, 158], from = (-137 * Math.PI) / 180, step = ((94 / 6) * Math.PI) / 180;
   const at = (r: number, i: number): Point => [x + Math.cos(from + i * step) * r, y + Math.sin(from + i * step) * r];
@@ -60,7 +65,6 @@ const parcel = (): Face[] => {
   ];
 };
 const network = (): Face[] => {
-  const link = (a: Point, b: Point, w: number) => { const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2, dx = Math.cos(angle) * w, dy = Math.sin(angle) * w; return [face([a, b, [b[0] + dx, b[1] + dy], [a[0] + dx, a[1] + dy]], '#0766bd'), face([a, b, [b[0] - dx, b[1] - dy], [a[0] - dx, a[1] - dy]], '#0a8fea')]; };
   return [...link([100, 52], [40, 146], 5), ...link([100, 52], [160, 146], 5), ...link([40, 146], [160, 146], 5), ...gem(100, 52, 38, 10), ...gem(40, 146, 27, 8), ...gem(160, 146, 27, 8)];
 };
 
@@ -89,18 +93,19 @@ const cap = (): Face[] => {
     face([[172, 82], [179, 79], [179, 132], [172, 132]], '#1fe0f8'), ...gem(175.5, 146, 15, 8),
   ];
 };
-/** Lo que viene: dos piedras ya encendidas, la llama del gas y el rayo de la energía, y tres apenas trazadas. */
-const soon = (): Face[] => {
+/** Lo que viene: la llama del gas y el rayo de la energía ya encendidos y, alrededor, tres piedras apenas trazadas.
+ * Va por partes para que cada una se mueva sola; `lit-*` son esas tres ya encendidas, y solo salen cuando se piden. */
+const coming = (): Record<string, Face[]> => {
   const lit = (x: number, y: number, r: number) => gem(x, y, r, 10, 0.74, '#06204a');
-  const drawn = (x: number, y: number, r: number, sides: number): Face[] => { const out = ring(x, y, r, sides, Math.PI / sides), inner = ring(x, y, r * 0.6, sides, Math.PI / sides); return out.map((a, i) => ({ ...face([a, out[(i + 1) % sides]!, inner[(i + 1) % sides]!, inner[i]!], '#0a8fea'), line: true })); };
+  const drawn = (x: number, y: number, r: number): Face[] => { const out = ring(x, y, r, 8, Math.PI / 8), inner = ring(x, y, r * 0.6, 8, Math.PI / 8); return out.map((a, i) => ({ ...face([a, out[(i + 1) % 8]!, inner[(i + 1) % 8]!, inner[i]!], '#0a8fea'), line: true })); };
   const at = (x: number, y: number, k: number, points: Point[]) => points.map(([px, py]): Point => [x + px * k, y + py * k]);
-  const [fx, fy] = [60, 128], [bx, by] = [146, 138];
-  const flame = at(fx, fy, 1.06, [[3, -36], [15, -18], [23, -3], [23, 12], [14, 27], [0, 32], [-14, 27], [-23, 12], [-22, -4], [-14, -17], [-8, -5], [1, -15]]), bolt = at(bx, by, 0.95, [[7, -30], [-19, 6], [-2, 5], [-8, 30], [19, -7], [2, -6]]);
-  return [
-    ...[[40, 34], [103, 30], [165, 44]].flatMap(([x, y]) => drawn(x!, y!, 25, 8)),
-    ...lit(fx, fy, 58), face(flame, '#14b4f4'), face([flame[0]!, flame[1]!, flame[2]!, flame[3]!, flame[4]!, flame[5]!, at(fx, fy, 1.06, [[1, -15]])[0]!], '#0a8fea'), face(at(fx, fy, 1.06, [[2, -5], [11, 9], [9, 21], [0, 26], [-10, 21], [-11, 9]]), '#d5fbff'),
-    ...lit(bx, by, 47), face([bolt[0]!, bolt[1]!, bolt[2]!, bolt[5]!], '#6df1ff'), face([bolt[2]!, bolt[3]!, bolt[4]!, bolt[5]!], '#14b4f4'),
-  ];
+  const around: [number, number, number][] = [[20, 76, 11], [47, 37, 17], [98, 25, 23]], [fx, fy] = [82, 122], [bx, by] = [160, 84];
+  const flame = at(fx, fy, 1.12, [[3, -36], [15, -18], [23, -3], [23, 12], [14, 27], [0, 32], [-14, 27], [-23, 12], [-22, -4], [-14, -17], [-8, -5], [1, -15]]), bolt = at(bx, by, 0.8, [[7, -30], [-19, 6], [-2, 5], [-8, 30], [19, -7], [2, -6]]);
+  return {
+    ...Object.fromEntries(around.flatMap(([x, y, r], i) => [[`gem-${i + 1}`, drawn(x, y, r)], [`lit-${i + 1}`, gem(x, y, r, 8, 0.6)]])),
+    bolt: [...lit(bx, by, 39), face([bolt[0]!, bolt[1]!, bolt[2]!, bolt[5]!], '#6df1ff'), face([bolt[2]!, bolt[3]!, bolt[4]!, bolt[5]!], '#14b4f4')],
+    flame: [...lit(fx, fy, 61), face(flame, '#14b4f4'), face([...flame.slice(0, 6), at(fx, fy, 1.12, [[1, -15]])[0]!], '#0a8fea'), face(at(fx, fy, 1.12, [[2, -5], [11, 9], [9, 21], [0, 26], [-10, 21], [-11, 9]]), '#d5fbff')],
+  };
 };
 const shirt = (): Face[] => [
   face([[62, 26], [20, 50], [6, 92], [42, 104]], '#1fe0f8'), face([[62, 26], [42, 104], [46, 72]], '#14a5ef'), face([[138, 26], [180, 50], [194, 92], [158, 104]], '#0766bd'), face([[138, 26], [158, 104], [154, 72]], '#0a4f9e'),
@@ -115,15 +120,67 @@ const heart = (): Face[] => {
   const edge: Point[] = [[100, 58], [120, 32], [148, 24], [176, 38], [188, 68], [180, 102], [148, 142], [100, 184], [52, 142], [20, 102], [12, 68], [24, 38], [52, 24], [80, 32]], core: Point[] = [[100, 88], [124, 62], [144, 55], [158, 62], [162, 78], [157, 96], [134, 124], [100, 154], [66, 124], [43, 96], [38, 78], [42, 62], [56, 55], [76, 62]];
   return [...bevel(edge, core), face(core, '#14b4f4'), face([core[0]!, core[13]!, core[12]!, core[11]!, core[10]!, core[9]!, core[8]!], '#1fe0f8')];
 };
+const phone = (): Face[] => {
+  const edge: Point[] = [[64, 8], [136, 8], [150, 22], [150, 178], [136, 192], [64, 192], [50, 178], [50, 22]];
+  return [...slab(edge, 10, '#06204a'), face([[68, 18], [132, 18], [140, 26], [140, 78], [60, 142], [60, 26]], '#0a4f9e'), face([[68, 18], [112, 18], [60, 62], [60, 26]], '#037fe1'), face([[86, 24], [114, 24], [110, 32], [90, 32]], '#06204a'), ...gem(100, 162, 12, 8, 0.6)];
+};
+const laptop = (): Face[] => [
+  ...slab([[42, 30], [158, 30], [168, 40], [168, 136], [32, 136], [32, 40]], 10, '#06204a'), ...star(100, 84, 32),
+  face([[32, 140], [168, 140], [194, 168], [6, 168]], '#1fe0f8'), face([[54, 146], [146, 146], [156, 156], [44, 156]], '#0766bd'), face([[82, 159], [118, 159], [121, 165], [79, 165]], '#0a8fea'), face([[6, 168], [194, 168], [184, 180], [16, 180]], '#0a4f9e'),
+];
+const speaker = (): Face[] => [...slab([[56, 6], [144, 6], [156, 18], [156, 182], [144, 194], [56, 194], [44, 182], [44, 18]], 10, '#0a8fea'), ...gem(100, 50, 24, 10, 0.68, '#06204a'), ...gem(100, 50, 8, 8), ...gem(100, 128, 44, 12, 0.76, '#06204a'), ...gem(100, 128, 18, 8)];
+const camera = (): Face[] => [
+  face([[36, 44], [58, 44], [58, 56], [36, 56]], '#1fe0f8'), ...slab([[22, 56], [58, 56], [72, 32], [128, 32], [142, 56], [178, 56], [190, 68], [190, 158], [178, 170], [22, 170], [10, 158], [10, 68]], 10, '#0a8fea'),
+  ...gem(100, 112, 46, 12, 0.76, '#06204a'), ...gem(100, 112, 23, 8), ...gem(163, 80, 9, 8, 0.6, '#e6fdff'),
+];
+const home = (): Face[] => {
+  const arc = (r: number): Face[] => Array.from({ length: 4 }, (_, i) => { const at = (k: number, by: number): Point => { const a = ((-135 + k * 22.5) * Math.PI) / 180; return [100 + Math.cos(a) * by, 160 + Math.sin(a) * by]; }; return face([at(i, r), at(i + 1, r), at(i + 1, r + 10), at(i, r + 10)], TONES[i + 1]!); });
+  return [...slab([[100, 30], [166, 84], [166, 188], [34, 188], [34, 84]], 10, '#06204a'), ...bevel([[100, 10], [194, 88], [180, 102], [100, 38], [20, 102], [6, 88]], [[100, 24], [187, 95], [187, 95], [100, 24], [13, 95], [13, 95]]), ...arc(20), ...arc(39), ...arc(58), ...gem(100, 160, 10, 8)];
+};
+const bulb = (): Face[] => [
+  face([[66, 118], [134, 118], [124, 148], [76, 148]], '#0a8fea'), ...gem(100, 76, 66, 12, 0.72), face([[108, 34], [72, 84], [96, 82], [88, 116], [128, 68], [104, 70]], '#e6fdff'),
+  face([[76, 152], [124, 152], [121, 164], [79, 164]], '#1fe0f8'), face([[79, 168], [121, 168], [116, 180], [84, 180]], '#0766bd'), face([[88, 184], [112, 184], [106, 194], [94, 194]], '#0a4f9e'),
+];
+const washer = (): Face[] => {
+  const drum = ring(100, 118, 38, 14, Math.PI / 14);
+  return [...slab([[40, 8], [160, 8], [172, 20], [172, 180], [160, 192], [40, 192], [28, 180], [28, 20]], 10, '#0a8fea'), face(box(38, 48, 162, 54), '#0766bd'), ...gem(142, 34, 9, 8), face(box(52, 29, 106, 38), '#06204a'), ...gem(100, 118, 52, 14, 0.74, '#06204a'),
+    face([[62.5, 122], [82, 112], [100, 122], [120, 112], [137.5, 122], ...drum.filter(([, y]) => y > 124)], '#1fe0f8')];
+};
+const spray = (): Face[] => [
+  face([[60, 12], [130, 12], [142, 24], [142, 44], [60, 44]], '#1fe0f8'), face([[60, 44], [142, 44], [126, 56], [84, 56]], '#0a8fea'), face([[42, 18], [60, 18], [60, 36], [42, 36]], '#0766bd'), face([[70, 44], [84, 56], [70, 84], [58, 80], [68, 62], [60, 44]], '#0a4f9e'),
+  face([[90, 56], [122, 56], [122, 76], [90, 76]], '#0766bd'), ...slab([[88, 74], [126, 74], [158, 108], [158, 182], [148, 194], [66, 194], [56, 182], [56, 108]], 11, '#14b4f4'), ...star(107, 144, 30),
+  ...([[24, 12, 5], [18, 28, 6], [24, 44, 5]] as const).flatMap(([x, y, r]) => gem(x, y, r, 6)),
+];
+const gear = (): Face[] => {
+  const teeth = Array.from({ length: 8 }, (_, i) => [[-15, 70], [-10, 94], [10, 94], [15, 70]].map(([turn, r]): Point => { const a = ((i * 45 + turn!) * Math.PI) / 180; return [100 + Math.cos(a) * r!, 100 + Math.sin(a) * r!]; })).flat();
+  return [...slab(teeth, 9, '#0a8fea'), ...gem(100, 100, 40, 12, 0.72, '#06204a')];
+};
+const bike = (): Face[] => {
+  const wheel = (x: number) => { const out = ring(x, 130, 44, 12, Math.PI / 12); return [...bevel(out, ring(x, 130, 33, 12, Math.PI / 12)), ...gem(x, 130, 8, 8)]; };
+  const back: Point = [48, 130], crank: Point = [94, 130], seat: Point = [76, 72], neck: Point = [134, 68], front: Point = [152, 130];
+  return [...wheel(48), ...wheel(152), ...link(back, seat, 4.5), ...link(back, crank, 4.5), ...link(seat, crank, 4.5), ...link(seat, neck, 4.5), ...link(crank, neck, 4.5), ...link([128, 44], front, 4.5), ...link([70, 54], seat, 4.5),
+    face([[48, 46], [90, 46], [84, 57], [56, 57]], '#1fe0f8'), face([[112, 38], [150, 38], [158, 50], [146, 52], [140, 48], [112, 48]], '#1fe0f8'), ...gem(94, 130, 13, 8)];
+};
+const suitcase = (): Face[] => [
+  ...bevel(box(66, 8, 134, 60), box(78, 20, 122, 60)), face(box(42, 178, 62, 194), '#0a4f9e'), face(box(138, 178, 158, 194), '#0a4f9e'),
+  ...slab([[34, 48], [166, 48], [182, 64], [182, 166], [166, 182], [34, 182], [18, 166], [18, 64]], 11), ...[58, 128].flatMap((x) => [face(box(x, 59, x + 7, 171), '#0766bd'), face(box(x + 7, 59, x + 14, 171), '#0a4f9e')]), ...gem(100, 115, 15, 8),
+];
+const reader = (): Face[] => [
+  ...slab([[60, 6], [140, 6], [156, 22], [150, 168], [140, 178], [60, 178], [50, 168], [44, 22]], 10, '#0766bd'), face(box(62, 26, 138, 74), '#06204a'), face([[62, 26], [104, 26], [62, 62]], '#0a4f9e'),
+  ...[92, 113, 134].flatMap((y, row) => [75, 100, 125].flatMap((x, i) => gem(x, y, 9, 8, 0.6, row === 2 && i === 2 ? '#e6fdff' : '#14b4f4'))), face(box(66, 156, 134, 163), '#06204a'), face([[70, 160], [130, 160], [130, 196], [70, 196]], '#1fe0f8'), face([[130, 160], [130, 196], [94, 196]], '#0bd4f9'), face(box(78, 172, 94, 184), '#0766bd'),
+];
 const PIECES = {
   signal: { faces: signal() }, coin: { faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
   pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, diamond: { faces: diamond() }, star: { faces: star(100, 100, 92) },
-  bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() }, soon: { faces: soon() }, shirt: { faces: shirt() }, drop: { faces: drop() }, heart: { faces: heart() }, gem: { faces: gem(100, 100, 94, 8) },
-} satisfies Record<string, { faces: Face[]; mark?: string }>;
+  bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() }, coming: { parts: coming() }, shirt: { faces: shirt() }, drop: { faces: drop() }, heart: { faces: heart() }, gem: { faces: gem(100, 100, 94, 8) },
+  phone: { faces: phone() }, laptop: { faces: laptop() }, speaker: { faces: speaker() }, camera: { faces: camera() }, home: { faces: home() }, bulb: { faces: bulb() }, washer: { faces: washer() },
+  spray: { faces: spray() }, gear: { faces: gear() }, bike: { faces: bike() }, suitcase: { faces: suitcase() }, reader: { faces: reader() },
+} satisfies Record<string, Drawing>;
 export type Piece = keyof typeof PIECES;
 
-const svg = ({ faces, mark }: { faces: Face[]; mark?: string }) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
-  // El trazo del mismo color tapa la rendija que deja el suavizado entre dos caras
-  + `<g stroke-width=".5" stroke-linejoin="round">${faces.map((f) => (f.line ? `<path d="${f.d}" fill="none" stroke="${f.fill}" stroke-width="1.5"/>` : `<path d="${f.d}" fill="${f.fill}" stroke="${f.fill}"/>`)).join('')}</g>`
+// El trazo del mismo color tapa la rendija que deja el suavizado entre dos caras
+const group = (faces: Face[], id = '') => `<g${id && ` id="${id}"`} stroke-width=".5" stroke-linejoin="round">${faces.map((f) => (f.line ? `<path d="${f.d}" fill="none" stroke="${f.fill}" stroke-width="1.5"/>` : `<path d="${f.d}" fill="${f.fill}" stroke="${f.fill}"/>`)).join('')}</g>`;
+const svg = ({ faces, mark, parts = {} }: Drawing) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
+  + (faces ? group(faces) : '') + Object.entries(parts).map(([id, part]) => (id.startsWith('lit-') ? `<defs>${group(part, id)}</defs>` : group(part, id))).join('')
   + `${mark ? `<path d="${mark}" fill="none" stroke="#e6fdff" stroke-width="9" stroke-linejoin="bevel"/>` : ''}</svg>\n`;
 export const FIGURES = Object.fromEntries(Object.entries(PIECES).map(([name, piece]) => [name, svg(piece)])) as Record<Piece, string>;

@@ -49,7 +49,7 @@ export async function getProducts(params: URLSearchParams): Promise<Page<Product
   return read(path, [], { cache: 'no-store', ...(ip ? { headers: { 'x-forwarded-for': ip } } : {}) });
 }
 
-/** Una línea que ya tiene sus secciones y todavía no sus productos: se presenta, y con el primero que se publique pasa a ser una más. */
+/** Una línea que ya tiene sus secciones y todavía no sus productos: sale como las demás, y lo dice. */
 export const opening = (c: CategoryNode) => c.productCount === 0 && c.children.length > 0;
 /** Líneas con algo que vender, o por abrir. El centro de gestiones no es algo que se venda: si tiene su sección, no va aquí. */
 export const sellable = (tree: CategoryNode[], hasTools: boolean) => tree.filter((c) => (c.productCount > 0 || opening(c)) && !(hasTools && c.slug === 'centro-de-gestiones'));

@@ -24,17 +24,22 @@ test('una categoría y un producto', async ({ page }) => {
   for (const path of [`/producto/${items[0].slug}`, `/categoria/${items[0].category.slug}`]) await sana(page, SITIO + path);
 });
 
-test('toda sección con productos se encuentra a la vista, sin desplegar nada', async ({ page }) => {
+test('toda sección se encuentra a la vista, sin desplegar nada, y la que aún no tiene productos abre y lo dice', async ({ page }) => {
   test.setTimeout(120_000);
   interface Node { slug: string; productCount: number; children: Node[] }
+  let empty = '';
   const visit = async (nodes: Node[], from: string) => {
-    const here = nodes.filter((c) => c.productCount > 0 && c.slug !== 'centro-de-gestiones');
+    const here = from === '/catalogo' ? nodes.filter((c) => (c.productCount || c.children.length) && c.slug !== 'centro-de-gestiones') : nodes;
     await sana(page, SITIO + from);
     for (const c of here) await expect(page.locator(`#contenido a[href="/categoria/${c.slug}"]`).locator('visible=true').first(), `${c.slug} desde ${from}`).toBeVisible();
     await expect(page.locator('#contenido nav :is(details, [aria-expanded])')).toHaveCount(0);
-    for (const c of here) if (c.children.some((s) => s.productCount > 0)) await visit(c.children, `/categoria/${c.slug}`);
+    for (const c of here) if (c.children.length) await visit(c.children, `/categoria/${c.slug}`); else if (!c.productCount) empty ||= c.slug;
   };
   await visit(await (await page.request.get(`${SITIO}/api/catalog/categories`)).json(), '/catalogo');
+  if (!empty) return;
+  await sana(page, `${SITIO}/categoria/${empty}`);
+  await expect(page.getByText('Estamos subiendo los productos')).toBeVisible();
+  await expect(page.locator('#contenido').getByRole('button', { name: 'Preguntar por chat' })).toBeVisible();
 });
 
 test('en celular se navega desde abajo, y en el catálogo se escoge todo a la vista y se vuelve al mismo punto', async ({ page, isMobile }) => {

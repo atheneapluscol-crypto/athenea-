@@ -20,24 +20,20 @@ export function descendants(categories: Category[], id: string): Set<string> {
   return found;
 }
 
-/** `above`: está visible, pero alguna de las que la contienen está oculta. `empty`: no tiene nada publicado. `opening`: tampoco, pero es una línea que ya
- * tiene secciones; la página la presenta con ellas y sin abrir. */
+/** `above`: está visible, pero alguna de las que la contienen está oculta. `empty`: una línea sin productos ni secciones, que no sale.
+ * `opening`: una sección, o una línea con secciones, que ya sale aunque sus productos se estén subiendo. */
 export type OnPage = 'shown' | 'hidden' | 'above' | 'empty' | 'opening';
-/** Las mismas cuentas que hace la página: solo se ve lo activo, dentro de algo activo y con productos publicados. */
+/** Las mismas cuentas que hace la página: solo se ve lo activo y dentro de algo activo. */
 export function onPage(categories: Category[]): Map<string, { state: OnPage; published: number }> {
   const byParent = Map.groupBy(categories, (c) => c.parentId);
   const found = new Map<string, { state: OnPage; published: number }>();
   const walk = (c: Category, above: boolean): number => {
     const covered = above || !c.isActive;
     const published = (byParent.get(c.id) ?? []).reduce((sum, child) => { const inside = walk(child, covered); return child.isActive ? sum + inside : sum; }, c.published);
-    found.set(c.id, { published, state: !c.isActive ? 'hidden' : above ? 'above' : published ? 'shown' : 'empty' });
+    found.set(c.id, { published, state: !c.isActive ? 'hidden' : above ? 'above' : published ? 'shown' : c.parentId || byParent.get(c.id)?.some((child) => child.isActive) ? 'opening' : 'empty' });
     return published;
   };
-  for (const root of byParent.get(null) ?? []) {
-    if (walk(root, false) || !root.isActive) continue;
-    const inside = (byParent.get(root.id) ?? []).filter((c) => c.isActive);
-    if (inside.length) for (const c of [root, ...inside]) found.set(c.id, { published: 0, state: 'opening' });
-  }
+  for (const root of byParent.get(null) ?? []) walk(root, false);
   return found;
 }
 

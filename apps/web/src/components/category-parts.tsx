@@ -11,7 +11,7 @@ import { applyOrder, placeAt, type OnPage } from '@/lib/tree';
 import type { Category } from '@/lib/types';
 import { Thumb, cx } from './ui';
 
-export const WHY: Record<OnPage, string | null> = { shown: null, hidden: 'Oculta', above: 'Oculta con su línea', empty: 'Vacía, no sale', opening: 'Por abrir, sin productos' };
+export const WHY: Record<OnPage, string | null> = { shown: null, hidden: 'Oculta', above: 'Oculta con su línea', empty: 'Vacía, no sale', opening: 'Sin productos aún' };
 
 /** Ordena o muda al instante y ofrece devolverlo: soltar algo donde no era es fácil. */
 export function useCategoryOrder(categories: Category[]) {

@@ -3,13 +3,17 @@ import type { Piece } from '../../../figures/figures';
 export type { Piece };
 
 const NAMES: [RegExp, Piece][] = [
+  // Las secciones de Tienda: cada una con lo que vende
+  [/celular/, 'phone'], [/comput|portatil/, 'laptop'], [/^tv\b/, 'screen'], [/audio|sonido/, 'speaker'], [/foto|camara/, 'camera'], [/hogar inteligente|domotica/, 'home'],
+  [/ilumina|bombill/, 'bulb'], [/electrodom/, 'washer'], [/hogar y cuidado|limpieza|aseo/, 'spray'], [/herramient|repuesto/, 'gear'], [/movilidad|deporte|bicicleta/, 'bike'], [/hogar y viaj|maleta/, 'suitcase'],
+  [/^bold$|datafono/, 'reader'], [/^conectividad$/, 'signal'],
   [/digitaci|formulari/, 'board'], [/publicid|anunci/, 'horn'],
   [/telecom|internet|movil|telefon|claro|tigo|movistar|etb/, 'signal'],
   [/financ|banc|credito|seguro/, 'coin'],
   [/juego|gam|xbox|playstation|nintendo|^pc$|suscripcion|moneda/, 'pad'],
   [/viaj|turis|vuelo|hotel/, 'plane'],
   [/ropa|calzado|moda/, 'shirt'], [/personal|belleza/, 'drop'], [/familia|bebe|infantil/, 'heart'],
-  [/tienda|celular|comput|hogar|producto|sonido|video|conectividad|foto|electro|ilumina|auto|deporte/, 'parcel'],
+  [/tienda|hogar|producto|video|electro|auto/, 'parcel'],
   [/referid|equipo|distribuidor/, 'network'],
   [/digital|stream|licenc|combo|musica|diseno|inteligencia|antivirus|apk/, 'screen'],
   [/especial/, 'diamond'],
