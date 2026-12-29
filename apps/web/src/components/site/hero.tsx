@@ -13,7 +13,9 @@ let seed = 420881;
 const random = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const dust = (length: number) => Array.from({ length }, () => ({ x: Math.round(random() * 1600), y: Math.round(random() * 900), r: (0.8 + random() * 1.7).toFixed(1), o: (0.2 + random() * 0.55).toFixed(2), fill: random() > 0.38 ? '#4ce4ff' : '#d8ebff' }));
 // Dos capas que derivan y titilan a destiempo
-const DUST = [dust(21), dust(21)];
+const DUST = [dust(21), dust(21)], FALLEN = dust(26);
+/** El polvo de la portada que sigue cayendo en la sección de abajo, cada vez más escaso. Quieto: ahí ya no compite con lo que se lee. */
+export const Dust = () => <svg className="after-hero-dust" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMin slice" aria-hidden>{FALLEN.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.fill} opacity={d.o} />)}</svg>;
 // Señales que corren por las líneas de la cuadrícula: [eje, línea desde el centro, segundos por vuelta, arranque]
 const PULSES = [['x', -3, 9, 0], ['x', 2, 12, 5.5], ['y', -6, 10, 3], ['y', 5, 11, 7.5], ['x', 4, 13, 9]] as const;
 

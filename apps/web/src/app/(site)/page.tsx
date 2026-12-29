@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Founder } from '@/components/site/founder';
 import { Glyph } from '@/components/site/glyphs';
-import { Hero } from '@/components/site/hero';
+import { Dust, Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
 import { Arrow, Foot, H2, Search, siteButton, Wrap } from '@/components/site/parts';
@@ -48,13 +48,14 @@ export default async function Home() {
   }));
 
   const invite = (
-    <section className="tile-night relative isolate overflow-hidden border-t border-white/10 bg-night text-mist" aria-labelledby="unirse">
+    <section className="after-hero relative isolate text-mist" aria-labelledby="unirse">
+      <Dust />
       <Wrap className="py-16 md:py-20">
         <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
         <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">{join ? 'Mira una capacitación corta y regístrate. Con eso ya puedes empezar.' : 'Cualquiera puede vender con nosotros. Te contamos cómo se empieza.'}</p>
         <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
       </Wrap>
-      <Glyph piece="network" className="pointer-events-none absolute right-5 bottom-12 -z-1 w-28 md:top-1/2 md:right-[max(2.5rem,calc(50%-34rem))] md:bottom-auto md:w-80 md:-translate-y-1/2" />
+      <span className="after-hero-figure pointer-events-none absolute right-5 bottom-12 -z-1 w-28 md:top-1/2 md:right-[max(2.5rem,calc(50%-34rem))] md:bottom-auto md:w-80 md:-translate-y-1/2"><span className="hv-float block"><Glyph piece="network" className="w-full" /></span></span>
     </section>
   );
   const learn = featured.length ? (
@@ -83,6 +84,9 @@ export default async function Home() {
     <>
       <Hero hero={hero} lines={lines} />
 
+      {/* Pegada a la portada, que sigue de largo en ella. Siempre está, haya o no capacitación publicada; a quien ya se registró se le quita antes de que se alcance a ver */}
+      <div className="newcomers">{invite}</div>
+
       {hero.bannerUrl ? (
         <Wrap className="pt-10 md:pt-16">
           <picture>
@@ -91,9 +95,6 @@ export default async function Home() {
           </picture>
         </Wrap>
       ) : null}
-
-      {/* Siempre está, haya o no capacitación publicada. A quien ya se registró se le quita antes de que se alcance a ver */}
-      <div className="newcomers">{invite}</div>
 
       {lines.length ? (
         <section className={SECTION} aria-labelledby="lineas">

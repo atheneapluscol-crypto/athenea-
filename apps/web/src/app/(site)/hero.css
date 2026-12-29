@@ -121,6 +121,18 @@
 .hv-float { animation: hv-float calc(6s + var(--i) * 0.7s) calc(3.2s + var(--i) * -0.9s) steps(48) infinite alternate; }
 .hero[data-away] .live { animation-play-state: paused; }
 
+/*
+ * Lo que sigue a la portada, sin costura: el mismo color donde se tocan, una luz que cruza de una a otra, y la cuadrícula
+ * (la misma, con las líneas en el mismo sitio) y el polvo que se van perdiendo. La figura flota y alumbra como las de arriba.
+ */
+/* Por arriba no se recorta: por ahí entra la luz. Lo de los lados va con overflow porque clip-path oculta el brillo pero deja la página más ancha. */
+.after-hero { background: #030917; overflow-x: clip; clip-path: inset(-15rem 0 0); }
+.after-hero::before, .after-hero::after, .after-hero-dust { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.after-hero::before { top: -15rem; background: radial-gradient(64rem 15rem at 50% 15rem, rgb(0 118 245 / 0.15), rgb(0 90 210 / 0.06) 50%, transparent); }
+.after-hero::after { background: linear-gradient(rgb(90 175 255 / 0.05) 1px, transparent 1px) 50% 50% / 80px 80px, linear-gradient(90deg, rgb(90 175 255 / 0.05) 1px, transparent 1px) 50% 50% / 80px 80px; mask-image: radial-gradient(46rem 24rem at 74% 56%, #000, transparent); }
+.after-hero-dust { width: 100%; height: 100%; mask-image: linear-gradient(#000, transparent 85%); }
+.after-hero-figure::before { content: ''; position: absolute; inset: -55%; z-index: -1; background: radial-gradient(closest-side, rgb(0 130 255 / 0.24), rgb(0 130 255 / 0.12) 38%, rgb(0 130 255 / 0.03) 70%, transparent); }
+
 @keyframes hv-breathe { 0%, 100% { opacity: 0.4; transform: scale(0.96); animation-timing-function: steps(39); } 25%, 75% { opacity: 0.72; transform: scale(1.005); animation-timing-function: steps(39); } 50% { opacity: 1; transform: scale(1.05); animation-timing-function: steps(39); } }
 @keyframes hv-glint { 0%, 14%, 100% { opacity: 0; transform: scale(0.4); } 5% { opacity: 1; transform: scale(1); } }
 @keyframes hv-spark { 0%, 20%, 100% { opacity: 0; } 6% { opacity: 1; } }
@@ -132,4 +144,4 @@
 @keyframes hv-pulse-y { 0% { opacity: 0; transform: translateY(-32rem); } 12%, 44% { opacity: 1; } 58%, 100% { opacity: 0; transform: translateY(22rem); } }
 
 .hero.still :not(.live), .hero.still :not(.live)::before, .hero.still :not(.live)::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .hero *, .hero *::before, .hero *::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .after-hero .hv-float, .hero *, .hero *::before, .hero *::after { animation: none !important; } }
