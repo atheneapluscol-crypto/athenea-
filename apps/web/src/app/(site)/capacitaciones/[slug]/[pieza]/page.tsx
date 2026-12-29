@@ -50,7 +50,7 @@ export default async function LessonPage({ params }: Props) {
       {text ? null : closing}
       {content.body || support.length ? (
         <Wrap className="pt-12 md:pt-16">
-          {content.body ? video || content.documentUrl ? <Prose text={content.body} /> : <Steps text={content.body} /> : null}
+          {content.body ? video ? <Prose text={content.body} /> : <Steps text={content.body} /> : null}
           {text ? <ReadMark key={lesson.id} lesson={lesson.id} /> : null}
           {support.length ? (
             <section aria-labelledby="apoyo" className={content.body ? 'mt-12' : ''}>
@@ -72,7 +72,7 @@ export default async function LessonPage({ params }: Props) {
             </ul>
           </section>
         </Wrap>
-      ) : course.initial ? null : <div className="h-20" />}
+      ) : course.initial && !content.body && !support.length ? null : <div className="h-20" />}
     </>
   );
   return !course.initial && joining(all) ? <Members otherwise={<JoinGate heading="h1" />}>{page}</Members> : page;

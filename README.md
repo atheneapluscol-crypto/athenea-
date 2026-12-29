@@ -73,6 +73,16 @@ Se guardan en el disco del servidor (`MEDIA_DIR`), igual que lo que el dueño su
 
 Al acercarse a un producto (el cursor encima, o el dedo al tocar), su ficha y su foto grande empiezan a llegar (`components/site/ahead.tsx`). Mientras termina la grande se ve la que ya estaba en la lista: nunca hay un hueco.
 
+## Capacitaciones
+
+Los videos están en Bunny Stream. La página los pide con un enlace firmado que vence a las 4 horas (`BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_KEY` y `BUNNY_CDN_HOST`, en el `.env` del servidor). En el panel se pega el id del video.
+
+Las guías en PDF se hacen aquí, en `guias/`:
+
+- `guias.mjs`: lo que dice cada una. `piezas.mjs` y `estilo.css`: cómo se ve.
+- `npm run guias -- <carpeta>` hace los PDF, y falla si algo no cabe en su hoja.
+- `capacitaciones.mjs`: qué va en cada capacitación y en qué orden. `cargar.mjs` lo sube por el panel. No toca lo que ya existe, a menos que se le pida `rehacer`.
+
 ## Publicar
 
 Un solo comando, desde este equipo y en `main`, con todo guardado en git:

@@ -11,7 +11,7 @@ import { Share } from '@/components/site/share';
 import { plain, sentenceCase } from '@/lib/copy';
 import { SITE_URL } from '@/lib/env';
 import { priceRange } from '@/lib/format';
-import { optionsLine, productName } from '@/lib/product';
+import { formLabel, optionsLine, productName } from '@/lib/product';
 import { shared } from '@/lib/picture';
 import { getProduct, getRelated } from '@/lib/public-api';
 
@@ -62,7 +62,7 @@ export default async function ProductPage({ params }: Props) {
               <h1 className={headline(title, 28)}>
                 {title}{detail ? <span className="mt-2 block font-sans text-lead font-normal tracking-normal text-mist">{detail}</span> : null}
               </h1>
-              <div className="mt-6 rounded-3xl bg-white p-5 text-text sm:p-7 md:mt-8"><Ask variants={product.variants} optionName={product.optionName} formUrl={product.formUrl} about={`Hola ATHENEA+, me interesa ${product.name}.`} /></div>
+              <div className="mt-6 rounded-3xl bg-white p-5 text-text sm:p-7 md:mt-8"><Ask variants={product.variants} optionName={product.optionName} form={product.formUrl ? { url: product.formUrl, label: formLabel(product.category.name) } : null} about={`Hola ATHENEA+, me interesa ${product.name}.`} /></div>
             </div>
           </div>
         </Wrap>

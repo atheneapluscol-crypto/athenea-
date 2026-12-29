@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, monthly, optionLabel, optionsLine, productName, readText, splitLinks, splitOptions, terms } from '@/lib/product';
+import { daysOf, formLabel, monthly, optionLabel, optionsLine, productName, readText, splitLinks, splitOptions, terms } from '@/lib/product';
 
 describe('nombres del catálogo', () => {
   it('se leen bien sin perder marcas, siglas ni medidas', () => {
@@ -65,4 +65,8 @@ describe('descripciones', () => {
     expect(splitLinks('Entra a https://docs.google.com/forms/d/e/1/viewform.')).toEqual([{ text: 'Entra a ' }, { href: 'https://docs.google.com/forms/d/e/1/viewform', text: 'Abrir el formulario' }, { text: '.' }]);
     expect(splitLinks('sin enlaces')).toEqual([{ text: 'sin enlaces' }]);
   });
+});
+
+it('el formulario se llama como en los videos de capacitación, según la línea', () => {
+  expect(['CLARO HOGAR', 'ETB', 'SERVICIOS FINANCIEROS', 'CENTRO DE GESTIONES'].map(formLabel)).toEqual(['Digitar venta', 'Digitar venta', 'Validar cupo', 'Abrir el formulario']);
 });

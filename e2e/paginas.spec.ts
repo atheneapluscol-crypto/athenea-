@@ -43,6 +43,20 @@ test('una capacitación con su video y sus guías', async ({ page }) => {
   for (const path of ['', ...course.lessons.map((l: { id: string }) => `/${l.id}`)]) await sana(page, `${SITIO}/capacitaciones/${course.slug}${path}`);
 });
 
+test('una guía en PDF se lee completa y se puede cerrar', async ({ page }) => {
+  const courses: { slug: string; lessons: { id: string; title: string; kind: string; hasDocument: boolean }[] }[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  // La del título más largo, que es la que se podría salir de la pantalla
+  const [guide] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'guide' && l.hasDocument).map((l) => ({ ...l, slug: c.slug }))).sort((a, b) => b.title.length - a.title.length);
+  test.skip(!guide, 'No hay guías en PDF publicadas');
+  await page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
+  await page.goto(`${SITIO}/capacitaciones/${guide!.slug}/${guide!.id}`);
+  await page.getByRole('link', { name: 'Leer la guía' }).click();
+  const reader = page.getByRole('dialog', { name: guide!.title }), close = reader.getByRole('button', { name: 'Cerrar la guía' }).first();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(reader).toHaveCount(0);
+});
+
 test('el mapa del sitio y robots hablan del dominio de la página, y del panel no dicen nada', async ({ request }) => {
   const map = await (await request.get(`${SITIO}/sitemap.xml`)).text(), robots = await (await request.get(`${SITIO}/robots.txt`)).text();
   expect([...map.matchAll(/<loc>([^<]+)/g)].filter(([, url]) => !url!.startsWith(SITIO))).toEqual([]);

@@ -19,7 +19,7 @@ const Legend = ({ children }: { children: string }) => <legend className="mb-2.5
 type Variant = ProductDetail['variants'][number];
 
 /** Precio según lo elegido, y la consulta: se elige la línea y el chat se abre con el mensaje y el código. `about`: lo que se escribe sin consulta de por medio. */
-export function Ask({ variants, optionName, formUrl, about }: { variants: Variant[]; optionName: string | null; formUrl: string | null; about: string }) {
+export function Ask({ variants, optionName, form, about }: { variants: Variant[]; optionName: string | null; form: { url: string; label: string } | null; about: string }) {
   const [chosen, setChosen] = useState(() => (variants.find((v) => v.available) ?? variants[0])?.id);
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<'idle' | 'sending' | { error: string }>('idle');
@@ -79,7 +79,7 @@ export function Ask({ variants, optionName, formUrl, about }: { variants: Varian
       <div className="flex items-start justify-between gap-4">
         <div aria-live="polite" className="min-w-0">
           <p key={variant.id} className={`price tnum font-display text-ink ${variant.price === null ? 'text-piece' : 'text-part'}`}>{variant.price === null ? 'Precio a consultar' : cop(variant.price)}</p>
-          <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? (formUrl ? null : 'Precio por unidad.')}</p>
+          <p className="tnum mt-2 text-muted">{variant.price === null ? 'Te lo confirmamos en el chat.' : each ? `${label}. Sale a ${cop(each)} cada 30 días.` : daysOf(variant.label) ? `Por ${label}.` : label ?? (form ? null : 'Precio por unidad.')}</p>
         </div>
         <p className="flex shrink-0 items-center gap-1.5 pt-1 font-medium text-ok"><IconCircleCheck size={20} aria-hidden />Disponible</p>
       </div>
@@ -114,7 +114,7 @@ export function Ask({ variants, optionName, formUrl, about }: { variants: Varian
       ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        {formUrl ? <a href={formUrl} target="_blank" rel="noopener" className={siteButton('outline', 'flex-1')}>Abrir el formulario<Arrow out /></a> : unpriced ? null : (
+        {form ? <a href={form.url} target="_blank" rel="noopener" className={siteButton('outline', 'flex-1')}>{form.label}<Arrow out /></a> : unpriced ? null : (
           <div role="group" aria-label="Cantidad" className="flex h-12 items-center rounded-full border border-line-strong px-1">
             <button type="button" aria-label="Una menos" disabled={quantity === 1} onClick={() => change(() => setQuantity((n) => n - 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconMinus size={20} aria-hidden /></button>
             <output className="tnum w-6 text-center font-medium text-ink">{quantity}</output>

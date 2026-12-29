@@ -91,7 +91,7 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 
 /* La guía a pantalla completa. La portada del abanico crece hasta ser la primera página. */
 .reader { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; }
-.reader[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.reader[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 body:has(.reader[open]) { overflow: hidden; }
 .reader-pages, .reader-rail { overscroll-behavior: contain; scrollbar-color: rgb(255 255 255 / 0.28) transparent; }
 .reader-pages > ol { display: grid; justify-items: center; gap: 1rem; padding: 0.75rem 0.75rem 0; }

@@ -134,3 +134,6 @@ export const splitLinks = (text: string): { text: string; href?: string }[] =>
     const { hostname } = new URL(part);
     return { href: part, text: /^(docs\.google\.com|forms\.gle)$/.test(hostname) && /form/.test(part) ? 'Abrir el formulario' : hostname.replace(/^www\./, '') };
   });
+
+/** Lo que hace el formulario de un producto, con el nombre que le dan los videos de capacitación. */
+export const formLabel = (category: string) => (/telecom|claro|tigo|movistar|etb/i.test(category) ? 'Digitar venta' : /financ/i.test(category) ? 'Validar cupo' : 'Abrir el formulario');
