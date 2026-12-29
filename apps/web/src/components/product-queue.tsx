@@ -18,7 +18,7 @@ import { Failed, Search, Skeleton, Thumb, cx } from './ui';
 export function ProductQueue({ current }: { current: string }) {
   const [, set] = useUrlState(), others = useOthers();
   const href = useProductHref();
-  const { items, counts, filters, error, refetch, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useProductList();
+  const list = useProductList(), { items, counts, filters, error, refetch, isPending, isPlaceholderData } = list;
   const active = useRef<HTMLAnchorElement>(null), box = useRef<HTMLDivElement>(null);
   const ready = items.length > 0;
   useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [current, ready]);
@@ -31,7 +31,7 @@ export function ProductQueue({ current }: { current: string }) {
         <Picker quiet label="Qué le falta" placeholder="Qué le falta" align="right" className="ml-auto" value={filters.issue} onChange={(falta) => set({ falta })} options={ISSUES} />
       </div>
       <div ref={box} className={cx('mt-2 -mr-3 min-h-0 flex-1 overflow-y-auto border-t border-line pt-2 pr-2 transition-opacity duration-150 [scrollbar-width:thin]', isPlaceholderData && 'opacity-60')}>
-        {error ? <Failed error={error} retry={() => void refetch()} /> : isPending ? <div className="space-y-3 pt-1">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12" />)}</div> : ready ? (
+        {error && !ready ? <Failed error={error} retry={() => void refetch()} /> : isPending ? <div className="space-y-3 pt-1">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-12" />)}</div> : ready ? (
           <ul className="space-y-0.5">
             {items.map((p) => {
               const here = p.id === current, { title, detail } = productName(p.name);
@@ -52,7 +52,7 @@ export function ProductQueue({ current }: { current: string }) {
             })}
           </ul>
         ) : <p className="px-2 py-6 text-muted">{filters.status === 'DRAFT' && !filters.q ? 'No quedan borradores.' : filters.issue === 'no_review' && !filters.q ? 'Ya están todos revisados.' : 'Nada coincide.'}</p>}
-        <More when={hasNextPage && !isFetchingNextPage} load={() => void fetchNextPage()} root={box} />
+        <More list={list} root={box} />
       </div>
       {ready ? <p className="sr-only" role="status">{count(items.length)} productos en la lista</p> : null}
     </aside>

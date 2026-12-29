@@ -119,7 +119,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <a href="#contenido" className="sr-only z-50 rounded-lg bg-ink px-3 py-2 text-sheet focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Ir al contenido</a>
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-3 px-3 pt-6 pb-3 lg:flex">
+      {/* Por encima del contenido: así el navegador lo pinta todo en una sola capa y no una por cada fila de productos */}
+      <aside className="sticky top-0 z-10 hidden h-dvh flex-col gap-3 px-3 pt-6 pb-3 lg:flex">
         <div className="flex h-9 items-center justify-between"><Link href="/panel" className="rounded-lg px-2" aria-label="ATHENEA+, resumen"><Brand /></Link><Present me={user.id} /></div>
         <div className={MENU}><Nav user={user} /></div><Account user={user} />
       </aside>

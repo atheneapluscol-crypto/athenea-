@@ -26,7 +26,7 @@ let left = { search: '', y: 0 };
 export default function Products() {
   const [, set] = useUrlState();
   const href = useProductHref();
-  const { items, counts, total, filters, error, refetch, isPending, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage } = useProductList();
+  const list = useProductList(), { items, counts, total, filters, error, refetch, isPending, isPlaceholderData } = list;
   const products = useDashboard().data?.products, pending = products?.noReview ?? 0, all = products ? products.DRAFT + products.ACTIVE : 0;
   const [picking, setPicking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -66,7 +66,7 @@ export default function Products() {
       <Lines value={filters.category} onChange={(categoria) => set({ categoria })} />
 
       <div className="mt-5">
-        {error ? <Failed error={error} retry={() => void refetch()} /> : isPending ? (
+        {error && !ready ? <Failed error={error} retry={() => void refetch()} /> : isPending ? (
           <div role="status" aria-label="Cargando" className={GRID}>{Array.from({ length: 12 }, (_, i) => <div key={i}><Skeleton className="aspect-square rounded-xl" /><Skeleton className="mt-3 h-4 w-4/5" /><Skeleton className="mt-2 h-4 w-1/2" /></div>)}</div>
         ) : ready ? (
           <ul className={cx(GRID, 'transition-opacity duration-150', isPlaceholderData && 'opacity-60')}>
@@ -76,8 +76,8 @@ export default function Products() {
           : filters.issue === 'no_review' && !filters.q && !filters.status ? <Empty title="Ya están todos revisados" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo nuevo que se cree o se suba volverá a aparecer aquí.</Empty>
           : filtered || filters.status ? <Empty title="Nada coincide con estos filtros" action={<Button onClick={clear}>Quitar filtros</Button>}>Prueba con otra palabra o categoría.</Empty>
           : <Empty title="Todavía no hay productos" action={<LinkButton href="/panel/carga" variant="primary">Subir un Excel</LinkButton>}>Súbelos todos de una vez con la plantilla, o crea el primero a mano.</Empty>}
-        <More when={hasNextPage && !isFetchingNextPage} load={() => void fetchNextPage()} />
-        {isFetchingNextPage ? <p role="status" className="py-6 text-center text-muted">Cargando más…</p> : null}
+        <More list={list} />
+        {list.isFetchingNextPage ? <p role="status" className="py-6 text-center text-muted">Cargando más…</p> : null}
       </div>
       {picking ? <Bulk ids={[...selected]} shown={items.length} total={total} all={() => setSelected(new Set(items.map((p) => p.id)))} none={() => setSelected(new Set())} done={stop} /> : null}
     </>

@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: '.', outputDir: 'resultado', timeout: 60_000, expect: { timeout: 15_000 }, forbidOnly: !!process.env.CI, workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   projects: [
-    { name: 'flujo', testMatch: ['flujo.spec.ts', 'capacitaciones.spec.ts', 'juntos.spec.ts', 'equipo.spec.ts'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'flujo', testMatch: ['flujo.spec.ts', 'capacitaciones.spec.ts', 'juntos.spec.ts', 'equipo.spec.ts', 'listas.spec.ts'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'computador', testMatch: ['paginas.spec.ts', 'adelanto.spec.ts'], dependencies: ['flujo'], use: { ...base, ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'celular', testMatch: ['paginas.spec.ts', 'adelanto.spec.ts'], dependencies: ['flujo'], use: { ...base, ...devices['Pixel 7'] } },
   ],

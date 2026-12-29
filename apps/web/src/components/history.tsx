@@ -44,7 +44,7 @@ export function History({ people, person, onPerson }: { people: Person[]; person
           </section>
         )) : <Empty title="Aún no hay cambios">Lo que cada persona cree, edite, revise o elimine en el panel aparecerá aquí, con lo que había antes.</Empty>}
       </Frame>
-      <More when={Boolean(list.hasNextPage) && !list.isFetchingNextPage} load={() => void list.fetchNextPage()} />
+      <More list={list} />
     </section>
   );
 }
