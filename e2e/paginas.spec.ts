@@ -111,13 +111,14 @@ test('la invitación a unirse va justo después de la portada, y quien ya hace p
   await member.context().close();
 });
 
-test('cada gestión lleva a lo suyo: formularios, referidos y el chat de WhatsApp', async ({ page }) => {
+test('cada gestión lleva a lo suyo: formularios y el chat, y los referidos están aparte', async ({ page }) => {
   await page.goto(SITIO);
   const to = (name: string) => page.locator('#gestiones').getByRole('link', { name });
   await expect(to('Digitación de venta')).toHaveAttribute('href', /^https:\/\/docs\.google\.com\/forms\//);
   await expect(to('Validación financiera')).toHaveAttribute('href', /^https:\/\/forms\.gle\//);
   await expect(to('Solicitud de publicidad')).toHaveAttribute('href', /^https:\/\/wa\.me\/\d+\?text=.*publicitario/);
-  await to('Registro de referidos').click();
+  await expect(to('Registro de referidos')).toHaveCount(0);
+  await to('Referidos').click();
   await expect(page).toHaveURL(`${SITIO}/referidos`);
   await expect(page.getByText(/^\$\s10\.000$/)).toBeVisible();
 });
@@ -151,6 +152,18 @@ test('una guía en PDF se lee completa y se puede cerrar', async ({ page }) => {
   await page.getByRole('link', { name: 'Leer la guía' }).click();
   const reader = page.getByRole('dialog', { name: guide!.title }), close = reader.getByRole('button', { name: 'Cerrar la guía' }).first();
   await expect(close).toBeInViewport({ ratio: 1 });
+  // Las hojas son dibujos: los enlaces del PDF van encima, y sin ellos los botones de la guía no harían nada
+  await reader.locator('.reader-page').last().scrollIntoViewIfNeeded();
+  const link = reader.locator('.reader-page').last().getByRole('link').first();
+  // Llevan a su página en la misma pestaña, y al volver atrás la guía sigue en esa hoja
+  await expect(link).toHaveAttribute('href', /^\//);
+  const to = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL(`${SITIO}${to}`);
+  await expect(reader).toHaveCount(0);
+  expect(page.context().pages()).toHaveLength(1);
+  await page.goBack();
+  await expect(link).toBeInViewport();
   await close.click();
   await expect(reader).toHaveCount(0);
 });

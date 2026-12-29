@@ -13,7 +13,7 @@ import { plain, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
 import { channelUrl } from '@/lib/channels';
-import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
+import { getCategories, getCourses, getLive, getSite, opening, sellable } from '@/lib/public-api';
 import { courseMeta, joining, optional } from '@/lib/training';
 
 // Se sirve ya hecha. Si el dueño guarda algo, la API avisa y se rehace al instante; si no, cada seis horas. Igual en todas las páginas
@@ -40,11 +40,12 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 
 export default async function Home() {
   const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
-  const { hero, faqs, tools, channels } = site, whatsapp = channels.find((c) => c.app === 'whatsapp');
+  const { hero, faqs, tools, channels, soon } = site, whatsapp = channels.find((c) => c.app === 'whatsapp');
   const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
-    slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
-    inside: c.children.filter((child) => child.productCount > 0).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
+    slug: c.slug, name: sentenceCase(c.name), detail: opening(c) ? 'Subiendo productos' : plural(c.productCount, 'opción', 'opciones'),
+    // Por abrir, sus secciones se nombran pero no llevan a ninguna parte: adentro aún no hay nada
+    inside: c.children.filter((child) => opening(c) || child.productCount > 0).map((child) => ({ slug: opening(c) ? undefined : child.slug, name: sentenceCase(child.name) })),
   }));
 
   const invite = (
@@ -103,7 +104,7 @@ export default async function Home() {
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
               <Search action="/buscar" className="sm:w-80" required label="Buscar en el catálogo" placeholder="Buscar en el catálogo" />
             </div>
-            <div className={BODY}><Lines lines={lines} /></div>
+            <div className={BODY}><Lines lines={lines} soon={soon} /></div>
           </Wrap>
         </section>
       ) : null}
@@ -122,15 +123,13 @@ export default async function Home() {
         <section id="gestiones" className={`scroll-mt-0 ${SECTION} ${faqs.length ? 'pb-0! md:pb-0!' : ''}`} aria-labelledby="titulo-gestiones">
           <Wrap>
             <H2 id="titulo-gestiones">Centro de gestiones</H2>
-            <p className="mt-4 max-w-[52ch] text-lead text-pretty text-text md:mt-5">Formularios y trámites para quienes ya venden con ATHENEA+.</p>
+            <p className="mt-4 max-w-[52ch] text-lead text-pretty text-text md:mt-5">Formularios y trámites para quienes ya venden con ATHENEA+. Si vas a presentar a alguien, ve a <Link href="/referidos" className="font-medium text-brand underline underline-offset-3 hover:text-ink">Referidos</Link>.</p>
             <ul className={`board ${BODY}`}>
               {tools.map((tool, i) => (
                 <li key={i} className="group relative flex min-h-44 flex-col p-6 lg:min-h-72 lg:p-8">
-                  <h3 className="max-w-[20ch] font-display text-item text-balance">{tool.action.type === 'referral'
-                    ? <Link href="/referidos" className={TOOL}>{sentenceCase(plain(tool.title))}</Link>
-                    : <a href={tool.action.type === 'url' ? tool.action.url : whatsapp ? channelUrl(whatsapp, tool.action.message) : '#contacto'} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
+                  <h3 className="max-w-[20ch] font-display text-item text-balance"><a href={tool.action.type === 'url' ? tool.action.url : whatsapp ? channelUrl(whatsapp, tool.action.message) : '#contacto'} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a></h3>
                   {tool.description ? <p className="mt-3 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
-                  <Foot out={tool.action.type !== 'referral'}>{{ url: 'Llenar formulario', whatsapp: 'Pedir por WhatsApp', referral: 'Registrar' }[tool.action.type]}</Foot>
+                  <Foot out>{{ url: 'Llenar formulario', whatsapp: 'Pedir por WhatsApp' }[tool.action.type]}</Foot>
                 </li>
               ))}
             </ul>

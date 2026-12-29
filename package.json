@@ -18,7 +18,8 @@
     "test": "turbo run test",
     "dev": "turbo run dev",
     "publicar": "sh deploy/subir.sh",
-    "guias": "node guias/hacer.mjs"
+    "guias": "node guias/hacer.mjs",
+    "guias:capturas": "node guias/capturas.mjs"
   },
   "devDependencies": {
     "turbo": "^2.11.17",

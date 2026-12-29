@@ -1,4 +1,4 @@
-import { IconBrandFacebook, IconBrandInstagram, IconBrandTiktok } from '@tabler/icons-react';
+import { IconBrandBluesky, IconBrandFacebook, IconBrandInstagram, IconBrandLinkedin, IconBrandReddit, IconBrandThreads, IconBrandTiktok, IconBrandX, IconBrandYoutube } from '@tabler/icons-react';
 import Link from 'next/link';
 import { byApp, channelUrl, handle, isSoon } from '@/lib/channels';
 import { groupHours } from '@/lib/copy';
@@ -8,12 +8,13 @@ import { APP_ICONS } from './app-icons';
 import type { NavLink } from './header';
 import { H2, Wrap } from './parts';
 
+const SOCIAL = [
+  ['instagram', 'Instagram', IconBrandInstagram], ['facebook', 'Facebook', IconBrandFacebook], ['tiktok', 'TikTok', IconBrandTiktok], ['youtube', 'YouTube', IconBrandYoutube], ['x', 'X', IconBrandX],
+  ['linkedin', 'LinkedIn', IconBrandLinkedin], ['threads', 'Threads', IconBrandThreads], ['bluesky', 'Bluesky', IconBrandBluesky], ['reddit', 'Reddit', IconBrandReddit],
+] as const;
+
 export function Footer({ contact, channels, links }: { contact: Site['contact']; channels: Site['channels']; links: NavLink[] }) {
-  const social = [
-    { url: contact.instagram, label: 'Instagram', Icon: IconBrandInstagram },
-    { url: contact.facebook, label: 'Facebook', Icon: IconBrandFacebook },
-    { url: contact.tiktok, label: 'TikTok', Icon: IconBrandTiktok },
-  ].filter((s) => s.url);
+  const open = SOCIAL.filter(([key]) => contact[key]), coming = SOCIAL.filter(([key]) => !contact[key]);
   return (
     <footer id="contacto" className="bg-night text-mist max-lg:pb-(--tabs)">
       <Wrap className="grid gap-x-16 gap-y-12 pt-20 pb-16 md:grid-cols-[1.3fr_1fr] md:pt-28">
@@ -39,7 +40,13 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2">
             {groupHours(contact.hours).map((h) => <div key={h.days} className="contents"><dt>{h.days}</dt><dd className="tnum text-white">{h.time}</dd></div>)}
           </dl>
-          {social.length ? <ul className="mt-8 flex gap-2">{social.map(({ url, label, Icon }) => <li key={label}><a href={url!} target="_blank" rel="noopener" aria-label={`ATHENEA+ en ${label}`} className="grid size-11 place-items-center rounded-full border border-white/20 text-white transition-colors duration-200 hover:border-white/60 hover:bg-white/8"><Icon size={24} aria-hidden /></a></li>)}</ul> : null}
+          {open.length ? <ul aria-label="Redes sociales" className="mt-8 flex flex-wrap gap-2">{open.map(([key, label, Icon]) => <li key={key}><a href={contact[key]!} target="_blank" rel="noopener" aria-label={`ATHENEA+ en ${label}`} className="grid size-11 place-items-center rounded-full border border-white/20 text-white transition-colors duration-200 hover:border-white/60 hover:bg-white/8"><Icon size={24} aria-hidden /></a></li>)}</ul> : null}
+          {coming.length ? (
+            <div className="mt-6 text-sm">
+              <p id="redes-pronto">Muy pronto también en</p>
+              <ul aria-labelledby="redes-pronto" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-3 text-mist/70">{coming.map(([key, label, Icon]) => <li key={key} title={label}><Icon size={24} aria-hidden /><span className="sr-only">{label}</span></li>)}</ul>
+            </div>
+          ) : null}
         </div>
       </Wrap>
       <Wrap><div className="flex flex-col gap-6 border-t border-white/10 py-8 text-sm md:flex-row md:items-center md:justify-between">

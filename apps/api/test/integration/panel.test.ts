@@ -131,7 +131,7 @@ describe('panel', () => {
 });
 
 describe('aspirantes', () => {
-  const answers = { claro: 'Sí', experiencia: 'No' };
+  const answers = { ganancia: 'De lo que cobro de más', pago: 'A fin de mes', credito: 'Nada' };
   const ana = { answers, name: 'Ana Ruiz', phone: '300 111 2233', document: '1.234.567.890', consent: true };
   const join = async (body: object) => (await h.call('POST', '/applicants', { body })).status;
   const initial = async (cookie: string) => {
@@ -146,7 +146,7 @@ describe('aspirantes', () => {
     expect(await join({ ...ana, visitor })).toBe(204);
     expect((await h.call('GET', '/admin/applicants', { cookie })).body).toMatchObject({ total: 1, counts: { NEW: 1 }, items: [{
       name: 'Ana Ruiz', phone: '573001112233', document: '1234567890', trained: true, policy: CONTENT.legal.version, first: null, referredBy: null,
-      answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })),
+      answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id], right: q.id !== 'pago' })),
     }] });
     expect((await h.call('GET', '/admin/dashboard', { cookie })).body.applicants.NEW).toBe(1);
   });
@@ -178,7 +178,7 @@ describe('aspirantes', () => {
   });
 
   it('exige autorización, las respuestas, y un teléfono y una cédula que lo sean', async () => {
-    for (const bad of [{ consent: false }, { consent: undefined }, { answers: undefined }, { answers: { ...answers, claro: 'Otra' } }, { answers: { claro: 'Sí' } }, { phone: '123' }, { document: '1234' }, { document: 'AB123456' }, { document: '1'.repeat(13) }, { document: '' }, { name: ' ' }, { visitor: 'ana' }]) expect(await join({ ...ana, ...bad })).toBe(400);
+    for (const bad of [{ consent: false }, { consent: undefined }, { answers: undefined }, { answers: { ...answers, pago: 'Otra' } }, { answers: { pago: 'A fin de mes' } }, { phone: '123' }, { document: '1234' }, { document: 'AB123456' }, { document: '1'.repeat(13) }, { document: '' }, { name: ' ' }, { visitor: 'ana' }]) expect(await join({ ...ana, ...bad })).toBe(400);
     expect(await h.db.applicant.count()).toBe(0);
   });
 

@@ -49,8 +49,10 @@ export async function getProducts(params: URLSearchParams): Promise<Page<Product
   return read(path, [], { cache: 'no-store', ...(ip ? { headers: { 'x-forwarded-for': ip } } : {}) });
 }
 
-/** Líneas con algo que vender. El centro de gestiones no es algo que se venda: si tiene su sección, no va aquí. */
-export const sellable = (tree: CategoryNode[], hasTools: boolean) => tree.filter((c) => c.productCount > 0 && !(hasTools && c.slug === 'centro-de-gestiones'));
+/** Una línea que ya tiene sus secciones y todavía no sus productos: se presenta, y con el primero que se publique pasa a ser una más. */
+export const opening = (c: CategoryNode) => c.productCount === 0 && c.children.length > 0;
+/** Líneas con algo que vender, o por abrir. El centro de gestiones no es algo que se venda: si tiene su sección, no va aquí. */
+export const sellable = (tree: CategoryNode[], hasTools: boolean) => tree.filter((c) => (c.productCount > 0 || opening(c)) && !(hasTools && c.slug === 'centro-de-gestiones'));
 
 export function findCategory(tree: CategoryNode[], slug: string, trail: CategoryNode[] = []): CategoryNode[] | null {
   for (const node of tree) {

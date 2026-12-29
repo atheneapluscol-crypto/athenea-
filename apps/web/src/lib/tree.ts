@@ -20,8 +20,9 @@ export function descendants(categories: Category[], id: string): Set<string> {
   return found;
 }
 
-/** `above`: está visible, pero alguna de las que la contienen está oculta. `empty`: no tiene nada publicado. */
-export type OnPage = 'shown' | 'hidden' | 'above' | 'empty';
+/** `above`: está visible, pero alguna de las que la contienen está oculta. `empty`: no tiene nada publicado. `opening`: tampoco, pero es una línea que ya
+ * tiene secciones; la página la presenta con ellas y sin abrir. */
+export type OnPage = 'shown' | 'hidden' | 'above' | 'empty' | 'opening';
 /** Las mismas cuentas que hace la página: solo se ve lo activo, dentro de algo activo y con productos publicados. */
 export function onPage(categories: Category[]): Map<string, { state: OnPage; published: number }> {
   const byParent = Map.groupBy(categories, (c) => c.parentId);
@@ -32,7 +33,11 @@ export function onPage(categories: Category[]): Map<string, { state: OnPage; pub
     found.set(c.id, { published, state: !c.isActive ? 'hidden' : above ? 'above' : published ? 'shown' : 'empty' });
     return published;
   };
-  for (const root of byParent.get(null) ?? []) walk(root, false);
+  for (const root of byParent.get(null) ?? []) {
+    if (walk(root, false) || !root.isActive) continue;
+    const inside = (byParent.get(root.id) ?? []).filter((c) => c.isActive);
+    if (inside.length) for (const c of [root, ...inside]) found.set(c.id, { published: 0, state: 'opening' });
+  }
   return found;
 }
 

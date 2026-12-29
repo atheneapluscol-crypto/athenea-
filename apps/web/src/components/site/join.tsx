@@ -27,7 +27,7 @@ export function Join({ course, privacy }: { course: CourseCard; privacy: string 
   const member = useMember(), step = member ? 3 : passed ? 2 : 1;
   const steps = [
     ['Mira la capacitación', `Es corta y gratis: ${courseMeta(course.lessons)}.`],
-    ['Regístrate', 'Dos preguntas de un toque y tus datos. Con eso ya haces parte de ATHENEA+.'],
+    ['Regístrate', 'Tres preguntas de lo que viste y tus datos. Con eso ya haces parte de ATHENEA+.'],
   ] as const;
   const sheet = useRef<HTMLDivElement>(null), before = useRef(step), acted = useRef(false);
   useEffect(() => {
@@ -109,6 +109,31 @@ function check(answers: Answers, form: typeof EMPTY, consent: boolean): Errors {
   return errors;
 }
 
+/** Se responde una vez y se explica enseguida, se acierte o no: cuenta la primera respuesta. Son botones y no casillas para que las flechas del teclado no respondan solas. */
+function Question({ q, given, error, onAnswer }: { q: (typeof JOIN_QUESTIONS)[number]; given?: string; error?: string; onAnswer: (option: string) => void }) {
+  const right = q.options[q.right], hit = given === right;
+  return (
+    <fieldset aria-describedby={error ? `${q.id}-e` : undefined}>
+      <legend className="mb-3 max-w-[44ch] font-medium text-pretty text-ink">{q.text}</legend>
+      <div className="flex flex-wrap gap-2.5 max-sm:flex-col">
+        {q.options.map((o, i) => {
+          const good = given && o === right, bad = given === o && !good;
+          return (
+            <button key={o} type="button" aria-pressed={given === o} aria-disabled={given ? true : undefined} data-wrong={error && !i ? true : undefined} onClick={() => { if (!given) onAnswer(o); }}
+              className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 py-2 text-left font-medium transition-colors duration-200 ${!given ? `text-ink hover:border-ink hover:bg-ice ${error ? 'border-bad' : 'border-line-strong'}` : `cursor-default ${good ? 'border-brand bg-brand-wash text-ink' : bad ? 'border-line-strong text-muted' : 'border-line text-muted'}`}`}>
+              {/* El mismo hueco antes y después de responder, para que nada se corra */}
+              <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full border ${good ? 'border-brand bg-brand text-white' : bad ? 'border-muted bg-muted text-white' : given ? 'border-line' : 'border-line-strong'}`}>{good ? <IconCheck size={16} /> : bad ? <IconX size={16} /> : null}</span>
+              {o}
+            </button>
+          );
+        })}
+      </div>
+      <p role="status" className={given ? 'mt-3 max-w-[56ch] text-pretty text-text' : ''}>{given ? <><strong className="font-semibold text-ink">{hit ? 'Así es.' : `Es otra: ${right.charAt(0).toLowerCase()}${right.slice(1)}.`}</strong> {q.why}</> : null}</p>
+      {error ? <p id={`${q.id}-e`} className="mt-1.5 text-sm text-bad">{error}</p> : null}
+    </fieldset>
+  );
+}
+
 /** Las preguntas y los datos, en una sola hoja y con un solo botón. */
 function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: string; onDone: () => void }) {
   const [answers, setAnswers] = useState<Answers>({});
@@ -135,19 +160,10 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
     <>
       <form ref={node} noValidate onSubmit={(e) => void send(e)}>
         <h2 tabIndex={-1} className={HEADING}>Regístrate</h2>
-        <div className="mt-7 space-y-7">
+        <p className="mt-3 max-w-[52ch] text-lead text-pretty">Primero, tres preguntas de lo que acabas de ver. Si fallas alguna, te la explicamos y sigues.</p>
+        <div className="mt-7 space-y-8">
           {JOIN_QUESTIONS.map((q) => (
-            <fieldset key={q.id} data-bad={errors[q.id] ? true : undefined} className="group" aria-describedby={errors[q.id] ? `${q.id}-e` : undefined}>
-              <legend className="mb-3 font-medium text-ink">{q.text}</legend>
-              <div className="flex flex-wrap gap-2.5">
-                {q.options.map((o, i) => (
-                  <label key={o} className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-line-strong px-5.5 font-medium text-ink transition-colors duration-200 hover:border-ink hover:bg-ice has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand group-data-bad:border-bad">
-                    <input type="radio" name={q.id} value={o} checked={answers[q.id] === o} aria-invalid={errors[q.id] && !i ? true : undefined} onChange={() => { setAnswers({ ...answers, [q.id]: o }); setErrors({ ...errors, [q.id]: undefined }); }} className="sr-only" />{o}
-                  </label>
-                ))}
-              </div>
-              {errors[q.id] ? <p id={`${q.id}-e`} className="mt-1.5 text-sm text-bad">{errors[q.id]}</p> : null}
-            </fieldset>
+            <Question key={q.id} q={q} given={answers[q.id]} error={errors[q.id]} onAnswer={(o) => { setAnswers({ ...answers, [q.id]: o }); setErrors({ ...errors, [q.id]: undefined }); }} />
           ))}
         </div>
         <div className="mt-9 grid gap-5 border-t border-line pt-8 sm:grid-cols-2">

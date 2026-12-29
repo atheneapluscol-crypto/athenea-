@@ -11,7 +11,7 @@ import { mark, pass, ready, useKept, useMember, usePlayback } from '@/lib/progre
 import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
 import { Glyph } from './glyphs';
 import { Arrow, siteButton, Wrap } from './parts';
-import { Fan, Reader, usePdf } from './pdf';
+import { Fan, leftAt, Reader, usePdf } from './pdf';
 import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
 import { goToSurvey } from './survey';
@@ -85,7 +85,9 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
 /** Una guía en PDF: sus hojas a la vista, y se lee a pantalla completa sin salir del sitio. */
 export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail; lesson: LessonCard; url: string; next: LessonCard | null }) {
   const pdf = usePdf(url);
-  const [wanted, setWanted] = useState(false);
+  // La hoja en la que se abre; 0 es cerrada. Quien salió por un botón de la guía y vuelve atrás la encuentra donde iba
+  const [wanted, setWanted] = useState(0);
+  useEffect(() => setWanted(leftAt()), []);
   const front = useRef<HTMLDivElement>(null), seed = useRef<HTMLCanvasElement>(null);
   const guide = typeof pdf === 'object' ? pdf : null, blocked = pdf === 'blocked';
   const end = useCallback(() => mark(lesson.id, true), [lesson.id]);
@@ -96,20 +98,21 @@ export function PdfLesson({ course, lesson, url, next }: { course: CourseDetail;
     if (blocked) return;
     e.preventDefault();
     seed.current = front.current?.querySelector('canvas') ?? null;
-    morph(() => setWanted(true));
+    morph(() => setWanted(1));
   };
-  const reading = wanted && guide;
+  const close = () => { history.replaceState(null, '', location.pathname); morph(() => setWanted(0)); };
+  const reading = wanted ? guide : null;
   const pages = guide && guide.doc.numPages > 1 ? `, ${guide.doc.numPages} páginas` : '';
   return (
     <>
-      <Stage {...useAbout(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted && !guide && !blocked} className={siteButton('cyan', 'group')}>{blocked ? <>Abrir la guía<Arrow out /></> : <><IconBook size={20} aria-hidden />{wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</>}</a>}>
+      <Stage {...useAbout(course, lesson)} meta={`${lessonMeta(lesson)}${lesson.durationSeconds > 0 ? ' de lectura' : ''}${pages}`} action={<a href={url} target="_blank" rel="noopener" onClick={read} aria-busy={wanted > 0 && !guide && !blocked} className={siteButton('cyan', 'group')}>{blocked ? <>Abrir la guía<Arrow out /></> : <><IconBook size={20} aria-hidden />{wanted && !guide ? 'Abriendo…' : 'Leer la guía'}</>}</a>}>
         {blocked ? <Sheets className="stage-sheets" /> : <a href={url} target="_blank" rel="noopener" tabIndex={-1} aria-hidden onClick={read} className={`fan-stage ${reading ? '' : 'fan-idle'}`}><Fan guide={guide} front={front} /></a>}
       </Stage>
       {reading ? (
-        <Reader guide={reading} title={lesson.title} seed={seed} onEnd={end} onClose={() => morph(() => setWanted(false))}>
+        <Reader guide={reading} title={lesson.title} start={wanted} seed={seed} onEnd={end} onClose={close}>
           {next ? <><p className="max-w-[24ch] font-display text-piece text-balance">Sigue con “{next.title}”</p><Link href={lessonPath(course, next)} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
             : course.initial ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste la capacitación</p><Link href={afterIn(course, lesson, member)!.href} className={siteButton('cyan', 'group')}>Continuar<Arrow /></Link></>
-            : asks ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste. ¿Cómo te fue?</p><button type="button" onClick={() => { morph(() => setWanted(false)); goToSurvey(); }} className={siteButton('cyan', 'group')}>Responder la encuesta<Arrow /></button></> : null}
+            : asks ? <><p className="max-w-[24ch] font-display text-piece text-balance">Terminaste. ¿Cómo te fue?</p><button type="button" onClick={() => { close(); goToSurvey(); }} className={siteButton('cyan', 'group')}>Responder la encuesta<Arrow /></button></> : null}
         </Reader>
       ) : null}
     </>

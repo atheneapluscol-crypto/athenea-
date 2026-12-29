@@ -220,23 +220,27 @@ export const ReferralPatch = z.object({ status: ReferralStatus });
 export interface ReferralReceipt { code: string; already: boolean; message: string }
 
 // ---------- Aspirantes ----------
-/** Lo que se pregunta al unirse: pocas, de un toque, y sirven para cualquier capacitación inicial. */
+/**
+ * Lo que se pregunta al unirse: tres cosas de los videos de la capacitación inicial, de un toque. Son las que más enredos evitan al vender.
+ * `right` es la correcta y `why` lo que se explica al responder, se acierte o no. Fallar no impide registrarse: queda anotado y el dueño lo ve.
+ */
 export const JOIN_QUESTIONS = [
-  { id: 'claro', text: '¿Te quedó claro cómo se vende con ATHENEA+?', options: ['Sí', 'Más o menos', 'No'] },
-  { id: 'experiencia', text: '¿Has vendido antes?', options: ['Sí', 'No'] },
+  { id: 'ganancia', text: 'Vendes una cuenta de streaming. ¿De dónde sale tu ganancia?', options: ['De lo que cobro de más', 'De la comisión del viernes', 'De un sueldo fijo'], right: 0, why: 'En servicios digitales cobras tú primero: te quedas con la diferencia y nos envías el valor base.' },
+  { id: 'pago', text: 'Vendes un plan de internet. ¿Cuándo te pagamos la comisión?', options: ['El mismo día', 'El viernes siguiente', 'A fin de mes'], right: 1, why: 'Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.' },
+  { id: 'credito', text: 'Tu cliente quiere un crédito. ¿Qué le cobras por adelantado?', options: ['El estudio', 'Un porcentaje', 'Nada'], right: 2, why: 'Nunca se cobra nada por adelantado en un crédito: eso es fraude. Tu ganancia es la comisión que te paga ATHENEA+.' },
 ] as const;
-const pickOne = (i: 0 | 1) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
+const pickOne = (i: 0 | 1 | 2) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
 /** Después de la capacitación inicial: unas respuestas y sus datos, y ya hace parte de ATHENEA+. `visitor` es el número con el que su navegador la vio. */
 export const ApplicantInput = z.object({
-  answers: z.object({ claro: pickOne(0), experiencia: pickOne(1) }),
+  answers: z.object({ ganancia: pickOne(0), pago: pickOne(1), credito: pickOne(2) }),
   name: text(120), phone: Phone, document: Document, visitor: z.uuid().optional(),
   /** Ley 1581: sin su autorización no se guarda nada. */
   consent: z.literal(true, 'Acepta el uso de tus datos para registrarte'),
 });
 /** Quien ya se registró y entra desde otro equipo: con su cédula se le abren las capacitaciones. */
 export const MemberInput = z.object({ document: Document });
-/** Lo que respondió, con la pregunta como estaba ese día. */
-export interface ApplicantAnswer { question: string; answer: string }
+/** Lo que respondió, con la pregunta como estaba ese día. `right`: si acertó; las primeras preguntas no tenían respuesta correcta. */
+export interface ApplicantAnswer { question: string; answer: string; right?: boolean }
 export interface OrderReceipt { code: string; total: number; message: string }
 
 // ---------- Pedidos ----------
@@ -271,7 +275,8 @@ const ChannelName = text(40);
 export const SiteSettings = {
   hero: z.object({ title: text(120), subtitle: optionalText(500), bannerUrl: optionalUrl, bannerMobileUrl: optionalUrl, logoUrl: optionalUrl }),
   contact: z.object({
-    instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl,
+    // Una red sin enlace (`null`) sale apagada, como "Muy pronto"
+    instagram: optionalUrl, facebook: optionalUrl, tiktok: optionalUrl, youtube: optionalUrl, x: optionalUrl, linkedin: optionalUrl, reddit: optionalUrl, threads: optionalUrl, bluesky: optionalUrl,
     hours: z.object({ monday: Hours, tuesday: Hours, wednesday: Hours, thursday: Hours, friday: Hours, saturday: Hours, sunday: Hours }),
   }),
   /** Las líneas de contacto, en el orden en que se ofrecen. Varias a propósito: si una app nos bloquea una, la gente ya conoce las demás. Sin enlace todavía (`null`), sale como "Muy pronto". */
@@ -280,15 +285,16 @@ export const SiteSettings = {
     z.object({ app: z.literal('telegram'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/t\.me\/[\w+/]+$/, 'Debe ser un enlace https://t.me/…').nullable() }),
     z.object({ app: z.literal('discord'), name: ChannelName, url: HttpUrl.regex(/^https:\/\/(discord\.gg|discord\.com)\/[\w/-]+$/, 'Debe ser un enlace https://discord.gg/… o https://discord.com/…').nullable() }),
   ])).min(1).max(12),
+  /** Lo que está por llegar y todavía no se vende. `null` cuando ya no haya nada que anunciar. */
+  soon: z.object({ title: text(80), text: text(200), stores: z.array(z.object({ name: text(40), text: text(120) })).max(4) }).nullable(),
   faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
   legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),
-  /** Centro de gestiones: formularios y trámites, por enlace, por chat o en el registro de referidos de la página. `whatsapp` abre de una vez el chat de la línea principal. */
+  /** Centro de gestiones: formularios y trámites, por enlace o por chat. `whatsapp` abre de una vez el chat de la línea principal. */
   tools: z.array(z.object({
     title: text(120), description: optionalText(2000),
     action: z.discriminatedUnion('type', [
       z.object({ type: z.literal('url'), url: HttpUrl }),
       z.object({ type: z.literal('whatsapp'), message: text(500) }),
-      z.object({ type: z.literal('referral') }),
     ]),
   })).max(50),
 } as const;

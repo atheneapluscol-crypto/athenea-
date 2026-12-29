@@ -4,7 +4,8 @@
  * Se dibujan una vez, con `npm run figures`, y la página solo entrega los archivos.
  */
 type Point = [number, number];
-interface Face { d: string; fill: string }
+/** `line`: solo el contorno, para lo que todavía no está. */
+interface Face { d: string; fill: string; line?: boolean }
 
 const TONES = ['#6df1ff', '#1fe0f8', '#0bd4f9', '#14a5ef', '#0a8fea', '#037fe1', '#0073e5', '#0766bd', '#0a4f9e'];
 const LIGHT = (-125 * Math.PI) / 180;
@@ -88,15 +89,41 @@ const cap = (): Face[] => {
     face([[172, 82], [179, 79], [179, 132], [172, 132]], '#1fe0f8'), ...gem(175.5, 146, 15, 8),
   ];
 };
+/** Lo que viene: dos piedras ya encendidas, la llama del gas y el rayo de la energía, y tres apenas trazadas. */
+const soon = (): Face[] => {
+  const lit = (x: number, y: number, r: number) => gem(x, y, r, 10, 0.74, '#06204a');
+  const drawn = (x: number, y: number, r: number, sides: number): Face[] => { const out = ring(x, y, r, sides, Math.PI / sides), inner = ring(x, y, r * 0.6, sides, Math.PI / sides); return out.map((a, i) => ({ ...face([a, out[(i + 1) % sides]!, inner[(i + 1) % sides]!, inner[i]!], '#0a8fea'), line: true })); };
+  const at = (x: number, y: number, k: number, points: Point[]) => points.map(([px, py]): Point => [x + px * k, y + py * k]);
+  const [fx, fy] = [60, 128], [bx, by] = [146, 138];
+  const flame = at(fx, fy, 1.06, [[3, -36], [15, -18], [23, -3], [23, 12], [14, 27], [0, 32], [-14, 27], [-23, 12], [-22, -4], [-14, -17], [-8, -5], [1, -15]]), bolt = at(bx, by, 0.95, [[7, -30], [-19, 6], [-2, 5], [-8, 30], [19, -7], [2, -6]]);
+  return [
+    ...[[40, 34], [103, 30], [165, 44]].flatMap(([x, y]) => drawn(x!, y!, 25, 8)),
+    ...lit(fx, fy, 58), face(flame, '#14b4f4'), face([flame[0]!, flame[1]!, flame[2]!, flame[3]!, flame[4]!, flame[5]!, at(fx, fy, 1.06, [[1, -15]])[0]!], '#0a8fea'), face(at(fx, fy, 1.06, [[2, -5], [11, 9], [9, 21], [0, 26], [-10, 21], [-11, 9]]), '#d5fbff'),
+    ...lit(bx, by, 47), face([bolt[0]!, bolt[1]!, bolt[2]!, bolt[5]!], '#6df1ff'), face([bolt[2]!, bolt[3]!, bolt[4]!, bolt[5]!], '#14b4f4'),
+  ];
+};
+const shirt = (): Face[] => [
+  face([[62, 26], [20, 50], [6, 92], [42, 104]], '#1fe0f8'), face([[62, 26], [42, 104], [46, 72]], '#14a5ef'), face([[138, 26], [180, 50], [194, 92], [158, 104]], '#0766bd'), face([[138, 26], [158, 104], [154, 72]], '#0a4f9e'),
+  face([[62, 26], [46, 72], [46, 180], [100, 180], [100, 62]], '#0bd4f9'), face([[138, 26], [154, 72], [154, 180], [100, 180], [100, 62]], '#0a8fea'), face([[46, 124], [100, 180], [46, 180]], '#14a5ef'), face([[154, 124], [154, 180], [100, 180]], '#0073e5'),
+  face([[62, 26], [82, 20], [100, 44], [100, 62]], '#b9f6ff'), face([[138, 26], [118, 20], [100, 44], [100, 62]], '#1fe0f8'), face([[82, 20], [118, 20], [100, 44]], '#06204a'),
+];
+const drop = (): Face[] => {
+  const tip: Point = [100, 10], edge: Point[] = [tip, [136, 66], [158, 112], [150, 154], [122, 182], [100, 188], [78, 182], [50, 154], [42, 112], [64, 66]], core: Point[] = [[100, 58], [118, 88], [128, 114], [123, 138], [110, 153], [100, 156], [90, 153], [77, 138], [72, 114], [82, 88]];
+  return [...bevel(edge, core), face(core, '#14b4f4'), face([core[0]!, core[9]!, core[8]!, core[7]!, [100, 118]], '#6df1ff')];
+};
+const heart = (): Face[] => {
+  const edge: Point[] = [[100, 58], [120, 32], [148, 24], [176, 38], [188, 68], [180, 102], [148, 142], [100, 184], [52, 142], [20, 102], [12, 68], [24, 38], [52, 24], [80, 32]], core: Point[] = [[100, 88], [124, 62], [144, 55], [158, 62], [162, 78], [157, 96], [134, 124], [100, 154], [66, 124], [43, 96], [38, 78], [42, 62], [56, 55], [76, 62]];
+  return [...bevel(edge, core), face(core, '#14b4f4'), face([core[0]!, core[13]!, core[12]!, core[11]!, core[10]!, core[9]!, core[8]!], '#1fe0f8')];
+};
 const PIECES = {
   signal: { faces: signal() }, coin: { faces: coin(), mark: 'M100 96C97 86 90 81 81 81C70 81 62 87 62 96C62 118 102 106 102 132C102 142 94 149 81 149C70 149 62 143 59 134M81 70V160' },
   pad: { faces: pad() }, plane: { faces: plane() }, parcel: { faces: parcel() }, network: { faces: network() }, screen: { faces: screen() }, diamond: { faces: diamond() }, star: { faces: star(100, 100, 92) },
-  bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() }, gem: { faces: gem(100, 100, 94, 8) },
+  bubble: { faces: bubble() }, horn: { faces: horn() }, board: { faces: board() }, cap: { faces: cap() }, soon: { faces: soon() }, shirt: { faces: shirt() }, drop: { faces: drop() }, heart: { faces: heart() }, gem: { faces: gem(100, 100, 94, 8) },
 } satisfies Record<string, { faces: Face[]; mark?: string }>;
 export type Piece = keyof typeof PIECES;
 
 const svg = ({ faces, mark }: { faces: Face[]; mark?: string }) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">'
   // El trazo del mismo color tapa la rendija que deja el suavizado entre dos caras
-  + `<g stroke-width=".5" stroke-linejoin="round">${faces.map((f) => `<path d="${f.d}" fill="${f.fill}" stroke="${f.fill}"/>`).join('')}</g>`
+  + `<g stroke-width=".5" stroke-linejoin="round">${faces.map((f) => (f.line ? `<path d="${f.d}" fill="none" stroke="${f.fill}" stroke-width="1.5"/>` : `<path d="${f.d}" fill="${f.fill}" stroke="${f.fill}"/>`)).join('')}</g>`
   + `${mark ? `<path d="${mark}" fill="none" stroke="#e6fdff" stroke-width="9" stroke-linejoin="bevel"/>` : ''}</svg>\n`;
 export const FIGURES = Object.fromEntries(Object.entries(PIECES).map(([name, piece]) => [name, svg(piece)])) as Record<Piece, string>;

@@ -86,7 +86,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
       <h1 className="sr-only">{saved.name || 'Nueva categoría'}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href="/panel/categorias" aria-label="Volver a las categorías" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
-        {here ? <Badge tone={here.state === 'shown' ? 'ok' : here.state === 'empty' ? 'warn' : 'idle'}>{why ?? 'En la página'}</Badge> : <p className="text-base font-semibold text-ink">{form.parentId ? 'Nueva categoría' : 'Nueva línea'}</p>}
+        {here ? <Badge tone={here.state === 'shown' ? 'ok' : here.state === 'empty' || here.state === 'opening' ? 'warn' : 'idle'}>{why ?? 'En la página'}</Badge> : <p className="text-base font-semibold text-ink">{form.parentId ? 'Nueva categoría' : 'Nueva línea'}</p>}
         {here?.state === 'shown' ? <a href={`/categoria/${category!.slug}`} target="_blank" rel="noopener" className={cx(buttonClass({ variant: 'ghost', size: 'sm' }), 'ml-auto')}><IconExternalLink size={16} aria-hidden />Ver en la página</a> : null}
       </div>
 
@@ -110,7 +110,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
           ) : null}
           <div className="flex items-start gap-3 @xl:col-span-2">
             <span className="pt-px"><Switch checked={form.isActive} onChange={(isActive) => patch({ isActive })} label="Visible en la página" /></span>
-            <p className="text-ink">Visible en la página<span className="block text-xs text-muted">{!form.isActive ? `Oculta${children.length ? ', con todo lo que tiene dentro' : ''}. Sus productos tampoco se ven.` : here?.state === 'above' ? 'Aun así no se ve, porque la línea donde está quedó oculta.' : here?.state === 'empty' ? 'Aparecerá sola cuando tenga un producto publicado.' : 'Si la ocultas, tampoco se ven sus productos.'}</span></p>
+            <p className="text-ink">Visible en la página<span className="block text-xs text-muted">{!form.isActive ? `Oculta${children.length ? ', con todo lo que tiene dentro' : ''}. Sus productos tampoco se ven.` : here?.state === 'above' ? 'Aun así no se ve, porque la línea donde está quedó oculta.' : here?.state === 'empty' ? 'Aparecerá sola cuando tenga un producto publicado.' : here?.state === 'opening' ? 'La página ya la presenta, con el aviso de que se están subiendo los productos. Se abre sola con el primero que publiques.' : 'Si la ocultas, tampoco se ven sus productos.'}</span></p>
           </div>
         </div>
 

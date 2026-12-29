@@ -159,9 +159,13 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
 
   // Las preguntas y los datos, en una sola hoja; se queja de lo primero que falta
   await visit.getByRole('button', { name: 'Registrarme' }).click();
-  await expect(visit.getByRole('group', { name: '¿Te quedó claro' }).getByRole('radio', { name: 'Sí' })).toBeFocused();
-  const pick = (question: string, option: string) => visit.getByRole('group', { name: question }).getByText(option, { exact: true }).click();
-  await pick('¿Te quedó claro', 'Sí'); await pick('¿Has vendido antes?', 'No');
+  await expect(visit.getByRole('group', { name: 'cuenta de streaming' }).getByRole('button').first()).toBeFocused();
+  const pick = (question: string, option: string) => visit.getByRole('group', { name: question }).getByRole('button', { name: option }).click();
+  await pick('cuenta de streaming', 'De lo que cobro de más'); await pick('plan de internet', 'A fin de mes'); await pick('un crédito', 'Nada');
+  // Fallar no detiene a nadie: se le explica, y cuenta lo primero que respondió
+  await expect(visit.getByText('Es otra: el viernes siguiente.')).toBeVisible();
+  await visit.getByRole('button', { name: 'El viernes siguiente' }).click({ force: true });
+  await expect(visit.getByRole('button', { name: 'A fin de mes' })).toHaveAttribute('aria-pressed', 'true');
   await visit.getByRole('textbox', { name: 'Nombre completo' }).fill(who);
   await visit.getByRole('textbox', { name: 'WhatsApp' }).fill(`315 ${number}`);
   await visit.getByRole('textbox', { name: 'Cédula' }).fill(cedula);
@@ -196,7 +200,7 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await page.getByRole('button', { name: who }).click();
   await expect(page.getByText(`315 ${number.slice(0, 3)} ${number.slice(3)}, C.C. ${cedula.replace(/^(..)(...)(...)$/, '$1.$2.$3')}`)).toBeVisible();
   await expect(page.getByText('Terminó la capacitación')).toBeVisible();
-  await expect(page.getByText('¿Has vendido antes?')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'No acertó' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Ya lo contacté' }).click();
   await saved(page, 'Estado actualizado');
 });

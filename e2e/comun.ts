@@ -38,7 +38,7 @@ export function quejas(page: Page) {
   return found;
 }
 
-/** Lo que está fuera del proyecto, de mentira: ni YouTube ni las guías existen aquí. El video dura 10 segundos y se ve completo en uno. */
+/** Lo que está fuera del proyecto, de mentira: ni YouTube, ni Bunny, ni las guías existen aquí. El video dura 10 segundos y se ve completo en uno. */
 export async function afuera(page: Page) {
   const at = page.context(), headers = { 'access-control-allow-origin': '*' }, store = 'https://archivos.athenea.test';
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -48,6 +48,8 @@ export async function afuera(page: Page) {
     let at = 0; const tell = (info) => parent.postMessage(JSON.stringify({ event: 'infoDelivery', info: { duration: 10, ...info } }), '*');
     addEventListener('message', () => { if (at) return; at = 1; const t = setInterval(() => { tell({ currentTime: at, playerState: at < 10 ? 1 : 0 }); if (++at > 10) clearInterval(t); }, 100); });
   </script>` }));
+  // El reproductor de verdad no deja de bajar el video, y la pantalla nunca terminaría de cargar
+  await at.route('https://iframe.mediadelivery.net/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Video</title>' }));
   await at.route('**/api/admin/media/uploads', (route) => route.fulfill({ json: { url: `${store}/guia.pdf` } }));
   await at.route(`${store}/**`, (route) => route.fulfill({ headers, contentType: 'application/pdf', body: pdf() }));
 }

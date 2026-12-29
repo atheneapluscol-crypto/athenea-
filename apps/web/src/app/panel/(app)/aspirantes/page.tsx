@@ -1,4 +1,5 @@
 'use client';
+import { IconCheck, IconX } from '@tabler/icons-react';
 import { Chat, People, Warn, phone } from '@/components/people';
 import { dateTime } from '@/lib/format';
 import type { Applicant } from '@/lib/types';
@@ -18,7 +19,7 @@ export default function Applicants() {
           <Chat to={a.phone} name={a.name} text={`Hola ${a.name}, te escribimos de ATHENEA+. Recibimos tu registro para vender con nosotros.`} />
           {a.referredBy ? <p>Lo presentó {a.referredBy} como referido.</p> : null}
           {a.first ? <p>El {dateTime(a.first.createdAt)} {a.first.name} se registró con la misma cédula o el mismo número.</p> : null}
-          <dl className="space-y-2.5">{a.answers.map((x) => <div key={x.question}><dt className="text-muted">{x.question}</dt><dd className="text-ink">{x.answer}</dd></div>)}</dl>
+          <dl className="space-y-2.5">{a.answers.map((x) => <div key={x.question}><dt className="text-muted">{x.question}</dt><dd className="flex items-start gap-1.5 text-ink">{x.answer}{x.right === undefined ? null : x.right ? <IconCheck size={18} role="img" aria-label="Acertó" className="shrink-0 text-ok" /> : <IconX size={18} role="img" aria-label="No acertó" className="shrink-0 text-bad" />}</dd></div>)}</dl>
           <p className="text-xs text-muted">Se registró el {dateTime(a.createdAt)} y aceptó la política de privacidad (versión {a.policy}).{a.trained ? '' : ' No hay constancia de que terminara la capacitación: pudo verla en otro equipo.'}</p>
         </>
       )}

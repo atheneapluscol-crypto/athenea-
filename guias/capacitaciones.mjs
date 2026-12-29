@@ -10,16 +10,16 @@ export const CAPACITACIONES = [
     description: 'Qué es ATHENEA+, qué puedes vender y cuándo te pagan. Al terminar, te registras y empiezas.',
     piezas: [
       {
-        title: 'Conoce ATHENEA+', summary: 'Quiénes somos, las seis líneas que puedes vender y las dos formas de ganar.', video: '05', durationSeconds: 232,
+        title: 'Conoce ATHENEA+', summary: 'Quiénes somos, qué puedes vender y las dos formas de ganar.', video: '05', durationSeconds: 232,
         texto: `LO QUE DEBES RECORDAR
 - Afiliarte no cuesta nada: sin inscripción, sin matrícula y sin cuotas.
-- Hay seis líneas: telecomunicaciones, servicios digitales, servicios financieros, videojuegos, viajes y productos con envío.
-- En unas cobras tú primero. En las demás te pagamos la comisión el viernes siguiente.`,
+- Puedes vender telecomunicaciones, servicios digitales, créditos, videojuegos, viajes y productos de la tienda.
+- En unas líneas cobras tú primero. En las demás te pagamos la comisión el viernes de la semana siguiente.`,
       },
       {
         title: 'Cómo se vende en cada línea', summary: 'El paso a paso de cada venta, desde el primer mensaje del cliente hasta tu pago.', video: '01', guia: 'guia-del-distribuidor', durationSeconds: 361,
         texto: `LO QUE DEBES RECORDAR
-- Lo que factures de lunes a domingo se paga el viernes siguiente.
+- Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.
 - En servicios digitales, videojuegos y ventas con pago adelantado te quedas con tu ganancia de una vez.
 - En créditos nunca se le cobra nada por adelantado al cliente. Hacerlo es fraude.
 - Con tu cédula identificamos tus ventas. La cuenta bancaria te la pedimos solo para pagarte la primera comisión.`,
@@ -149,7 +149,7 @@ AL ENTREGAR
 Aquí está tu juego, con las indicaciones para instalarlo. Síguelas en orden y, si algo no te sale, me escribes antes de cambiar nada.`,
       },
       {
-        title: 'Vender viajes y turismo', summary: 'Los cuatro datos para cotizar, y cómo cerrar.', guia: 'viajes-y-turismo', durationSeconds: 120,
+        title: 'Vender viajes y turismo', summary: 'Los datos para cotizar, cuánto ganas y cómo cerrar.', guia: 'viajes-y-turismo', durationSeconds: 120,
         texto: `${COPIAR}
 
 PARA COTIZAR
@@ -159,7 +159,7 @@ CUANDO LLEGA LA COTIZACIÓN
 Ya tengo tus opciones. Te envío el PDF con lo que incluye cada una. Los precios de viaje cambian rápido, así que si te gusta alguna la confirmamos hoy mismo.`,
       },
       {
-        title: 'Vender productos sin inventario', summary: 'El envío, tu precio y las dos formas de cobrar.', guia: 'tienda-y-dropshipping', durationSeconds: 120,
+        title: 'Vender productos sin inventario', summary: 'El envío, tu precio y las dos formas de cobrar.', guia: 'tienda', durationSeconds: 120,
         texto: `${COPIAR}
 
 PARA CONFIRMAR EL ENVÍO

@@ -8,6 +8,7 @@ const NAMES: [RegExp, Piece][] = [
   [/financ|banc|credito|seguro/, 'coin'],
   [/juego|gam|xbox|playstation|nintendo|^pc$|suscripcion|moneda/, 'pad'],
   [/viaj|turis|vuelo|hotel/, 'plane'],
+  [/ropa|calzado|moda/, 'shirt'], [/personal|belleza/, 'drop'], [/familia|bebe|infantil/, 'heart'],
   [/tienda|celular|comput|hogar|producto|sonido|video|conectividad|foto|electro|ilumina|auto|deporte/, 'parcel'],
   [/referid|equipo|distribuidor/, 'network'],
   [/digital|stream|licenc|combo|musica|diseno|inteligencia|antivirus|apk/, 'screen'],

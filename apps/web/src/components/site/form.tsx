@@ -30,4 +30,4 @@ export const Consent = ({ checked, error, onChange, children }: { checked: boole
 export const phoneDigits = (phone: string) => phone.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
 export const PHONE_ERROR = 'Escribe los 10 números';
 /** Lleva a lo primero que hay que corregir. */
-export const focusWrong = (form: HTMLFormElement | null) => { requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid]')?.focus()); };
+export const focusWrong = (form: HTMLFormElement | null) => { requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid], [data-wrong]')?.focus()); };

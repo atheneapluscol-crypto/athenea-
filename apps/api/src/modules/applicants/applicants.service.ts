@@ -13,7 +13,7 @@ export class ApplicantsService {
   /** Repetir el envío no crea otro, y no se avisa que ya estaba: quien pregunta puede no ser esa persona. */
   async create({ consent: _, visitor, answers, ...data }: z.output<typeof ApplicantInput>): Promise<void> {
     const trained = await this.progress.trained(visitor);
-    await this.db.applicant.createMany({ data: { ...data, trained, policy: CONTENT.legal.version, answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id] })) }, skipDuplicates: true });
+    await this.db.applicant.createMany({ data: { ...data, trained, policy: CONTENT.legal.version, answers: JOIN_QUESTIONS.map((q) => ({ question: q.text, answer: answers[q.id], right: answers[q.id] === q.options[q.right] })) }, skipDuplicates: true });
   }
 
   /** Solo sí o no: ni el nombre ni nada más sale de aquí. */

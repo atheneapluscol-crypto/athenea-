@@ -81,6 +81,7 @@ Las guías en PDF se hacen aquí, en `guias/`:
 
 - `guias.mjs`: lo que dice cada una. `piezas.mjs` y `estilo.css`: cómo se ve.
 - `npm run guias -- <carpeta>` hace los PDF, y falla si algo no cabe en su hoja.
+- `npm run guias:capturas` vuelve a tomar las capturas de la página que salen en ellas (`SITIO`, por defecto la local), con el lugar de cada cosa que se señala. Úsalo cuando cambie el diseño o un precio de los ejemplos.
 - `capacitaciones.mjs`: qué va en cada capacitación y en qué orden. `cargar.mjs` lo sube por el panel. No toca lo que ya existe, a menos que se le pida `rehacer`.
 
 ## Publicar

@@ -3,10 +3,10 @@ import type { SiteValue } from '@athenea/contracts';
 type Hours = SiteValue<'contact'>['hours'];
 
 /** Siglas que no se escriben en minúscula. */
-export const ACRONYMS = new Set('TV PC GTA HBO VPN IPTV ESPN APK ETB IA NBA NFS EA FC UFC WWE WRC WWII DC XL DLC EDU HMA GPT AOT TCG CTR DGO BBVA GNB AV HD FHD UHD LED OLED QLED USB SSD HDD RAM LCD HP LG JBL MB GB TB VR AC XNXX DAZN EEUU PES GP RUT PDF X2 X3 X4 X5'.split(' '));
+export const ACRONYMS = new Set('TV PC EPM GTA HBO VPN IPTV ESPN APK ETB IA NBA NFS EA FC UFC WWE WRC WWII DC XL DLC EDU HMA GPT AOT TCG CTR DGO BBVA GNB AV HD FHD UHD LED OLED QLED USB SSD HDD RAM LCD HP LG JBL MB GB TB VR AC XNXX DAZN EEUU PES GP RUT PDF X2 X3 X4 X5'.split(' '));
 /** Marcas y lugares, como se escriben. */
 export const BRANDS: Record<string, string> = Object.fromEntries(
-  'PlayStation YouTube TikTok WhatsApp Telegram Discord CapCut McAfee iPhone iPad iOS macOS NordVPN ChatGPT DirecTV WiFi AirPods Facebook Instagram Netflix Disney Spotify Xbox Nintendo Microsoft Office Windows Google Android Adobe Canva Claro Tigo Movistar Bogotá Colombia Pichincha Finandina Occidente Nequi Binance ATHENEA'.split(' ').map((w) => [w.toLowerCase(), w]),
+  'PlayStation YouTube TikTok WhatsApp Telegram Discord CapCut McAfee iPhone iPad iOS macOS NordVPN ChatGPT DirecTV WiFi AirPods Facebook Instagram Netflix Disney Spotify Xbox Nintendo Microsoft Office Windows Google Android Adobe Canva Claro Tigo Movistar Bogotá Colombia Pichincha Finandina Occidente Nequi Binance Vanti Bold ATHENEA'.split(' ').map((w) => [w.toLowerCase(), w]),
 );
 BRANDS.bogota = 'Bogotá';
 // En mayúsculas se escribieron sin tilde; en minúsculas la tilde sí hace falta

@@ -66,7 +66,7 @@ describe('contratos', () => {
   });
   it('los textos de la página cumplen sus propias reglas, y ninguno tiene datos por llenar', () => {
     for (const [key, schema] of Object.entries(SiteSettings)) expect(schema.safeParse(CONTENT[key as keyof typeof CONTENT]).error?.issues, key).toBeUndefined();
-    expect(JSON.stringify(CONTENT.legal)).not.toMatch(/\[[A-ZÁÉÍÓÚÑ ]{3,}\]/);
+    expect(JSON.stringify(CONTENT.legal)).not.toMatch(/\[[A-ZÁÉÍÓÚÑ ]{3,}\]|pendiente de publicar|sin-publicar/i);
   });
   it('las líneas de contacto: siempre hay una, y cada enlace es de su app', () => {
     const ok = (value: unknown) => SiteSettings.channels.safeParse(value).success;

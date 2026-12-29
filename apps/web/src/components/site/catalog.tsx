@@ -7,11 +7,12 @@ import { breakable, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { listingUrl, type Sort, SORTS } from '@/lib/listing-url';
 import { avifSet, picture } from '@/lib/picture';
-import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
+import { getCategories, getProducts, getSite, opening, sellable } from '@/lib/public-api';
 import { Back } from './back';
 import { Card, CARD_PHOTO, SHELF } from './card';
 import { Contact } from './channels';
 import { Glyph } from './glyphs';
+import type { Coming } from './lines';
 import { Arrow, headline, NoPhoto, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
 import { Prose } from './prose';
 import { Rail } from './rail';
@@ -25,11 +26,11 @@ const filled = (nodes: CategoryNode[]) => nodes.filter((c) => c.productCount > 0
 /** En computador, las líneas de negocio siempre arriba, en el mismo sitio y el mismo orden: elegir no abre ni corre nada. */
 const LinesBar = ({ lines, path }: { lines: CategoryNode[]; path: CategoryNode[] }) => (
   <nav aria-label="Líneas" className="sticky top-16 z-20 border-b border-line bg-white max-lg:hidden">
-    <Wrap><Rail className="-mx-3 flex justify-between overflow-x-auto [scrollbar-width:none]">
+    <Wrap><Rail className="-mx-2 flex justify-between overflow-x-auto [scrollbar-width:none]">
       {[null, ...lines].map((c) => (
         <li key={c?.id ?? 'todo'}>
-          <Link href={c ? `/categoria/${c.slug}` : '/catalogo'} aria-current={path[0]?.id !== c?.id ? undefined : path.length > 1 ? 'true' : 'page'} className="flex h-14 items-center gap-2 border-b-2 border-transparent px-3 font-medium whitespace-nowrap text-muted -outline-offset-2 transition-colors duration-150 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">
-            {c ? <Glyph name={c.name} eager className="size-6 shrink-0 object-contain max-xl:hidden" /> : null}{c ? sentenceCase(c.name) : 'Todo'}
+          <Link href={c ? `/categoria/${c.slug}` : '/catalogo'} aria-current={path[0]?.id !== c?.id ? undefined : path.length > 1 ? 'true' : 'page'} className="flex h-14 items-center gap-1.5 border-b-2 border-transparent px-2 font-medium whitespace-nowrap text-muted -outline-offset-2 transition-colors duration-150 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">
+            {c ? <Glyph name={c.name} eager className="size-5 shrink-0 object-contain max-xl:hidden" /> : null}{c ? sentenceCase(c.name) : 'Todo'}
           </Link>
         </li>
       ))}
@@ -37,9 +38,9 @@ const LinesBar = ({ lines, path }: { lines: CategoryNode[]; path: CategoryNode[]
   </nav>
 );
 
-/** En celular, las líneas en cuadros, todas a la vista y sin deslizar nada. En computador están en la barra. */
-const Lines = ({ lines }: { lines: CategoryNode[] }) => (
-  <ul className="grid grid-cols-3 gap-2 md:grid-cols-6">
+/** En celular, las líneas en cuadros, todas a la vista y sin deslizar nada. En computador están en la barra. Lo que está por llegar ocupa lo que quede de la última fila. */
+const Lines = ({ lines, soon }: { lines: CategoryNode[]; soon: Coming }) => (
+  <ul className="grid grid-cols-3 gap-2 md:grid-cols-4">
     {lines.map((c) => (
       <li key={c.id}>
         <Link href={`/categoria/${c.slug}`} className="flex h-full flex-col items-center gap-2 rounded-2xl bg-ice px-1 pt-3.5 pb-3 text-center text-sm leading-tight font-medium text-ink transition-colors duration-150 active:bg-line">
@@ -47,6 +48,12 @@ const Lines = ({ lines }: { lines: CategoryNode[] }) => (
         </Link>
       </li>
     ))}
+    {soon ? (
+      <li className={`tile-soon flex items-center gap-3 rounded-2xl py-3 pr-2 pl-3 ${['col-span-3', 'col-span-2', ''][lines.length % 3]} md:col-span-1`}>
+        <Glyph piece="soon" eager className={`size-14 shrink-0 object-contain ${lines.length % 3 === 2 ? 'max-md:hidden' : ''}`} />
+        <p className="text-sm leading-tight"><span className="block font-medium text-balance text-ink">{soon.title}</span><span className="mt-1 block text-muted">Próximamente</span></p>
+      </li>
+    ) : null}
   </ul>
 );
 
@@ -56,16 +63,23 @@ const across = (count: number) => (count > 6 ? 'grid-cols-3 min-[24rem]:grid-col
 /** Las secciones de una línea, todas a la vista, con la imagen que les puso el dueño: se reconocen por el logo antes de leer. */
 const Doors = ({ nodes }: { nodes: CategoryNode[] }) => (
   <ul className={`grid gap-x-2.5 gap-y-3.5 lg:gap-x-5 lg:gap-y-6 ${across(nodes.length)}`}>
-    {nodes.map((c) => (
-      <li key={c.id}>
-        <Link href={`/categoria/${c.slug}`} className="group block rounded-2xl max-lg:text-center">
+    {nodes.map((c, i) => {
+      const door = (
+        <>
           {/* Se recorta por arriba: ahí las imágenes repiten el logo de la página */}
-          <span className="relative block aspect-[5/4] overflow-hidden rounded-2xl bg-night lg:aspect-[4/3]">{c.imageUrl ? <Photo src={c.imageUrl} alt="" {...DOOR_PHOTO} eager className="object-[50%_88%]" /> : <NoPhoto category={c.name} />}</span>
+          <span className="relative block aspect-[5/4] overflow-hidden rounded-2xl bg-night lg:aspect-[4/3]">{c.imageUrl ? <Photo src={c.imageUrl} alt="" {...DOOR_PHOTO} eager={i < 12} className="object-[50%_88%]" /> : <NoPhoto category={c.name} />}</span>
           <span className="mt-1.5 block text-sm leading-tight font-medium text-ink group-hover:text-brand lg:mt-2.5 lg:text-base lg:leading-snug">{breakable(sentenceCase(c.name))}</span>
-          <span className="tnum block text-sm text-muted max-lg:hidden">{plural(c.productCount, 'producto', 'productos')}</span>
-        </Link>
-      </li>
-    ))}
+        </>
+      );
+      return <li key={c.id}><Link href={`/categoria/${c.slug}`} className="group block rounded-2xl max-lg:text-center">{door}<span className="tnum block text-sm text-muted max-lg:hidden">{plural(c.productCount, 'producto', 'productos')}</span></Link></li>;
+    })}
+  </ul>
+);
+
+/** Lo que habrá en una línea por abrir. Solo los nombres: aún no hay nada que ver ni a dónde entrar. */
+const Ahead = ({ nodes }: { nodes: CategoryNode[] }) => (
+  <ul className="grid grid-cols-2 gap-x-5 md:grid-cols-3 md:gap-x-10">
+    {nodes.map((c) => <li key={c.id} className="border-b border-line py-3.5 leading-snug font-medium text-ink lg:py-5 lg:font-display lg:text-item">{breakable(sentenceCase(c.name))}</li>)}
   </ul>
 );
 
@@ -84,12 +98,14 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   const here = { category: category?.slug, q, sort };
   const params = new URLSearchParams({ pageSize: String(PAGE_SIZE), page: String(page), sort, ...(category ? { category: category.slug } : {}), ...(q ? { q } : {}) });
   // Si la búsqueda falla, lo demás de la página sigue en pie. Sin búsqueda sí se lanza: así se conserva la última versión buena
-  const [found, { tools }, tree] = await Promise.all([getProducts(params).catch((error) => { if (!q) throw error; return 'failed' as const; }), getSite(), getCategories()]);
+  const [found, { tools, soon }, tree] = await Promise.all([getProducts(params).catch((error) => { if (!q) throw error; return 'failed' as const; }), getSite(), getCategories()]);
   const failed = found === 'failed', result = failed ? { items: [], total: 0 } : found;
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 0;
   if (!result || (page > pages && !failed)) notFound();
 
-  const inside = category ? filled(category.children) : [];
+  // Una línea por abrir muestra todas sus secciones y dónde preguntar
+  const unopened = !!category && !parent && !q && opening(category);
+  const inside = category ? (unopened ? category.children : filled(category.children)) : [];
   // Las líneas y las puertas son la entrada: en una búsqueda o en la segunda página ya se sabe qué se quiere
   const entry = !q && page === 1, index = entry && !category, doors = entry && inside.length > 0;
   const first = index || doors;
@@ -101,7 +117,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
     const avif = src && avifSet(src, upTo);
     if (avif) preload(picture(src, sizes, upTo).src, { as: 'image', type: 'image/avif', imageSrcSet: avif, ...how });
   };
-  if (doors) for (const c of inside) ahead(c.imageUrl, DOOR_PHOTO, { imageSizes: DOOR_PHOTO.sizes, media: '(hover: hover)' });
+  if (doors && !unopened) for (const c of inside) ahead(c.imageUrl, DOOR_PHOTO, { imageSizes: DOOR_PHOTO.sizes, media: '(hover: hover)' });
   for (const p of result.items.slice(0, doors ? 4 : IN_SIGHT)) ahead(p.imageUrl, CARD_PHOTO, hint);
 
   const title = category ? sentenceCase(category.name) : 'Catálogo', about = entry ? category?.description : null;
@@ -124,18 +140,27 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           <div className={`min-w-0 ${index ? 'max-lg:sr-only' : about ? '' : 'max-lg:hidden'}`}>
             <h1 className={`${headline(title, 48, 'text-ink')} ${index ? '' : 'max-lg:hidden'}`}>{title}</h1>
             {about ? <Prose text={about} className="lg:mt-5" /> : null}
+            {index && soon ? <p className="mt-3 text-lead text-text max-lg:hidden">Próximamente: {soon.title}.</p> : null}
           </div>
-          <SearchBox key={q} action="/buscar" className="shrink-0 md:mt-1.5 md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
+          {unopened ? null : <SearchBox key={q} action="/buscar" className="shrink-0 md:mt-1.5 md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
             {category ? <input type="hidden" name="en" value={category.slug} /> : null}
             {sort !== 'default' ? <input type="hidden" name="orden" value={SORTS[sort].slug} /> : null}
-          </SearchBox>
+          </SearchBox>}
         </div>
       </Wrap>
 
-      {index ? <Wrap className="pt-4 lg:hidden"><nav aria-label="Todas las líneas"><Lines lines={lines} /></nav></Wrap> : null}
-      {doors ? <Wrap className="pt-4 lg:pt-9"><nav aria-label={`Todo en ${title}`}><Doors nodes={inside} /></nav></Wrap> : null}
+      {index ? <Wrap className="pt-4 lg:hidden"><nav aria-label="Todas las líneas"><Lines lines={lines} soon={soon} /></nav></Wrap> : null}
+      {unopened ? (
+        <Wrap className="pt-4 lg:pt-9">
+          <div className="flex flex-col gap-x-10 gap-y-5 rounded-3xl bg-ice p-6 md:flex-row md:items-center md:justify-between lg:px-8 lg:py-7">
+            <div><h2 className="font-display text-item text-ink">Estamos subiendo los productos</h2><p className="mt-1.5 max-w-[52ch] text-pretty text-text">Esto es lo que vas a encontrar. Mientras tanto, pregúntanos por chat qué hay y cuánto cuesta.</p></div>
+            <Contact message={`Hola ATHENEA+, quiero saber qué productos hay en ${title}.`} className={siteButton('ink', 'shrink-0')}>Preguntar por chat</Contact>
+          </div>
+        </Wrap>
+      ) : null}
+      {doors ? <Wrap className={`${unopened ? 'pt-6 pb-14 lg:pb-24' : 'pt-4'} lg:pt-9`}><nav aria-label={`Todo en ${title}`}>{unopened ? <Ahead nodes={inside} /> : <Doors nodes={inside} />}</nav></Wrap> : null}
 
-      <Wrap className={`pb-10 md:pb-16 ${first ? 'pt-6' : 'pt-4'} ${doors ? 'lg:pt-14' : 'lg:pt-9'}`}>
+      {unopened ? null : <Wrap className={`pb-10 md:pb-16 ${first ? 'pt-6' : 'pt-4'} ${doors ? 'lg:pt-14' : 'lg:pt-9'}`}>
         <div>
           <div className={`flex flex-wrap items-center justify-between gap-x-6 md:mb-6 lg:min-h-11 lg:gap-y-3 ${first ? 'mb-3.5' : 'mb-5 min-h-11 gap-y-3'}`}>
             {first ? <h2 className={`font-display text-item text-ink lg:text-piece ${index ? 'lg:hidden' : ''}`}>Todos los productos</h2> : null}
@@ -165,7 +190,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           ) : null}
           {doors && about ? <Prose text={about} className="pt-10 lg:hidden" /> : null}
         </div>
-      </Wrap>
+      </Wrap>}
     </>
   );
 }

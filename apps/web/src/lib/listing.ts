@@ -25,7 +25,7 @@ export async function listingMetadata(slug?: string): Promise<Metadata> {
   const name = sentenceCase(category.name);
   return {
     title: name, alternates: { canonical: `/categoria/${category.slug}` },
-    description: category.description ? plain(category.description).slice(0, 160) : `${name} para vender con ATHENEA+: precios y plazos de ${plural(category.productCount, 'producto', 'productos')}.`,
+    description: category.description ? plain(category.description).slice(0, 160) : category.productCount ? `${name} para vender con ATHENEA+: precios y plazos de ${plural(category.productCount, 'producto', 'productos')}.` : `${name} para vender con ATHENEA+. Estamos subiendo los productos.`,
     // La imagen que el dueño puso en la categoría es la que se ve al compartir el enlace
     ...shared(category.imageUrl),
   };

@@ -57,7 +57,7 @@ export function ReferralForm() {
     return (
       <div className="receipt">
         <h2 ref={receipt} tabIndex={-1} className="max-w-[20ch] font-display text-part text-balance text-ink outline-none">{done.already ? `Ya habías registrado a ${done.name}` : `${done.name} quedó en la lista`}</h2>
-        <p className="mt-4 max-w-[48ch] text-lead text-pretty">{done.already ? 'El registro es el mismo de antes, con el mismo código.' : `Lo contactamos por WhatsApp. Por cada venta de telecomunicaciones que haga, ganas ${REFERRAL_BONUS}. Guarda el código para preguntar cómo va.`}</p>
+        <p className="mt-4 max-w-[48ch] text-lead text-pretty">{done.already ? 'El registro es el mismo de antes, con el mismo código.' : `Lo contactamos por WhatsApp. Ganas ${REFERRAL_BONUS} por cada venta de telecomunicaciones, de hogar o de empresas, que haga. Guarda el código para preguntar cómo va.`}</p>
         <p className="mt-8">Código</p>
         <p className="font-display text-part text-brand select-all">{done.code}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
