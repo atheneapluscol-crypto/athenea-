@@ -21,6 +21,14 @@ export async function entrar(page: Page, { aparte = false } = {}) {
 /** Como quien ya se registró en Únete: sin eso, las capacitaciones opcionales no se le abren cuando hay una inicial. */
 export const distribuidor = (page: Page) => page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
 
+/** La categoría con más productos propios: una lista que se ve igual en celular y en computador. */
+export async function lista(page: Page): Promise<string> {
+  interface Node { slug: string; productCount: number; children: Node[] }
+  const leaves = (nodes: Node[]): Node[] => nodes.flatMap((c) => c.children.some((s) => s.productCount > 0) ? leaves(c.children) : c);
+  const tree: Node[] = await (await page.request.get(`${SITIO}/api/catalog/categories`)).json();
+  return `/categoria/${leaves(tree).filter((c) => c.slug !== 'centro-de-gestiones').sort((a, b) => b.productCount - a.productCount)[0]!.slug}`;
+}
+
 /** Todo lo que el navegador se queja mientras se usa la página. */
 export function quejas(page: Page) {
   const found: string[] = [];

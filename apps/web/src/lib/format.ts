@@ -33,3 +33,6 @@ export function pastDay(iso: string, now = Date.now()) {
   if (day === dayKey(now - 86_400_000)) return 'Ayer';
   return `${longDate(iso)}${day.slice(0, 4) === dayKey(now).slice(0, 4) ? '' : ` de ${day.slice(0, 4)}`}`;
 }
+
+/** Lo que gana quien presenta a alguien, por cada venta de telecomunicaciones de esa persona. Lo dicen también las gestiones y las preguntas (`contenido.ts`). */
+export const REFERRAL_BONUS = cop(10_000);

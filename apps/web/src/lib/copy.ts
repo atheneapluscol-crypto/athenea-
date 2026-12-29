@@ -27,6 +27,9 @@ export function sentenceCase(text: string): string {
     .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{Lu})/gu, (_, before: string, word: string) => before + word.charAt(0).toLocaleUpperCase('es') + word.slice(1));
 }
 
+/** Por dónde se puede partir una palabra larga si no cabe en su cuadro: "Telecomuni-caciones". El guion solo sale si hace falta. */
+export const breakable = (text: string) => text.replace(/\p{L}{14,}/gu, (word) => word.replace(/(?<=\p{L}[aeiouáéíóú])(?=[bcdfgjklmnñprstvz][aeiouáéíóú]\p{L})/giu, '\u00ad'));
+
 /** Anchos, de 6 columnas, para que un mosaico de cualquier cantidad cierre parejo y no quede en cuadrícula. */
 export function spans(count: number): (2 | 3 | 4 | 6)[] {
   if (count === 2) return [3, 3];

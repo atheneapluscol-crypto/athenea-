@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { Glyph } from '@/components/site/glyphs';
 import { headline, Wrap } from '@/components/site/parts';
 import { ReferralForm } from '@/components/site/referral';
+import { REFERRAL_BONUS } from '@/lib/format';
 
-export const metadata: Metadata = { title: 'Registra un referido', alternates: { canonical: '/referidos' }, description: 'Presenta a alguien que quiere vender con ATHENEA+. Sin cuenta y con un código para hacerle seguimiento.' };
+export const metadata: Metadata = { title: 'Registra un referido', alternates: { canonical: '/referidos' }, description: 'Presenta a alguien que quiere vender con ATHENEA+ y gana $ 10.000 por cada venta de telecomunicaciones que haga.' };
 
 const TITLE = 'Registra un referido';
 const STEPS = [
@@ -19,7 +20,11 @@ export default function ReferralPage() {
       <Wrap className="grid items-start gap-x-16 gap-y-8 pt-8 pb-12 md:pt-14 md:pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="lg:sticky lg:top-28">
           <h1 className={`max-w-[12ch] ${headline(TITLE)}`}>{TITLE}</h1>
-          <p className="mt-4 max-w-[34ch] text-lead text-pretty md:mt-5">Presenta a alguien que quiere vender con ATHENEA+.</p>
+          <p className="mt-4 max-w-[34ch] text-lead text-pretty md:mt-5">Presenta a alguien que quiere vender con ATHENEA+ y gana con cada venta suya.</p>
+          <div className="mt-7 md:mt-9">
+            <p className="tnum font-display text-title text-white">{REFERRAL_BONUS}</p>
+            <p className="mt-1.5 max-w-[34ch] text-balance">por cada venta de telecomunicaciones que haga la persona que registras. Sin mínimo ni máximo.</p>
+          </div>
           <ol aria-label="Cómo funciona" className="mt-12 max-lg:hidden">
             {STEPS.map(([title, text]) => (
               <li key={title} className="group relative flex gap-5 pb-9 last:pb-0">

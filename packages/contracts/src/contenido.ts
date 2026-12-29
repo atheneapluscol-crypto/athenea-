@@ -32,7 +32,7 @@ export const CONTENT: { [K in SiteKey]: SiteValue<K> } = {
     { question: '🚀  ¿Cómo puedo comenzar a vender?', answer: 'Explora el catálogo del portal, conoce las opciones disponibles y utiliza la información comercial para ofrecer los productos y servicios a tus clientes. Si necesitas orientación, puedes solicitar asistencia por WhatsApp.' },
     { question: '🎓 ¿Cómo puedo recibir capacitación y acompañamiento?', answer: 'Puedes solicitar información sobre las capacitaciones y el acompañamiento disponible a través de nuestra línea oficial de WhatsApp.' },
     { question: '📱 ¿Cuáles son los medios oficiales de contacto?', answer: 'Nuestro canal oficial de atención es WhatsApp. Por este medio podrás comunicarte con el equipo de ATHENEA+ para recibir información, resolver dudas y solicitar soporte.' },
-    { question: '👥 ¿Cómo puedo invitar a otras personas a ser distribuidores?', answer: 'Puedes compartir la oportunidad de vinculación con personas interesadas en formar parte de ATHENEA+. Para conocer las condiciones y el procedimiento de registro, comunícate con nosotros por WhatsApp.' },
+    { question: '👥 ¿Cómo puedo invitar a otras personas a ser distribuidores?', answer: 'Regístralas en la sección Referidos de esta página. Por cada venta de telecomunicaciones que haga una persona que registraste, ganas $ 10.000, sin mínimo ni máximo.' },
     { question: '🧾 ¿Qué hago si tengo inconvenientes con una venta?', answer: 'Comunícate con nuestro equipo a través de WhatsApp y proporciona la información necesaria para identificar tu caso y recibir orientación sobre los pasos a seguir.' },
     { question: '🏦 ¿Qué hago si no recibo mi comisión en la fecha prevista?', answer: 'Si tu comisión no se refleja después de la fecha programada, comunícate con la línea de WhatsApp para solicitar la revisión de tu caso y recibir información sobre el estado de tu pago.' },
     { question: '🔐¿Cómo puedo actualizar mis datos personales o bancarios?', answer: 'Solicita la actualización a través de la línea oficial de WhatsApp y sigue las indicaciones del equipo de soporte para realizar el procedimiento correspondiente.' },
@@ -43,9 +43,9 @@ export const CONTENT: { [K in SiteKey]: SiteValue<K> } = {
   ],
   legal: { version: 'sin-publicar', terms: 'Pendiente de publicar.', privacy: 'Pendiente de publicar.' },
   tools: [
-    { title: 'Digitación de venta hogar y empresarial', description: 'Registra la venta de un plan de internet, televisión o telefonía.', action: { type: 'whatsapp', message: 'Hola ATHENEA+, quiero digitar una venta de hogar o empresa.' } },
-    { title: 'Validación financiera', description: 'Envía los datos de tu cliente para validar un producto financiero.', action: { type: 'whatsapp', message: 'Hola ATHENEA+, quiero validar un producto financiero.' } },
-    { title: 'Registro de referidos', description: 'Presenta a una persona que quiere vender con ATHENEA+.', action: { type: 'referral' } },
+    { title: 'Digitación de venta hogar y empresarial', description: 'Registra la venta de un plan de internet, televisión o telefonía.', action: { type: 'url', url: 'https://docs.google.com/forms/d/e/1FAIpQLSe6mdnfllBY15Kzaj5h9Bj5yRcjK1QkHJXVVt4rwe3WDduUpw/viewform' } },
+    { title: 'Validación financiera', description: 'Envía los datos de tu cliente para validar un producto financiero.', action: { type: 'url', url: 'https://forms.gle/A4x9QMUK7TmGP5Ms5' } },
+    { title: 'Registro de referidos', description: 'Presenta a alguien que quiere vender y gana $ 10.000 por cada venta de telecomunicaciones que haga.', action: { type: 'referral' } },
     { title: 'Solicitud de publicidad', description: 'Pide piezas para promocionar tus ofertas.', action: { type: 'whatsapp', message: 'Hola ATHENEA+, necesito material publicitario.' } },
   ],
 };

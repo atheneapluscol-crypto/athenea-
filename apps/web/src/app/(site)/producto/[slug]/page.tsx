@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Ask } from '@/components/site/ask';
+import { Back } from '@/components/site/back';
 import { Card, SHELF } from '@/components/site/card';
 import { Gallery } from '@/components/site/gallery';
 import { Arrow, H2, headline, Trail, Wrap } from '@/components/site/parts';
@@ -53,9 +54,10 @@ export default async function ProductPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured(product, full) }} />
+      <Back href={`/categoria/${product.category.slug}`} to={category} look="dark"><span className="relative -mr-1"><Share title={full} /></span></Back>
       <div className="tile-night overflow-clip bg-night text-white">
         <Wrap className="pt-5 pb-8 md:pt-8 md:pb-16">
-          <div className="relative z-1 mb-5 flex items-center justify-between gap-4 md:mb-7"><Trail items={[{ href: '/catalogo', label: 'Catálogo' }, { href: `/categoria/${product.category.slug}`, label: category }]} /><Share title={full} /></div>
+          <div className="relative z-1 mb-7 flex items-center justify-between gap-4 max-lg:hidden"><Trail items={[{ href: '/catalogo', label: 'Catálogo' }, { href: `/categoria/${product.category.slug}`, label: category }]} /><Share title={full} /></div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-7 lg:grid-cols-[1.08fr_1fr] xl:gap-x-18">
             <Gallery images={product.imageUrls} name={full} category={product.category.name} />
             <div className="relative">

@@ -3,7 +3,6 @@ import Form from 'next/form';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { avifSet, picture } from '@/lib/picture';
-import { plain } from '@/lib/copy';
 import { Glyph } from './glyphs';
 
 const BUTTON = 'inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-medium whitespace-nowrap transition-[background-color,border-color,transform] duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
@@ -69,17 +68,14 @@ export function Photo({ src, alt, sizes, upTo, className = '', eager, under }: {
 export const NoPhoto = ({ category }: { category: string }) => <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Glyph name={category} className="w-1/2" /></span>;
 
 /** Cómo empieza una página: su nombre, sin franja ni adornos, y enseguida el contenido. `children` va a la derecha. */
-export function PageHead({ title, description, trail = [], figure, children }: { title: string; description?: string | null; trail?: { href: string; label: string }[]; figure?: ReactNode; children?: ReactNode }) {
+export function PageHead({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return (
-    <Wrap className="pt-7 md:pt-12">
-      {trail.length ? <Trail items={trail} look="light" className="mb-3 md:mb-4" /> : null}
-      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-4 md:gap-5">{figure}<h1 className={`max-w-[22ch] ${headline(title, 48, 'text-ink')}`}>{title}</h1></div>
-          {description ? <p className="mt-3 max-w-[60ch] whitespace-pre-line text-lead text-pretty text-text md:mt-4">{plain(description)}</p> : null}
-        </div>
-        {children}
+    <Wrap className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5 pt-7 md:pt-12">
+      <div className="min-w-0">
+        <h1 className={`max-w-[22ch] ${headline(title, 48, 'text-ink')}`}>{title}</h1>
+        {description ? <p className="mt-3 max-w-[60ch] text-lead text-pretty text-text md:mt-4">{description}</p> : null}
       </div>
+      {children}
     </Wrap>
   );
 }

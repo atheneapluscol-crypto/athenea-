@@ -90,7 +90,8 @@ export interface Passage { title: string | null; blocks: Block[] }
 
 const BULLET = /^(?:[-–•*·✓✔]|\d{1,2}[.)])\s+/u;
 const calm = (line: string) => (shouting(line) ? sentenceCase(line.toLocaleUpperCase('es')) : line);
-const clean = (line: string) => plain(line).replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').trim();
+// "*PYMES:*Cédula": al quitar los asteriscos no queda pegado
+const clean = (line: string) => plain(line).replace(/(^|\s)\*([^*\n]+:)\*(?=\S)/g, '$1$2 ').replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').trim();
 
 /**
  * Ordena una descripción pegada desde WhatsApp o desde la página vieja: títulos, listas y párrafos.

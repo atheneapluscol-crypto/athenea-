@@ -1,10 +1,11 @@
-html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scroll-padding-top: 5.5rem; }
-.site { --text-sm: 0.875rem; --text-sm--line-height: 1.5; --text-base: 1rem; --text-base--line-height: 1.5; background: #fff; font-size: 1rem; line-height: 1.6; }
+html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+@media (width >= 64rem) { html:has(.site) { scroll-padding-top: 5.5rem; } }
+.site { --tabs: calc(3.5rem + 1px + env(safe-area-inset-bottom)); --text-sm: 0.875rem; --text-sm--line-height: 1.5; --text-base: 1rem; --text-base--line-height: 1.5; background: #fff; font-size: 1rem; line-height: 1.6; }
 .site ::selection { background: rgb(0 216 255 / 0.35); color: inherit; }
 .site :is(.bg-night, .hero, .bg-azure) :focus-visible { outline-color: var(--color-cyan); }
 
-.site-menu:is([open], :popover-open) { animation: menu 260ms var(--ease-out); }
-@keyframes menu { from { opacity: 0; transform: translateY(-12px); } }
+/* La barra de abajo en celular: la única letra de 12, para que quepan los cinco nombres completos */
+.tab-bar { height: var(--tabs); padding-bottom: env(safe-area-inset-bottom); font-size: clamp(0.6875rem, 3.2vw, 0.75rem); line-height: 1; font-weight: 500; }
 
 /* Por dónde escribirnos: una hoja que sube en celular; en computador, un menú junto al botón (la posición la pone channels.tsx) */
 .channels { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 1.5rem 1.5rem 0 0; transform: translateY(100%); transition: transform 240ms var(--ease-out), opacity 140ms, display 240ms allow-discrete, overlay 240ms allow-discrete; }
@@ -51,9 +52,10 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 /* Capacitación por dentro: qué es, y la pieza en grande. En ancho, el video ocupa todo el escenario. */
 .stage { display: grid; gap: 2.25rem; padding-top: 1.75rem; }
 .stage-object { position: relative; min-width: 0; }
-.stage-object:has(.fan-stage, .stage-glyph, .stage-sheets) { align-self: end; }
+.stage-object:has(.fan-stage, .stage-sheets) { align-self: end; }
 .stage-video { padding-bottom: 2.5rem; }
-.stage-glyph { width: min(76%, 20rem); margin: -1rem -2rem -3.5rem auto; }
+/* Una figura va completa y al centro de su lado: cortada por el borde se veía mal puesta */
+.stage-glyph { width: min(62%, 16rem); margin: -0.5rem auto 2rem; }
 .stage-sheets { width: min(80%, 20rem); margin: -1.5rem 0 -4rem auto; filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.45)); }
 .stage-wide .stage-object { order: -1; }
 .stage-wide .stage-text { padding-bottom: 2.5rem; }
@@ -62,7 +64,7 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
   .stage { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4rem; align-items: center; min-height: 33rem; padding-top: 0.5rem; }
   .stage-text { padding-bottom: 3.5rem; }
   .stage-video { padding-bottom: 3.5rem; }
-  .stage-glyph { width: 31rem; margin: 0 -2.5rem -5rem auto; }
+  .stage-glyph { width: 25rem; margin: 0 auto 3.5rem; }
   .stage-sheets { width: 30rem; margin: 0 0 -5rem auto; }
   .stage-wide { grid-template-columns: 1fr; gap: 2rem; padding-top: 1.75rem; }
   .stage-wide .stage-object { width: min(100%, (100svh - 11rem) * 16 / 9); margin-inline: auto; }
@@ -170,6 +172,9 @@ body:has(.reader[open]) { overflow: hidden; }
 .receipt, .survey { animation: receipt 420ms var(--ease-out); }
 .survey-step { animation: receipt 320ms var(--ease-out); }
 @keyframes receipt { from { opacity: 0; transform: translateY(12px); } }
+
+/* Lo de quien apenas llega y lo de quien ya hace parte (`MemberMark`) */
+[data-member] .newcomers, html:not([data-member]) .members { display: none; }
 
 /* Centro de gestiones: un solo tablero partido en casillas, que se encienden al señalarlas */
 .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1px; overflow: hidden; border-radius: 1.5rem; background: var(--color-ice); }

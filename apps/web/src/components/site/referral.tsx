@@ -4,6 +4,7 @@ import { IconUserPlus } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { REFERRAL_BONUS } from '@/lib/format';
 import { Contact } from './channels';
 import { Consent, Field, PHONE_ERROR, focusWrong, phoneDigits, type Errors } from './form';
 import { siteButton } from './parts';
@@ -56,7 +57,7 @@ export function ReferralForm() {
     return (
       <div className="receipt">
         <h2 ref={receipt} tabIndex={-1} className="max-w-[20ch] font-display text-part text-balance text-ink outline-none">{done.already ? `Ya habías registrado a ${done.name}` : `${done.name} quedó en la lista`}</h2>
-        <p className="mt-4 max-w-[48ch] text-lead text-pretty">{done.already ? 'El registro es el mismo de antes, con el mismo código.' : 'Lo contactamos por WhatsApp. Guarda el código para preguntar cómo va.'}</p>
+        <p className="mt-4 max-w-[48ch] text-lead text-pretty">{done.already ? 'El registro es el mismo de antes, con el mismo código.' : `Lo contactamos por WhatsApp. Por cada venta de telecomunicaciones que haga, ganas ${REFERRAL_BONUS}. Guarda el código para preguntar cómo va.`}</p>
         <p className="mt-8">Código</p>
         <p className="font-display text-part text-brand select-all">{done.code}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">

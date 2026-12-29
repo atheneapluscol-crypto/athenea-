@@ -15,7 +15,7 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
     { url: contact.tiktok, label: 'TikTok', Icon: IconBrandTiktok },
   ].filter((s) => s.url);
   return (
-    <footer id="contacto" className="bg-night text-mist">
+    <footer id="contacto" className="bg-night text-mist max-lg:pb-(--tabs)">
       <Wrap className="grid gap-x-16 gap-y-12 pt-20 pb-16 md:grid-cols-[1.3fr_1fr] md:pt-28">
         <div>
           <H2 className="max-w-[14ch] text-white">Pregunta antes de vender</H2>

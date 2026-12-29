@@ -1,19 +1,18 @@
 import { IconPlus } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Contact } from '@/components/site/channels';
 import { Founder } from '@/components/site/founder';
 import { Glyph } from '@/components/site/glyphs';
 import { Hero } from '@/components/site/hero';
 import { NextLive } from '@/components/site/live';
 import { Lines, type Line } from '@/components/site/lines';
-import { Members } from '@/components/site/members';
 import { Arrow, Foot, H2, Search, siteButton, Wrap } from '@/components/site/parts';
 import { CourseFigure } from '@/components/site/pieces';
 import { Sale } from '@/components/site/sale';
 import { plain, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
+import { channelUrl } from '@/lib/channels';
 import { getCategories, getCourses, getLive, getSite, sellable } from '@/lib/public-api';
 import { courseMeta, joining, optional } from '@/lib/training';
 
@@ -41,7 +40,7 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 
 export default async function Home() {
   const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
-  const { hero, faqs, tools } = site;
+  const { hero, faqs, tools, channels } = site, whatsapp = channels.find((c) => c.app === 'whatsapp');
   const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: plural(c.productCount, 'opción', 'opciones'),
@@ -49,13 +48,13 @@ export default async function Home() {
   }));
 
   const invite = (
-    <section className="tile-night relative isolate overflow-hidden bg-night text-mist" aria-labelledby="unirse">
+    <section className="tile-night relative isolate overflow-hidden border-t border-white/10 bg-night text-mist" aria-labelledby="unirse">
       <Wrap className="py-16 md:py-20">
         <H2 id="unirse" className="max-w-[14ch] text-white">Empieza a vender con ATHENEA+</H2>
         <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">{join ? 'Mira una capacitación corta y regístrate. Con eso ya puedes empezar.' : 'Cualquiera puede vender con nosotros. Te contamos cómo se empieza.'}</p>
         <Link href="/unirme" className={siteButton('cyan', 'group mt-8')}>Unirme<Arrow /></Link>
       </Wrap>
-      <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-36 md:right-[max(1.5rem,calc(50%-36rem))] md:-bottom-10 md:w-96" />
+      <Glyph piece="network" className="pointer-events-none absolute right-5 bottom-12 -z-1 w-28 md:top-1/2 md:right-[max(2.5rem,calc(50%-34rem))] md:bottom-auto md:w-80 md:-translate-y-1/2" />
     </section>
   );
   const learn = featured.length ? (
@@ -93,9 +92,11 @@ export default async function Home() {
         </Wrap>
       ) : null}
 
+      {/* Siempre está, haya o no capacitación publicada. A quien ya se registró se le quita antes de que se alcance a ver */}
+      <div className="newcomers">{invite}</div>
+
       {lines.length ? (
-        // Pegada a la portada: su fondo ya separa, y así el título asoma desde el primer vistazo
-        <section className="pt-12 pb-24 md:pt-16 md:pb-32" aria-labelledby="lineas">
+        <section className={SECTION} aria-labelledby="lineas">
           <Wrap>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
               <H2 id="lineas" className="max-w-[16ch]">¿Qué quieres vender?</H2>
@@ -113,8 +114,8 @@ export default async function Home() {
         </Wrap>
       </section>
 
-      {/* Siempre está, haya o no capacitación publicada. Quien ya se registró ve en su lugar las capacitaciones */}
-      <Members otherwise={invite} wait={invite}>{learn}</Members>
+      {/* Lo que se abre al registrarse */}
+      <div className="members">{learn}</div>
 
       {tools.length ? (
         <section id="gestiones" className={`scroll-mt-0 ${SECTION} ${faqs.length ? 'pb-0! md:pb-0!' : ''}`} aria-labelledby="titulo-gestiones">
@@ -126,11 +127,9 @@ export default async function Home() {
                 <li key={i} className="group relative flex min-h-44 flex-col p-6 lg:min-h-72 lg:p-8">
                   <h3 className="max-w-[20ch] font-display text-item text-balance">{tool.action.type === 'referral'
                     ? <Link href="/referidos" className={TOOL}>{sentenceCase(plain(tool.title))}</Link>
-                    : tool.action.type === 'whatsapp'
-                      ? <Contact bare message={tool.action.message} className={TOOL}>{sentenceCase(plain(tool.title))}</Contact>
-                      : <a href={tool.action.url} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
+                    : <a href={tool.action.type === 'url' ? tool.action.url : whatsapp ? channelUrl(whatsapp, tool.action.message) : '#contacto'} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>}</h3>
                   {tool.description ? <p className="mt-3 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
-                  <Foot out={tool.action.type === 'url'}>{{ url: 'Abrir', whatsapp: 'Pedir por chat', referral: 'Registrar' }[tool.action.type]}</Foot>
+                  <Foot out={tool.action.type !== 'referral'}>{{ url: 'Llenar formulario', whatsapp: 'Pedir por WhatsApp', referral: 'Registrar' }[tool.action.type]}</Foot>
                 </li>
               ))}
             </ul>

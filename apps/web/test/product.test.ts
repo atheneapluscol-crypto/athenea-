@@ -59,6 +59,7 @@ describe('descripciones', () => {
   });
   it('un punto numerado en mayúsculas es un título, y un texto normal no cambia', () => {
     expect(readText('1. PRODUCTOS Y COMISIONES\n\nTexto').map((p) => p.title)).toEqual(['Productos y comisiones']);
+    expect(readText('- 🏢 *PYMES:*Cédula con RUT.\n- 📺 *WIN+:* Solo clientes.')[0]!.blocks).toEqual([{ type: 'list', items: [{ lead: 'Pymes', text: 'Cédula con RUT.' }, { lead: 'Win+', text: 'Solo clientes.' }] }]);
     expect(readText('Hola.\nSegunda línea')).toEqual([{ title: null, blocks: [{ type: 'text', lead: null, text: 'Hola.\nSegunda línea' }] }]);
   });
   it('los enlaces se pueden abrir y no se comen el punto final', () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PANEL, SITIO, afuera, entrar, quejas } from './comun';
+import { PANEL, SITIO, afuera, distribuidor, entrar, lista, quejas } from './comun';
 
 /** Cada pantalla, en computador y en celular: abre, tiene título, nada se sale por los lados, ninguna foto está rota y el navegador no se queja. */
 async function sana(page: Page, url: string) {
@@ -24,8 +24,106 @@ test('una categoría y un producto', async ({ page }) => {
   for (const path of [`/producto/${items[0].slug}`, `/categoria/${items[0].category.slug}`]) await sana(page, SITIO + path);
 });
 
+test('toda sección con productos se encuentra a la vista, sin desplegar nada', async ({ page }) => {
+  test.setTimeout(120_000);
+  interface Node { slug: string; productCount: number; children: Node[] }
+  const visit = async (nodes: Node[], from: string) => {
+    const here = nodes.filter((c) => c.productCount > 0 && c.slug !== 'centro-de-gestiones');
+    await sana(page, SITIO + from);
+    for (const c of here) await expect(page.locator(`#contenido a[href="/categoria/${c.slug}"]`).locator('visible=true').first(), `${c.slug} desde ${from}`).toBeVisible();
+    await expect(page.locator('#contenido nav :is(details, [aria-expanded])')).toHaveCount(0);
+    for (const c of here) if (c.children.some((s) => s.productCount > 0)) await visit(c.children, `/categoria/${c.slug}`);
+  };
+  await visit(await (await page.request.get(`${SITIO}/api/catalog/categories`)).json(), '/catalogo');
+});
+
+test('en celular se navega desde abajo, y en el catálogo se escoge todo a la vista y se vuelve al mismo punto', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'en computador el menú va arriba');
+  interface Node { slug: string; productCount: number; children: Node[] }
+  const tree: Node[] = await (await page.request.get(`${SITIO}/api/catalog/categories`)).json(), some = (c: Node) => c.productCount > 0;
+  const line = tree.find((c) => some(c) && c.children.some(some))!;
+  test.skip(!line, 'ninguna línea tiene secciones');
+  const section = line.children.filter((c) => some(c) && !c.children.some(some)).sort((a, b) => b.productCount - a.productCount)[0]!;
+  const bar = page.getByRole('navigation', { name: 'Navegación' }), back = page.getByRole('link', { name: /^Volver a / }), cards = page.locator('#contenido li a[href^="/producto/"]:visible');
+  const enter = async (slug: string) => { await page.locator(`#contenido a[href="/categoria/${slug}"]:visible`).click(); await expect(page).toHaveURL(`${SITIO}/categoria/${slug}`); };
+  await page.goto(SITIO);
+  await bar.getByRole('link', { name: 'Catálogo' }).click();
+  await expect(page).toHaveURL(`${SITIO}/catalogo`);
+  await expect(bar.locator('[aria-current]')).toHaveText('Catálogo');
+  // Todo lo que se puede escoger se ve sin bajar ni deslizar de lado, y los productos empiezan ahí mismo
+  const atOnce = async (nodes: Node[]) => {
+    for (const c of nodes.filter((n) => some(n) && n.slug !== 'centro-de-gestiones')) await expect(page.locator(`#contenido a[href="/categoria/${c.slug}"]:visible`), c.slug).toBeInViewport({ ratio: 1 });
+    await expect(cards.first()).toBeInViewport();
+    expect(await page.locator('#contenido *:visible').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'auto').length)).toBe(0);
+  };
+  await atOnce(tree);
+  await expect(back).toHaveCount(0);
+  await enter(line.slug);
+  await expect(back).toHaveAccessibleName('Volver a Catálogo');
+  await atOnce(line.children);
+  await enter(section.slug);
+  const up = (await back.getAttribute('aria-label'))!;
+  // Al bajar se sigue viendo dónde se está. De una ficha se vuelve al mismo punto de la lista
+  const seen = cards.nth(Math.min(section.productCount, 24) - 1);
+  await seen.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+  await expect(back).toBeInViewport();
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  const href = await seen.getAttribute('href');
+  await seen.click();
+  await expect(page).toHaveURL(`${SITIO}${href}`);
+  await back.click();
+  await expect(page).toHaveURL(`${SITIO}/categoria/${section.slug}`);
+  await expect(page.locator(`#contenido a[href="${href}"]:visible`)).toBeInViewport();
+  await expect(back).toHaveAccessibleName(up);
+  await back.click();
+  await expect(page).toHaveURL(`${SITIO}/categoria/${line.slug}`);
+  await back.click();
+  await expect(page).toHaveURL(`${SITIO}/catalogo`);
+  // Quien llega a la ficha por una búsqueda vuelve a sus resultados
+  const word = (await (await page.request.get(`${SITIO}/api/catalog/products?category=${section.slug}`)).json()).items[0].name.split(/\s/)[0];
+  await page.getByRole('searchbox').fill(word);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/buscar\?q=/);
+  const results = page.url();
+  await cards.first().click();
+  await expect(page).toHaveURL(/\/producto\//);
+  await expect(back).toHaveAccessibleName(`Volver a Resultados de “${word}”`);
+  await back.click();
+  await expect(page).toHaveURL(results);
+  await bar.getByRole('link', { name: 'Inicio' }).click();
+  await expect(page).toHaveURL(`${SITIO}/`);
+});
+
+test('la invitación a unirse va justo después de la portada, y quien ya hace parte no la ve ni un instante', async ({ page, browser }) => {
+  await page.goto(SITIO);
+  await expect(page.locator('#contenido h2').first()).toHaveText('Empieza a vender con ATHENEA+');
+  await expect(page.locator('#contenido h2:visible').nth(1)).toHaveText('¿Qué quieres vender?');
+  // Sin los guiones de la página, que son los que tardan: lo que se ve es lo primero que se pintó
+  const member = await (await browser.newContext()).newPage();
+  await distribuidor(member);
+  await member.route('**/_next/static/**/*.js', (route) => route.abort());
+  await member.goto(SITIO);
+  await expect(member.getByRole('heading', { name: '¿Qué quieres vender?' })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Empieza a vender con ATHENEA+' })).toBeHidden();
+  await expect(member.locator('.members')).toHaveCSS('display', 'block');
+  await expect(page.locator('.members')).toHaveCSS('display', 'none');
+  await member.context().close();
+});
+
+test('cada gestión lleva a lo suyo: formularios, referidos y el chat de WhatsApp', async ({ page }) => {
+  await page.goto(SITIO);
+  const to = (name: string) => page.locator('#gestiones').getByRole('link', { name });
+  await expect(to('Digitación de venta')).toHaveAttribute('href', /^https:\/\/docs\.google\.com\/forms\//);
+  await expect(to('Validación financiera')).toHaveAttribute('href', /^https:\/\/forms\.gle\//);
+  await expect(to('Solicitud de publicidad')).toHaveAttribute('href', /^https:\/\/wa\.me\/\d+\?text=.*publicitario/);
+  await to('Registro de referidos').click();
+  await expect(page).toHaveURL(`${SITIO}/referidos`);
+  await expect(page.getByText(/^\$\s10\.000$/)).toBeVisible();
+});
+
 test('el producto que alguien está mirando ya llegó: abre aunque se corte internet', async ({ page, isMobile }) => {
-  await page.goto(`${SITIO}/catalogo`);
+  await page.goto(SITIO + await lista(page));
   const link = page.locator('#contenido a[href^="/producto/"]').first(), name = (await link.locator('.font-medium').first().innerText()).trim();
   const came = page.waitForResponse((r) => r.url().includes('/producto/') && !r.request().headers()['next-router-prefetch']);
   await link.scrollIntoViewIfNeeded();
@@ -74,10 +172,11 @@ test('todas las pantallas del panel', async ({ page }) => {
 });
 
 test('por dónde escribirnos: se abre encima, y tocar por fuera, Escape o seguir de largo solo la cierran', async ({ page, isMobile }) => {
-  await page.goto(`${SITIO}/catalogo`);
-  const sheet = page.locator('dialog.channels'), menu = page.getByRole('dialog', { name: 'Menú' });
+  const here = SITIO + await lista(page);
+  await page.goto(here);
+  const sheet = page.locator('dialog.channels');
   const open = async () => {
-    if (isMobile) { await page.getByRole('button', { name: 'Abrir menú' }).click(); await expect(menu).toBeVisible(); await menu.getByRole('button', { name: 'Escríbenos' }).click(); } else await page.getByRole('banner').getByRole('button', { name: 'Escríbenos' }).click();
+    await (isMobile ? page.getByRole('navigation', { name: 'Navegación' }) : page.getByRole('banner')).getByRole('button', { name: 'Escríbenos' }).click();
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('li').first()).toBeVisible();
   };
@@ -96,7 +195,7 @@ test('por dónde escribirnos: se abre encima, y tocar por fuera, Escape o seguir
   await (isMobile ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
   await expect(sheet).toBeHidden();
   await page.waitForTimeout(400);
-  await expect(page).toHaveURL(`${SITIO}/catalogo`);
+  await expect(page).toHaveURL(here);
   // Y la página quedó como antes: se puede tocar
   await page.locator('#contenido li a[href^="/producto/"]').first().click();
   await expect(page).toHaveURL(/\/producto\//);

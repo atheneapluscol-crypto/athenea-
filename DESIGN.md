@@ -42,18 +42,23 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 
 **Composición:** noche en la portada, la ficha del producto, cada pieza de capacitación, los referidos y el cierre; blanco en lo demás. El azul pleno (`azure`) es solo de las capacitaciones.
 
-**Cómo empieza una página** (`PageHead`): su nombre sobre blanco y enseguida el contenido, que es lo que se vino a ver. Sin franja oscura, sin figura de adorno y sin repetir un mismo encabezado. En una categoría, su figura va pequeña junto al nombre, y el buscador a la derecha. Un título y una frase, nunca dos títulos seguidos: en Capacitaciones el calendario va justo debajo.
+**Cómo empieza una página** (`PageHead`): su nombre sobre blanco y enseguida el contenido, que es lo que se vino a ver. Sin franja oscura, sin figura de adorno y sin repetir un mismo encabezado. En una categoría, el buscador va a la derecha del nombre y debajo lo que escribió el dueño, ya ordenado. Un título y una frase, nunca dos títulos seguidos: en Capacitaciones el calendario va justo debajo.
 
 **Portada: una idea por sección.** Cada sección tiene una forma propia que no se repite en las demás. El mosaico con figuras es uno solo; si todo son fichas, nada destaca y la página se siente amontonada. Lo que las une es lo que no se ve: las mismas columnas (un tercio y dos tercios, las del mosaico), la misma letra y mucho aire (`SECTION` en `app/(site)/page.tsx`).
-1. *¿Qué quieres vender?* El mosaico.
-2. *La venta se cierra por chat.* Una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras.
-3. *Empieza a vender con ATHENEA+*, para quien no se ha registrado; en su lugar, a quien ya lo hizo, *Aprende a vender, gratis.* Un índice y una sola figura enorme, la de la capacitación que se señala.
+1. *Empieza a vender con ATHENEA+*, justo después de la portada (pedido por el usuario) y solo para quien no se ha registrado: a quien ya hace parte no se le muestra ni un instante (`MemberMark`).
+2. *¿Qué quieres vender?* El mosaico.
+3. *La venta se cierra por chat.* Una venta que ocurre (`sale.tsx`): elegir, consultar, cerrar. Corre una vez al llegar; tocar un paso lleva a ese momento. Sin cajas ni figuras. A quien ya se registró le sigue *Aprende a vender, gratis.*: un índice y una sola figura enorme, la de la capacitación que se señala.
 4. *Centro de gestiones.* Un tablero partido en casillas, sin figuras; las columnas coinciden aunque la última fila no se llene. Es la herramienta de quien ya vende: por eso está también en el menú.
 5. *Preguntas frecuentes.* Solo texto. Seis a la vista y el resto al pedirlas.
 6. *Una visión que se convierte en oportunidades.* (título elegido por el fundador) (`founder.tsx`) El fundador habla: su foto en un marco inclinado como la "A" del logo y, al lado, una frase suya en grande, con sus palabras. Debajo de una línea fina, quién es y qué es la empresa; en el celular, ese bloque completo va pegado a la foto y después siguen el título y la frase (pedido por él). Sin iconos, sin cajas y sin palabras de color en el título: el boceto que mandó sirvió para la foto, no para el texto ni la composición. La luz recorre el marco al llegar. La foto se trata como fotografía: con su fondo de estudio, sin recortarla ni ponerle halo, porque así se veía pegada y artificial. Se llega también desde "Nosotros", en el pie.
 
+- **Una figura que acompaña un título** (unirse, una capacitación) va completa y centrada a lo alto de su lado. Cortada por el borde de abajo se veía mal puesta. En el mosaico sí se salen: ahí la pieza es la que manda.
 - **Líneas de negocio:** mosaico, con las piezas anchas de noche y las pequeñas en `ice`. Cada una lleva su figura facetada (se dibuja en `apps/web/figures`, `npm run figures`), hecha con los colores del logo. No usa los pósters de las categorías: traen fechas y textos que ya no se leen a ese tamaño. Esas imágenes salen al compartir el enlace de la categoría.
-- **Catálogo:** árbol de categorías a la izquierda en computador, dos filas de pastillas en celular. La tarjeta enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña.
+- **Moverse en celular** (`tab-bar.tsx`): una barra abajo, de noche, con lo que más se usa y Escríbenos en `cyan`. No hay menú que abrir: lo demás está en el pie. El encabezado se va al bajar. En la ficha, el precio y el botón van encima de la barra.
+- **Catálogo** (`catalog.tsx`): nada se despliega; todo lo que se puede elegir está a la vista.
+  - *En computador*, las líneas van en una barra bajo el menú, en todas las páginas del catálogo y siempre en el mismo orden. Dentro de una línea, sus secciones son puertas con la imagen que les puso el dueño, recortada para que mande el logo de la marca; debajo, todos sus productos. Dentro de una sección, sus hermanas van en pastillas.
+  - *En celular*, las líneas van en cuadros con su figura, tres por fila, todas a la vista y sin deslizar nada; debajo, los productos de una vez. Dentro de una línea, sus secciones salen igual, con la imagen del dueño. Nada se desliza de lado ni se amontona en filas de filtros: ordenar y buscar esperan a la sección, donde sirven. Para volver, una sola barra pegada arriba (`back.tsx`), también en la ficha: dice dónde se está y a dónde lleva, y devuelve al mismo punto de la lista. Lo escogió el usuario entre tres maquetas.
+- **Tarjeta de producto:** enmarca la foto y dice nombre, detalle, precio y plazos sin tener que abrirla; el precio más bajo manda y el más alto acompaña. En celular no lleva marco: el nombre completo, "Desde" el precio más bajo y los plazos en un renglón ("30 a 365 días"), para que ninguna quede con un hueco por lo que trae la de al lado.
 - **Producto:** la foto como en una vitrina, con su propia luz y su reflejo, y al lado una hoja blanca con el precio, los plazos y la consulta por chat. Cada plazo lleva su precio a la vista. En celular el precio y el botón quedan a mano.
 - **Escríbenos** (`channels.tsx`): todo botón de contacto abre el mismo menú, con las líneas juntas por app (WhatsApp, Telegram, Discord), su nombre y su número o usuario. Ningún botón nombra una sola app: si un día nos bloquean una, la gente ya conoce las demás. En computador sale junto al botón; en celular, desde abajo. El chat se abre con el mensaje escrito; Discord no lo permite, y ahí el menú muestra el mensaje y un botón para copiarlo y abrir. Con una sola línea, el botón va directo. En el pie están todas a la vista, sin abrir nada.
 - **Capacitaciones** (`pieces.tsx`, `library.tsx`): cada una es un mosaico con su ficha en azul y, alrededor, los videos de noche y las guías en claro. El video es una pantalla con el bisel de las figuras; la guía, unas hojas.
@@ -76,6 +81,8 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 | `text-lead` | 20 / 18 | La frase que acompaña a un título, en Geist |
 | `text-base` | 16 | Leer, botones y menú |
 | `text-sm` | 14 | Lo que acompaña: ruta, detalle, plazos, notas |
+
+Solo la barra de abajo del celular usa 12, para que sus cinco nombres quepan completos.
 
 El lema de la portada es parte del dibujo del logo y se mide con él.
 

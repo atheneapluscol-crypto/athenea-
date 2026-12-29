@@ -128,7 +128,7 @@ export function Ask({ variants, optionName, form, about }: { variants: Variant[]
         {typeof state === 'object' ? <span className="text-bad">{state.error.replace(/\.?$/, '.')} También puedes <Contact bare message={about} className="underline underline-offset-3">escribirnos directo</Contact>.</span> : 'El mensaje sale con un código para ubicar tu consulta. Aún no estás comprando.'}
       </p>
 
-      <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-line bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-(--tabs) z-20 flex items-center gap-4 border-t border-line bg-white px-5 py-2 lg:hidden">
         <p className="min-w-0 flex-1 leading-tight"><span className="tnum block font-display text-item text-ink">{variant.price === null ? 'A consultar' : cop(variant.price * quantity)}</span>{label ? <span className="block truncate text-sm text-muted">{quantity > 1 ? `${quantity} x ` : ''}{label}</span> : null}</p>
         <button type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink')}><IconMessageCircle size={20} aria-hidden />Consultar</button>
       </div>

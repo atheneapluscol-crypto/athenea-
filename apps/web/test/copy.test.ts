@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { attention, clock, duration, groupHours, mottoWords, plain, sentenceCase, spans } from '@/lib/copy';
+import { attention, breakable, clock, duration, groupHours, mottoWords, plain, sentenceCase, spans } from '@/lib/copy';
 
 const week = { open: true, from: '08:00', to: '22:00' }, end = { open: true, from: '09:00', to: '22:00' };
 const hours = { monday: week, tuesday: week, wednesday: week, thursday: week, friday: week, saturday: end, sunday: end };
 
 describe('textos del sitio', () => {
+  it('una palabra muy larga se puede partir entre sílabas, y las demás quedan enteras', () => {
+    expect(breakable('Telecomunicaciones').split('\u00ad')).toEqual(['Te', 'le', 'co', 'mu', 'ni', 'ca', 'cio', 'nes']);
+    expect(breakable('Servicios financieros')).toBe('Servicios financieros');
+  });
   it('pasa los nombres en mayúsculas a frase, con siglas y tildes', () => {
     expect(sentenceCase('SERVICIOS DIGITALES')).toBe('Servicios digitales');
     expect(sentenceCase('TV Y VIDEO')).toBe('TV y video');

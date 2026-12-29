@@ -50,12 +50,12 @@ export async function sendSurvey(course: string, answers: Record<string, string 
 
 const listen = (update: () => void) => { window.addEventListener(EVENT, update); window.addEventListener('storage', update); return () => { window.removeEventListener(EVENT, update); window.removeEventListener('storage', update); }; };
 /** Ya dejó sus datos en Únete: se le abren las capacitaciones. Sin cuentas, lo recuerda su navegador; en otro equipo entra con su cédula (`Already`). */
-const MEMBER = 'athenea-registro';
+export const MEMBER = 'athenea-registro';
 let member = false;
 const isMember = () => { try { return localStorage.getItem(MEMBER) !== null; } catch { return member; } };
 /** null mientras no se sabe: la página se sirve igual para todos. */
 export const useMember = () => useSyncExternalStore<boolean | null>(listen, isMember, () => null);
-export function joined() { member = true; try { localStorage.setItem(MEMBER, '1'); } catch { /* Sin memoria, dura lo que dure la visita */ } window.dispatchEvent(new Event(EVENT)); }
+export function joined() { member = true; document.documentElement.dataset.member = ''; try { localStorage.setItem(MEMBER, '1'); } catch { /* Sin memoria, dura lo que dure la visita */ } window.dispatchEvent(new Event(EVENT)); }
 export const useKept = () => parseKept(useSyncExternalStore(listen, read, () => NONE));
 
 /** Sigue adelante sin haberla terminado, por decisión de quien mira: solo lo sabe su navegador, no cuenta como vista. */

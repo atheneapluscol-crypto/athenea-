@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { useMember } from '@/lib/progress';
+import { MEMBER, useMember } from '@/lib/progress';
 import { Already } from './already';
 import { Glyph } from './glyphs';
 import { Arrow, siteButton, Wrap } from './parts';
@@ -11,6 +11,9 @@ export function Members({ children, otherwise, wait = <div className="min-h-[60s
   const member = useMember();
   return member === null ? wait : member ? children : otherwise;
 }
+
+/** Va antes que el contenido y corre apenas se lee: marca la página de quien ya hace parte antes de pintarla. Así lo que es solo para unos (`.newcomers`, `.members`) sale bien desde el primer instante, sin aparecer tarde ni empujar lo demás. */
+export const MemberMark = () => <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('${MEMBER}')!==null)document.documentElement.dataset.member=''}catch{}` }} />;
 
 /** En el lugar de una capacitación, para quien todavía no hace parte. */
 export const JoinGate = ({ heading: Heading = 'h2' }: { heading?: 'h1' | 'h2' }) => (
@@ -22,7 +25,7 @@ export const JoinGate = ({ heading: Heading = 'h2' }: { heading?: 'h1' | 'h2' })
         <Link href="/unirme" className={siteButton('cyan', 'group')}>Unirme<Arrow /></Link>
         <Already dark />
       </div>
-      <Glyph piece="network" className="pointer-events-none absolute -right-7 -bottom-7 -z-1 w-32 max-sm:hidden md:-bottom-8 md:w-72" />
+      <Glyph piece="network" className="pointer-events-none absolute top-1/2 right-6 -z-1 w-40 -translate-y-1/2 max-md:hidden md:w-52 lg:right-14 lg:w-64" />
     </section>
   </Wrap>
 );

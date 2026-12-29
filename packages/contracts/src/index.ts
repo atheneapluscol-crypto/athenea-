@@ -282,7 +282,7 @@ export const SiteSettings = {
   ])).min(1).max(12),
   faqs: z.array(z.object({ question: text(300), answer: text(3000) })).max(100),
   legal: z.object({ version: text(40), terms: text(60_000), privacy: text(60_000) }),
-  /** Centro de gestiones: formularios y trámites, por enlace, por chat o en el registro de referidos de la página. `whatsapp` es el chat: la persona elige la línea. */
+  /** Centro de gestiones: formularios y trámites, por enlace, por chat o en el registro de referidos de la página. `whatsapp` abre de una vez el chat de la línea principal. */
   tools: z.array(z.object({
     title: text(120), description: optionalText(2000),
     action: z.discriminatedUnion('type', [

@@ -3,15 +3,18 @@ import { IconArrowLeft, IconArrowRight, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { preload } from 'react-dom';
-import { sentenceCase } from '@/lib/copy';
+import { breakable, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { listingUrl, type Sort, SORTS } from '@/lib/listing-url';
 import { avifSet, picture } from '@/lib/picture';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
+import { Back } from './back';
 import { Card, CARD_PHOTO, SHELF } from './card';
 import { Contact } from './channels';
 import { Glyph } from './glyphs';
-import { PageHead, Search as SearchBox, siteButton, Wrap } from './parts';
+import { Arrow, headline, NoPhoto, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
+import { Prose } from './prose';
+import { Rail } from './rail';
 import { SortMenu } from './sort-menu';
 
 const PAGE_SIZE = 24;
@@ -19,35 +22,61 @@ const PAGE_SIZE = 24;
 const IN_SIGHT = 6;
 const filled = (nodes: CategoryNode[]) => nodes.filter((c) => c.productCount > 0);
 
-const ROW = 'flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 py-1.5 leading-snug transition-colors duration-150 hover:bg-ice aria-[current=page]:bg-brand-wash aria-[current=page]:font-medium aria-[current=page]:text-ink';
-
-/** Filtro por categoría en computador: el árbol, abierto solo por donde se está. */
-function Tree({ nodes, path, depth = 0 }: { nodes: CategoryNode[]; path: CategoryNode[]; depth?: number }) {
-  return (
-    <ul className={depth ? 'my-1 ml-3 border-l border-line pl-2' : 'mt-0.5'}>
-      {filled(nodes).map((c) => (
-        <li key={c.id}>
-          <Link href={`/categoria/${c.slug}`} aria-current={path.at(-1)?.id === c.id ? 'page' : undefined} className={ROW}>
-            {sentenceCase(c.name)}<span className="tnum text-sm text-muted">{c.productCount}</span>
+/** En computador, las líneas de negocio siempre arriba, en el mismo sitio y el mismo orden: elegir no abre ni corre nada. */
+const LinesBar = ({ lines, path }: { lines: CategoryNode[]; path: CategoryNode[] }) => (
+  <nav aria-label="Líneas" className="sticky top-16 z-20 border-b border-line bg-white max-lg:hidden">
+    <Wrap><Rail className="-mx-3 flex justify-between overflow-x-auto [scrollbar-width:none]">
+      {[null, ...lines].map((c) => (
+        <li key={c?.id ?? 'todo'}>
+          <Link href={c ? `/categoria/${c.slug}` : '/catalogo'} aria-current={path[0]?.id !== c?.id ? undefined : path.length > 1 ? 'true' : 'page'} className="flex h-14 items-center gap-2 border-b-2 border-transparent px-3 font-medium whitespace-nowrap text-muted -outline-offset-2 transition-colors duration-150 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink">
+            {c ? <Glyph name={c.name} eager className="size-6 shrink-0 object-contain max-xl:hidden" /> : null}{c ? sentenceCase(c.name) : 'Todo'}
           </Link>
-          {path[depth]?.id === c.id && filled(c.children).length ? <Tree nodes={c.children} path={path} depth={depth + 1} /> : null}
         </li>
       ))}
-    </ul>
-  );
-}
+    </Rail></Wrap>
+  </nav>
+);
 
-/** El mismo filtro en celular: una fila que se desliza, con lo elegido de primero para que siempre se vea. */
-function Chips({ nodes, active, first, label }: { nodes: CategoryNode[]; active?: CategoryNode; first: { href: string; label: string; current: boolean }; label: string }) {
-  const chip = 'inline-flex h-11 items-center rounded-full border border-line-strong px-4 whitespace-nowrap aria-[current]:border-ink aria-[current]:bg-ink aria-[current]:text-white';
-  const ordered = filled(nodes).toSorted((a, b) => Number(b.id === active?.id) - Number(a.id === active?.id));
-  return (
-    <ul aria-label={label} className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
-      <li><Link href={first.href} aria-current={first.current ? 'true' : undefined} className={chip}>{first.label}</Link></li>
-      {ordered.map((c) => <li key={c.id}><Link href={`/categoria/${c.slug}`} aria-current={c.id === active?.id ? 'true' : undefined} className={chip}>{sentenceCase(c.name)}</Link></li>)}
-    </ul>
-  );
-}
+/** En celular, las líneas en cuadros, todas a la vista y sin deslizar nada. En computador están en la barra. */
+const Lines = ({ lines }: { lines: CategoryNode[] }) => (
+  <ul className="grid grid-cols-3 gap-2 md:grid-cols-6">
+    {lines.map((c) => (
+      <li key={c.id}>
+        <Link href={`/categoria/${c.slug}`} className="flex h-full flex-col items-center gap-2 rounded-2xl bg-ice px-1 pt-3.5 pb-3 text-center text-sm leading-tight font-medium text-ink transition-colors duration-150 active:bg-line">
+          <Glyph name={c.name} eager className="size-12 object-contain" />{breakable(sentenceCase(c.name))}
+        </Link>
+      </li>
+    ))}
+  </ul>
+);
+
+const DOOR_PHOTO = { sizes: '(min-width: 1024px) 17rem, 30vw', upTo: 640 };
+/** Columnas en celular según cuántas sean, para que se vean todas y los productos empiecen en la misma pantalla. */
+const across = (count: number) => (count > 6 ? 'grid-cols-3 min-[24rem]:grid-cols-4 md:grid-cols-6' : count === 4 ? 'grid-cols-4 md:grid-cols-6 lg:grid-cols-4' : count === 3 ? 'grid-cols-3 md:grid-cols-6 lg:grid-cols-4' : 'grid-cols-3 md:grid-cols-6');
+/** Las secciones de una línea, todas a la vista, con la imagen que les puso el dueño: se reconocen por el logo antes de leer. */
+const Doors = ({ nodes }: { nodes: CategoryNode[] }) => (
+  <ul className={`grid gap-x-2.5 gap-y-3.5 lg:gap-x-5 lg:gap-y-6 ${across(nodes.length)}`}>
+    {nodes.map((c) => (
+      <li key={c.id}>
+        <Link href={`/categoria/${c.slug}`} className="group block rounded-2xl max-lg:text-center">
+          {/* Se recorta por arriba: ahí las imágenes repiten el logo de la página */}
+          <span className="relative block aspect-[5/4] overflow-hidden rounded-2xl bg-night lg:aspect-[4/3]">{c.imageUrl ? <Photo src={c.imageUrl} alt="" {...DOOR_PHOTO} eager className="object-[50%_88%]" /> : <NoPhoto category={c.name} />}</span>
+          <span className="mt-1.5 block text-sm leading-tight font-medium text-ink group-hover:text-brand lg:mt-2.5 lg:text-base lg:leading-snug">{breakable(sentenceCase(c.name))}</span>
+          <span className="tnum block text-sm text-muted max-lg:hidden">{plural(c.productCount, 'producto', 'productos')}</span>
+        </Link>
+      </li>
+    ))}
+  </ul>
+);
+
+/** En computador, las secciones de una línea, para pasar de una a otra. */
+const Sections = ({ of, active }: { of: CategoryNode; active: CategoryNode }) => (
+  <Wrap className="pt-6 max-lg:hidden"><nav aria-label={`Secciones de ${sentenceCase(of.name)}`}><ul className="flex flex-wrap gap-2">
+    {[of, ...filled(of.children)].map((c) => (
+      <li key={c.id}><Link href={`/categoria/${c.slug}`} aria-current={c.id === active.id ? 'page' : undefined} className="inline-flex h-10 items-center rounded-full border border-line-strong px-4 whitespace-nowrap transition-colors duration-150 hover:border-ink aria-[current]:border-ink aria-[current]:bg-ink aria-[current]:text-white">{c === of ? 'Todo ' : ''}{sentenceCase(c.name)}</Link></li>
+    ))}
+  </ul></nav></Wrap>
+);
 
 /** Catálogo completo, o una categoría si llega su ruta en el árbol. */
 export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }: { path?: CategoryNode[]; q?: string; sort?: Sort; page?: number }) {
@@ -60,49 +89,62 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 0;
   if (!result || (page > pages && !failed)) notFound();
 
+  const inside = category ? filled(category.children) : [];
+  // Las líneas y las puertas son la entrada: en una búsqueda o en la segunda página ya se sabe qué se quiere
+  const entry = !q && page === 1, index = entry && !category, doors = entry && inside.length > 0;
+  const first = index || doors;
+
   // Estas fotos vienen con la lista aunque solo se haya adelantado: al abrirla ya están. En celular, donde cada dato
   // cuesta, solo las del catálogo; las de una categoría, al abrirla. Con otros `sizes`: React toma dos avisos iguales por uno
   const hint = category ? { imageSizes: '(min-width: 1024px) 18rem, 33vw', media: '(hover: hover)' } : { imageSizes: CARD_PHOTO.sizes, fetchPriority: 'high' as const };
-  for (const { imageUrl: src } of result.items.slice(0, IN_SIGHT)) {
-    const avif = src && avifSet(src, CARD_PHOTO.upTo);
-    if (avif) preload(picture(src, CARD_PHOTO.sizes, CARD_PHOTO.upTo).src, { as: 'image', type: 'image/avif', imageSrcSet: avif, ...hint });
-  }
+  const ahead = (src: string | null, { sizes, upTo }: typeof CARD_PHOTO, how: object) => {
+    const avif = src && avifSet(src, upTo);
+    if (avif) preload(picture(src, sizes, upTo).src, { as: 'image', type: 'image/avif', imageSrcSet: avif, ...how });
+  };
+  if (doors) for (const c of inside) ahead(c.imageUrl, DOOR_PHOTO, { imageSizes: DOOR_PHOTO.sizes, media: '(hover: hover)' });
+  for (const p of result.items.slice(0, doors ? 4 : IN_SIGHT)) ahead(p.imageUrl, CARD_PHOTO, hint);
 
-  const title = category ? sentenceCase(category.name) : 'Catálogo';
+  const title = category ? sentenceCase(category.name) : 'Catálogo', about = entry ? category?.description : null;
   const lines = sellable(tree, tools.length > 0);
-  // En celular, la segunda fila son las secciones de donde se está; en una que no tiene, sus hermanas
-  const family = category && filled(category.children).length ? category : parent;
-  const trail = path.length ? [{ href: '/catalogo', label: 'Catálogo' }, ...path.slice(0, -1).map((c) => ({ href: `/categoria/${c.slug}`, label: sentenceCase(c.name) }))] : [];
+  // Las secciones de donde se está; en una que no tiene, sus hermanas
+  const family = inside.length ? category : parent;
+
+  // A dónde se vuelve en celular: de una búsqueda, a donde se hizo; de una categoría, a la que la contiene
+  const above = q ? category : parent, up = above ? { href: `/categoria/${above.slug}`, to: sentenceCase(above.name) } : { href: '/catalogo', to: 'Catálogo' };
 
   return (
     <>
-      <PageHead title={title} description={category?.description} trail={trail} figure={path[0] ? <Glyph name={path[0].name} eager className="size-12 shrink-0 md:size-16" /> : null}>
-        <SearchBox key={q} action="/buscar" className="md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
-          {category ? <input type="hidden" name="en" value={category.slug} /> : null}
-          {sort !== 'default' ? <input type="hidden" name="orden" value={SORTS[sort].slug} /> : null}
-        </SearchBox>
-      </PageHead>
-
-      <Wrap className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 pt-6 pb-10 md:pt-10 md:pb-16 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <nav aria-label="Categorías" className="space-y-2.5 max-lg:mb-6 lg:sticky lg:top-24 lg:-ml-3 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
-          <div className="space-y-2.5 lg:hidden">
-            <Chips label="Líneas" nodes={lines} active={path[0]} first={{ href: '/catalogo', label: 'Todo', current: !category }} />
-            {family ? <Chips label={`Secciones de ${sentenceCase(family.name)}`} nodes={family.children} active={category} first={{ href: `/categoria/${family.slug}`, label: `Todo ${sentenceCase(family.name)}`, current: family.id === category?.id }} /> : null}
+      <LinesBar lines={lines} path={path} />
+      {index ? null : <Back {...up} title={q ? 'Resultados' : category ? title : 'Todos los productos'} />}
+      {category && family && !doors ? <Sections of={family} active={category} /> : null}
+      {/* En celular, donde hay secciones para escoger, solo están ellas y los productos */}
+      <Wrap className={`pt-4 lg:pt-10 ${doors ? 'max-lg:hidden' : ''}`}>
+        {path.length > 2 ? <Trail items={path.slice(0, -1).map((c) => ({ href: `/categoria/${c.slug}`, label: sentenceCase(c.name) }))} look="light" className="mb-3 max-lg:hidden" /> : null}
+        <div className="flex flex-col gap-x-12 gap-y-5 md:flex-row md:items-start md:justify-between">
+          <div className={`min-w-0 ${index ? 'max-lg:sr-only' : about ? '' : 'max-lg:hidden'}`}>
+            <h1 className={`${headline(title, 48, 'text-ink')} ${index ? '' : 'max-lg:hidden'}`}>{title}</h1>
+            {about ? <Prose text={about} className="lg:mt-5" /> : null}
           </div>
-          <div className="max-lg:hidden">
-            <Link href="/catalogo" aria-current={category ? undefined : 'page'} className={ROW}>Todo el catálogo</Link>
-            <Tree nodes={lines} path={path} />
-          </div>
-        </nav>
+          <SearchBox key={q} action="/buscar" className="shrink-0 md:mt-1.5 md:w-96" defaultValue={q} label={category ? `Buscar en ${title}` : 'Buscar en el catálogo'} placeholder={category ? `Buscar en ${title.length > 22 ? 'esta categoría' : title}` : 'Netflix, internet, Free Fire…'}>
+            {category ? <input type="hidden" name="en" value={category.slug} /> : null}
+            {sort !== 'default' ? <input type="hidden" name="orden" value={SORTS[sort].slug} /> : null}
+          </SearchBox>
+        </div>
+      </Wrap>
 
+      {index ? <Wrap className="pt-4 lg:hidden"><nav aria-label="Todas las líneas"><Lines lines={lines} /></nav></Wrap> : null}
+      {doors ? <Wrap className="pt-4 lg:pt-9"><nav aria-label={`Todo en ${title}`}><Doors nodes={inside} /></nav></Wrap> : null}
+
+      <Wrap className={`pb-10 md:pb-16 ${first ? 'pt-6' : 'pt-4'} ${doors ? 'lg:pt-14' : 'lg:pt-9'}`}>
         <div>
-          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mb-6">
-            <p className="tnum text-muted" role="status">{failed ? 'Búsqueda' : plural(result.total, 'producto', 'productos')}{q ? <> para <Link href={listingUrl({ ...here, q: undefined })} aria-label={`Quitar la búsqueda ${q}`} className="ml-1 inline-flex h-9 max-w-[60vw] items-center gap-1.5 rounded-full bg-brand-wash pr-2.5 pl-3.5 align-middle font-medium text-ink hover:bg-line"><span className="truncate">{q}</span><IconX size={16} aria-hidden className="shrink-0" /></Link></> : null}</p>
-            {result.total > 1 ? <SortMenu value={sort} category={category?.slug} q={q} /> : null}
+          <div className={`flex flex-wrap items-center justify-between gap-x-6 md:mb-6 lg:min-h-11 lg:gap-y-3 ${first ? 'mb-3.5' : 'mb-5 min-h-11 gap-y-3'}`}>
+            {first ? <h2 className={`font-display text-item text-ink lg:text-piece ${index ? 'lg:hidden' : ''}`}>Todos los productos</h2> : null}
+            <p className={`tnum text-muted lg:mr-auto ${first ? '' : 'mr-auto'}`} role="status">{failed ? 'Búsqueda' : plural(result.total, 'producto', 'productos')}{q ? <span className="max-lg:hidden"> para <Link href={listingUrl({ ...here, q: undefined })} aria-label={`Quitar la búsqueda ${q}`} className="ml-1 inline-flex h-9 max-w-[60vw] items-center gap-1.5 rounded-full bg-brand-wash pr-2.5 pl-3.5 align-middle font-medium text-ink hover:bg-line"><span className="truncate">{q}</span><IconX size={16} aria-hidden className="shrink-0" /></Link></span> : null}</p>
+            {result.total > 1 ? <div className={first ? 'max-lg:hidden' : undefined}><SortMenu value={sort} category={category?.slug} q={q} /></div> : null}
           </div>
 
           {result.items.length ? (
-            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3`}>{result.items.map((p, i) => <Card key={p.id} product={p} eager={i < IN_SIGHT || 'soon'} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>{result.items.map((p, i) => <Card key={p.id} product={p} known={p.category.slug === category?.slug} eager={i < IN_SIGHT || 'soon'} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-piece text-ink">{failed ? 'No pudimos buscar en este momento' : q ? 'No encontramos ese producto' : 'Aún no hay productos aquí'}</p>
@@ -121,6 +163,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
               {page < pages ? <Link href={listingUrl({ ...here, page: page + 1 })} rel="next" className={siteButton('outline', 'max-sm:px-4')}>Siguiente<IconArrowRight size={20} aria-hidden /></Link> : <span className="w-28" />}
             </nav>
           ) : null}
+          {doors && about ? <Prose text={about} className="pt-10 lg:hidden" /> : null}
         </div>
       </Wrap>
     </>
