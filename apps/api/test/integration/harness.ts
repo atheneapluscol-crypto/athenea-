@@ -8,8 +8,8 @@ import { PrismaService } from '../../src/platform/prisma.service.js';
 export const CODE = 'PRBA-2345-WXYZ';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export async function startApp() {
-  const app: NestFastifyApplication = await createApp([]);
+export async function startApp(trustedProxies: string[] = []) {
+  const app: NestFastifyApplication = await createApp(trustedProxies);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const db = app.get(PrismaService);
