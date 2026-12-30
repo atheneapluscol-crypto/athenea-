@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Button, Dialog } from './ui';
 
 /** Pregunta qué hacer con lo escrito antes de ir a otra parte. */
-export const LeaveDialog = ({ to, name, busy = false, onStay, onDiscard, onSave }: { to?: string; name: string; /** Todavía sube un archivo: guardar tiene que esperarlo. */ busy?: boolean; onStay: () => void; onDiscard: (to: string) => void; onSave: (to: string) => void }) => (
+export const LeaveDialog = ({ to, name, busy = false, onStay, onDiscard, onSave }: { to?: string; name: string; /** Todavía sube un archivo o termina de guardar lo de antes: hay que esperarlo. */ busy?: boolean; onStay: () => void; onDiscard: (to: string) => void; onSave: (to: string) => void }) => (
   <Dialog open={Boolean(to)} title="Tienes cambios sin guardar" onClose={onStay} actions={<>
     <Button variant="ghost" className="mr-auto -ml-3" onClick={onStay}>Quedarme</Button>
     <Button onClick={() => onDiscard(to!)}>Descartar</Button>

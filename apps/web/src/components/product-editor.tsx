@@ -213,7 +213,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
         <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending || uploading || (reviewing && review.isPending)} disabled={gone || (!draft && !dirty && !reviewing)} title="Ctrl + Enter" onClick={go}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : reviewing ? (next ? 'Revisado y seguir' : 'Marcar revisado') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
       </div>
 
-      <LeaveDialog to={leaving} busy={uploading} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
+      <LeaveDialog to={leaving} busy={save.isPending || uploading} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
   );

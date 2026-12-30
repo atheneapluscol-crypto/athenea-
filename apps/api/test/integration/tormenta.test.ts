@@ -96,6 +96,7 @@ it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () =>
   const look = async () => {
     for (const waits: number[] = []; ;) {
       const start = performance.now(), both = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]), ms = performance.now() - start;
+      expect(both.map((r) => r.status)).toEqual([200, 200]);
       if (ms < 990) return both;
       if (waits.push(Math.round(ms)) > 15) throw new Error(`Siempre tarda, y no debería: ${waits.join(', ')} ms`);
     }

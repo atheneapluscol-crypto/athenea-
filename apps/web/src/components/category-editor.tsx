@@ -149,7 +149,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
         {dirty && id ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || uploading} disabled={Boolean(id) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{id ? 'Guardar cambios' : form.parentId ? 'Crear categoría' : 'Crear línea'}</Button>
       </div>
-      <LeaveDialog to={leaving} busy={uploading} name={saved.name || 'Esta categoría'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={save.isPending || uploading} name={saved.name || 'Esta categoría'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>No tiene nada dentro, así que nada más cambia.</Confirm>
     </article>
   );

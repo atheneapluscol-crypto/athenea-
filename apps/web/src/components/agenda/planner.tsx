@@ -75,9 +75,11 @@ export function Planner() {
   /** Se ve hecho enseguida; si el servidor no pudo, vuelve a como estaba. */
   const store = async (item: Item, change: Partial<AdminLiveSession> & Partial<Task>): Promise<boolean> => {
     const [key, path] = item.kind === 'session' ? ['live', '/admin/training/live'] : ['tasks', '/admin/tasks'];
-    // Se parte de como está ahora, no de como estaba al ofrecer "Deshacer": entre una cosa y otra pudo cambiar el título
-    const { id, ...body } = { ...latest(item), ...change } as { id: string };
-    return saveShown<{ id: string }[]>(client, key, (list) => list.map((x) => (x.id === id ? { ...x, ...change } : x)), () => api(`${path}/${id}`, { method: 'PUT', body }));
+    // Se parte de lo guardado en ese momento, no de como estaba al ofrecer "Deshacer": entre una cosa y otra pudo cambiar el título
+    return saveShown<{ id: string }[]>(client, key, (list) => list.map((x) => (x.id === item.key ? { ...x, ...change } : x)), (list) => {
+      const { id, ...body } = list.find((x) => x.id === item.key) ?? { ...(item.kind === 'session' ? item.session : item.task), ...change };
+      return api(`${path}/${id}`, { method: 'PUT', body });
+    });
   };
   const asChange = (kind: Item['kind'], slot: Slot) => (kind === 'session' ? { startsAt: new Date(startOf(slot)).toISOString(), minutes: slot.minutes } : { day: slot.day, time: slot.time });
   const reslot = async (key: string, slot: Slot) => {

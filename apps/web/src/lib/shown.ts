@@ -17,8 +17,11 @@ type Step = (data: unknown) => unknown;
 /** Lo último que se sabe guardado, los cambios que aún no, y cómo se ve todo junto. */
 const plans = new WeakMap<QueryClient, Map<string, { kept: unknown; steps: Step[]; seen: unknown }>>();
 
-/** Se ve hecho enseguida y se guarda detrás. Si el servidor no pudo, lo dice y se deshace ese cambio, no los demás. */
-export async function saveShown<T>(client: QueryClient, key: string, change: (data: T) => T, save: () => Promise<unknown>): Promise<boolean> {
+/**
+ * Se ve hecho enseguida y se guarda detrás. Si el servidor no pudo, lo dice y se deshace ese cambio, no los demás.
+ * `save` recibe lo guardado con este cambio encima: así, lo que otro cambio no logró guardar no se cuela en el siguiente.
+ */
+export async function saveShown<T>(client: QueryClient, key: string, change: (data: T) => T, save: (data: T) => Promise<unknown>): Promise<boolean> {
   await client.cancelQueries({ queryKey: [key] });
   const all = plans.get(client) ?? new Map<string, { kept: unknown; steps: Step[]; seen: unknown }>(), now = () => client.getQueryData([key]), step: Step = (data) => data && change(data as T);
   plans.set(client, all);
@@ -28,7 +31,7 @@ export async function saveShown<T>(client: QueryClient, key: string, change: (da
   const mine = plan, show = () => { client.setQueryData([key], mine.steps.reduce((data, next) => next(data), mine.kept)); mine.seen = now(); };
   mine.steps.push(step); show();
   try {
-    await inTurn(key, save);
+    await inTurn(key, () => save(step(mine.kept) as T));
     mine.kept = step(mine.kept); mine.steps.splice(mine.steps.indexOf(step), 1);
     return true;
   } catch (error) {

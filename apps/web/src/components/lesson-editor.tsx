@@ -114,7 +114,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
         {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); setBusy({}); setRound(round + 1); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || opening} disabled={Boolean(lesson) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{lesson ? 'Guardar cambios' : `Agregar ${word}`}</Button>
       </div>
-      <LeaveDialog to={leaving} busy={opening} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={save.isPending || opening} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>También se borra cuánta gente {isVideo ? 'lo vio' : 'la leyó'}. No se puede recuperar.</Confirm>
     </article>
   );

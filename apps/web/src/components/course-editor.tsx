@@ -84,7 +84,7 @@ export function CourseEditor({ course }: { course: Course }) {
         {dirty ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || uploading} disabled={!dirty} title="Ctrl + Enter" onClick={() => submit()}>Guardar cambios</Button>
       </div>
-      <LeaveDialog to={leaving} busy={uploading} name={saved.title} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={save.isPending || uploading} name={saved.title} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Se borran {course.lessons.length ? `${plural(course.lessons.length, 'video o guía', 'videos y guías')}, ` : ''}sus cifras y las respuestas de la encuesta. No se puede recuperar. Si solo quieres que no se vea, quítala de la página.</Confirm>
     </article>
   );

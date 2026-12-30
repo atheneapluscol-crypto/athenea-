@@ -1,14 +1,30 @@
-import { QueryClient } from '@tanstack/react-query';
-import { expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { inTurn, saveShown, waiting } from '@/lib/shown';
 
-const told = vi.hoisted(() => vi.fn());
-vi.mock('sonner', () => ({ toast: { error: told } }));
+/** Un servidor de verdad que guarda una lista. Con `refuse` rechaza los guardados en ese orden; con `deaf` no contesta qué tiene; y espera a `gate` para guardar. */
+let kept = '', asked = 0, refuse: boolean[] = [], deaf = false, gate = Promise.resolve();
+const got: string[] = [], server = createServer((req, res) => {
+  if (req.method === 'GET') { asked++; res.writeHead(deaf ? 503 : 200).end(JSON.stringify([...kept])); return; }
+  void text(req).then((body) => { got.push(body); void gate.then(() => { if (refuse.shift()) { res.writeHead(500).end(); return; } kept = body; res.end(); }); });
+});
+let url = '';
+beforeAll(async () => { await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; });
+afterAll(() => { server.closeAllConnections(); server.close(); });
+beforeEach(() => { kept = 'abc'; asked = 0; refuse = []; deaf = false; gate = Promise.resolve(); got.length = 0; });
 
-/** Un guardado que termina cuando se le diga. */
-const pending = () => { let done!: () => void, fail!: (why: Error) => void; const save = vi.fn(() => new Promise<void>((yes, no) => { done = yes; fail = no; })); return { save, done: () => done(), fail: (why: string) => fail(new Error(why)) }; };
-const list = () => { const client = new QueryClient(); client.setQueryData(['x'], ['a', 'b', 'c']); return { client, shown: () => client.getQueryData<string[]>(['x'])!.join('') }; };
-const started = (save: ReturnType<typeof vi.fn>) => vi.waitFor(() => expect(save).toHaveBeenCalled());
+const ask = async (init?: RequestInit) => { const res = await fetch(url, init); if (!res.ok) throw new Error('No se pudo'); return res; };
+/** La lista a la vista, como en el panel: se pregunta al abrir y cada vez que algo la da por vieja. */
+async function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), watch = new QueryObserver<string[]>(client, { queryKey: ['x'], queryFn: async () => (await ask()).json() as Promise<string[]> });
+  watch.subscribe(() => undefined); await vi.waitFor(() => expect(watch.getCurrentResult().isSuccess).toBe(true));
+  return { client, shown: () => client.getQueryData<string[]>(['x'])!.join(''), put: (change: (list: string[]) => string[]) => saveShown<string[]>(client, 'x', change, (list) => ask({ method: 'PUT', body: list.join('') })) };
+}
+const swap = ([a, b, ...rest]: string[]) => [b!, a!, ...rest], flip = (list: string[]) => list.toReversed();
 
 it('lo que se guarda de una misma cosa llega en el orden en que se hizo, aunque algo falle', async () => {
   const order: string[] = [], step = (name: string, ms: number, bad = false) => inTurn('a', async () => { await new Promise((r) => setTimeout(r, ms)); order.push(name); if (bad) throw new Error(name); });
@@ -19,29 +35,26 @@ it('lo que se guarda de una misma cosa llega en el orden en que se hizo, aunque 
   expect(waiting('a')).toBe(false);
 });
 it('se ve enseguida; dos cambios seguidos se guardan uno tras otro y se pregunta al servidor una sola vez, al final', async () => {
-  const { client, shown } = list(), ask = vi.spyOn(client, 'invalidateQueries'), one = pending(), two = pending();
-  const first = saveShown<string[]>(client, 'x', () => ['b', 'a', 'c'], one.save), second = saveShown<string[]>(client, 'x', (l) => l.toReversed(), two.save);
-  await started(one.save);
-  expect([shown(), two.save.mock.calls.length]).toEqual(['cab', 0]);
-  one.done(); await first; expect(ask).not.toHaveBeenCalled();
-  await started(two.save); two.done();
-  expect(await second).toBe(true);
-  await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
-  expect(shown()).toBe('cab');
+  let free = () => undefined as void; gate = new Promise((r) => { free = r; });
+  const { shown, put } = await open(), first = put(swap), second = put(flip);
+  await vi.waitFor(() => expect(shown()).toBe('cab'));
+  expect(kept).toBe('abc'); free();
+  expect(await Promise.all([first, second])).toEqual([true, true]);
+  await vi.waitFor(() => expect(asked).toBe(2));
+  expect([shown(), kept, ...got]).toEqual(['cab', 'cab', 'bac', 'cab']);
 });
-it('de dos cambios seguidos se deshace solo el que falló; si fallan los dos, queda como al principio aunque no se pueda volver a preguntar', async () => {
-  for (const [bad, left] of [[[true, true], 'abc'], [[true, false], 'cba'], [[false, true], 'bac']] as const) {
-    const { client, shown } = list(), saves = [pending(), pending()] as const; vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
-    const all = [saveShown<string[]>(client, 'x', ([a, b, ...rest]) => [b!, a!, ...rest], saves[0].save), saveShown<string[]>(client, 'x', (l) => l.toReversed(), saves[1].save)];
-    for (const i of [0, 1] as const) { await started(saves[i].save); if (bad[i]) saves[i].fail('no'); else saves[i].done(); await all[i]; }
-    expect(shown(), String(bad)).toBe(left);
+it('de dos cambios seguidos se deshace solo el que falló, y el otro no lo lleva encima; si no se puede volver a preguntar, queda igual de bien', async () => {
+  for (const [bad, left] of [[[true, true], 'abc'], [[true, false], 'cba'], [[false, true], 'bac']] as const) for (const quiet of [false, true]) {
+    kept = 'abc'; deaf = false; const { shown, put } = await open(); refuse = [...bad]; deaf = quiet;
+    expect(await Promise.all([put(swap), put(flip)])).toEqual(bad.map((b) => !b));
+    await new Promise((r) => setTimeout(r, 30));
+    expect([shown(), kept], `${bad} ${quiet}`).toEqual([left, left]);
   }
+  expect(toast.getHistory().at(-1)).toMatchObject({ type: 'error', title: 'No se pudo' });
 });
-it('si no se pudo, lo dice y vuelve a como estaba; lo que se movió después se respeta', async () => {
-  const { client, shown } = list(), one = pending(), saving = saveShown<string[]>(client, 'x', () => ['c'], one.save);
-  await started(one.save); one.fail('Sin conexión');
-  expect([await saving, shown(), told.mock.lastCall]).toEqual([false, 'abc', ['Sin conexión']]);
-  const two = pending(), again = saveShown<string[]>(client, 'x', () => ['c'], two.save);
-  await started(two.save); client.setQueryData(['x'], ['b']); two.fail('Otra vez');
-  expect([await again, shown()]).toEqual([false, 'b']);
+it('lo que llegó mientras tanto se respeta', async () => {
+  const { client, shown, put } = await open(); refuse = [true]; deaf = true; let free = () => undefined as void; gate = new Promise((r) => { free = r; });
+  const saving = put(flip); await vi.waitFor(() => expect(got).toHaveLength(1));
+  client.setQueryData(['x'], ['z']); free();
+  expect([await saving, shown()]).toEqual([false, 'z']);
 });

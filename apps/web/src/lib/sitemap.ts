@@ -29,7 +29,7 @@ export async function sitemapPart(name: string) {
       ...(joining(courses) ? courses.filter((c) => c.initial) : courses).flatMap((c) => [...(c.initial ? [] : [courseHome(c)]), ...c.lessons.map((l) => lessonPath(c, l))]),
     ]);
   }
-  const part = /^productos-(\d{1,3})\.xml$/.exec(name)?.[1];
+  const part = /^productos-(\d{1,2})\.xml$/.exec(name)?.[1];
   const slugs = part ? await getSlugs(Number(part)) : [];
   return slugs.length ? xml('urlset', 'url', slugs.map((slug) => `/producto/${slug}`)) : new Response(null, { status: 404 });
 }

@@ -7,7 +7,7 @@ const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 const VERSION = (process.env.BUILD_STAMP ??= Date.now().toString(36));
 
 /**
- * Aunque alguien lograra colar código en una página, no podría traerlo de otro sitio ni mandar nada afuera. YouTube: el título de un video, en el panel.
+ * El código sale solo de este dominio, y lo que piden las páginas por detrás también va solo a él. YouTube: el título de un video, en el panel.
  * Lo escrito en la página se permite porque las páginas ya vienen hechas: una clave distinta por visita obligaría a armarlas cada vez.
  */
 const DEV = process.env.NODE_ENV === 'development';
