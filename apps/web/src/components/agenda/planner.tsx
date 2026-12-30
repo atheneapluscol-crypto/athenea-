@@ -2,7 +2,7 @@
 import { LiveSessionInput, type AdminLiveSession, type Task } from '@athenea/contracts';
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast, type ExternalToast } from 'sonner';
 import { VIEWS, byTime, daysOf, isDay, rangeTitle, sessionItem, startOf, stepDay, taskItem, type Item, type Slot, type View } from '@/lib/agenda';
@@ -31,7 +31,7 @@ type Scope = { title: string; act: string; run: (following: boolean) => void; co
 
 /** El calendario del panel: las sesiones que salen en la página y los pendientes, por mes, semana o día. */
 export function Planner() {
-  const client = useQueryClient(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
+  const client = useQueryClient(), pathname = usePathname(), params = useSearchParams();
   const live = useQuery({ queryKey: ['live'], queryFn: () => api<AdminLiveSession[]>('/admin/training/live'), refetchInterval: 60_000 }), notes = useQuery({ queryKey: ['tasks'], queryFn: () => api<Task[]>('/admin/tasks'), refetchInterval: 60_000 });
   const now = useNow(), today = dayKey(now), narrow = useMedia('(width < 48rem)');
   const home = useTaste().calendar, view = VIEWS.find((v) => v === params.get('vista')) ?? home, asked = params.get('dia'), day = isDay(asked) ? asked : today;
@@ -42,7 +42,7 @@ export function Planner() {
   /** Tocar afuera cierra la tarjeta; ese mismo toque no crea nada. */
   const dismissed = useRef(0);
   const dirty = Boolean(draft) && wrote(form, draft!), hold = (then: () => void) => setLeaving(() => then);
-  useUnsavedGuard(dirty, (href) => hold(() => router.push(href)));
+  const goOn = useUnsavedGuard(dirty, (href) => hold(() => goOn(href)));
 
   const go = (change: { vista?: View; dia?: string }) => {
     const next = new URLSearchParams(window.location.search), to = { vista: view, dia: day, ...change };

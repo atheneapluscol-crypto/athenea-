@@ -28,12 +28,12 @@ export function CourseEditor({ course }: { course: Course }) {
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState<string>();
   const [uploading, setUploading] = useState(false);
-  useUnsavedGuard(dirty, setLeaving);
+  const goOn = useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => { setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); };
   const path = `/admin/training/courses/${course.id}`;
 
-  const save = useSave(({ sent }: { sent: Form; to?: string }) => api(path, { method: 'PUT', body: { ...sent, slug: course.slug } }), { done: 'Cambios guardados', refresh: ['courses', 'training-stats'], onSuccess: (_, { sent, to }) => { settle(sent, sent); if (to) router.push(to); } });
+  const save = useSave(({ sent }: { sent: Form; to?: string }) => api(path, { method: 'PUT', body: { ...sent, slug: course.slug } }), { done: 'Cambios guardados', refresh: ['courses', 'training-stats'], onSuccess: (_, { sent, to }) => { settle(sent, sent); if (to) goOn(to); } });
   const remove = useSave(() => api(path, { method: 'DELETE' }), { done: 'Capacitación eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace('/panel/capacitaciones') });
   const submit = (to?: string) => {
     if (save.isPending || uploading) return;
@@ -84,7 +84,7 @@ export function CourseEditor({ course }: { course: Course }) {
         {dirty ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || uploading} disabled={!dirty} title="Ctrl + Enter" onClick={() => submit()}>Guardar cambios</Button>
       </div>
-      <LeaveDialog to={leaving} name={saved.title} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={uploading} name={saved.title} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Se borran {course.lessons.length ? `${plural(course.lessons.length, 'video o guía', 'videos y guías')}, ` : ''}sus cifras y las respuestas de la encuesta. No se puede recuperar. Si solo quieres que no se vea, quítala de la página.</Confirm>
     </article>
   );

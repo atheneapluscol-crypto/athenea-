@@ -84,8 +84,6 @@ services:
     environment:
       <<: *api-env
       NODE_OPTIONS: "--max-old-space-size=768"
-      # Aquí nadie espera delante de una pantalla: un Excel enorme termina aunque la base esté ocupada
-      DATABASE_TIMEOUT_MS: 60000
     volumes: ["media:/media"]
     depends_on: { migrate: { condition: service_completed_successfully } }
     mem_limit: 1200m

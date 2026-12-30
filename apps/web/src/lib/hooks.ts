@@ -50,9 +50,14 @@ export function useAlive() {
 }
 
 const LOSE = 'Tienes cambios sin guardar. ¿Salir y perderlos?';
-/** Con `onLeave`, la pantalla pregunta a su manera a dónde se iba; sin él, pregunta el navegador. */
+/** El paso de Atrás o Adelante que quedó esperando la respuesta, y si ya se está dando. */
+let paused: { to: string; key: string } | undefined, going = false;
+/**
+ * Con `onLeave`, la pantalla pregunta a su manera a dónde se iba; sin él, pregunta el navegador.
+ * Devuelve cómo irse después de preguntar: si fue con Atrás, retoma ese mismo paso, sin sumarle otro al historial.
+ */
 export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void) {
-  const leave = useRef(onLeave);
+  const leave = useRef(onLeave), router = useRouter();
   useEffect(() => { leave.current = onLeave; });
   useEffect(() => {
     if (!dirty) return;
@@ -60,18 +65,25 @@ export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void
     // Los enlaces internos no recargan la página, así que se preguntan aparte
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest('a[href]');
+      if (link) paused = undefined;
       if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !e.ctrlKey && !e.metaKey && (leave.current || !window.confirm(LOSE))) { e.preventDefault(); e.stopPropagation(); leave.current?.(link.getAttribute('href')!); }
     };
     // Atrás y adelante tampoco recargan. El navegador solo deja detenerlos una vez por cada toque, así que nadie queda atrapado
     const travel = (e: NavigateEvent) => {
-      if (e.navigationType !== 'traverse' || !e.cancelable) return;
+      if (going || e.navigationType !== 'traverse' || !e.cancelable) return;
       const { pathname, search, hash } = new URL(e.destination.url);
       if (pathname === window.location.pathname || (!leave.current && window.confirm(LOSE))) return;
-      e.preventDefault(); leave.current?.(pathname + search + hash);
+      e.preventDefault(); paused = { to: pathname + search + hash, key: e.destination.key }; leave.current?.(paused.to);
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', click, true);
     window.navigation?.addEventListener('navigate', travel);
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', click, true); window.navigation?.removeEventListener('navigate', travel); };
   }, [dirty]);
+  return useCallback((to: string) => {
+    const step = paused?.to === to ? paused.key : undefined; paused = undefined;
+    if (!step || !window.navigation?.entries().some((entry) => entry.key === step)) { router.push(to); return; }
+    going = true;
+    void Promise.resolve(window.navigation.traverseTo(step).finished).catch(() => undefined).finally(() => { going = false; });
+  }, [router]);
 }

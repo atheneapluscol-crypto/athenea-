@@ -40,7 +40,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
   // Al descartar, lo que recibe archivos empieza de nuevo: si estaba subiendo uno, ya no lo trae. Mientras sube no se guarda, para no dejarlo por fuera
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState<Record<string, boolean>>({}), opening = Object.values(busy).some(Boolean), wait = (what: string) => (on: boolean) => setBusy((b) => ({ ...b, [what]: on }));
-  useUnsavedGuard(dirty, setLeaving);
+  const goOn = useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => { setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); };
   const videoId = parseVideo(form.video);
@@ -53,7 +53,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
 
   const save = useSave(({ body }: { body: object; was: Form; sent: Form; to?: string }) => api<Lesson>(lesson ? `/admin/training/lessons/${lesson.id}` : `/admin/training/courses/${course.id}/lessons`, { method: lesson ? 'PUT' : 'POST', body }), {
     done: lesson ? 'Cambios guardados' : isVideo ? 'Video agregado' : 'Guía agregada', refresh: ['courses', 'training-stats'],
-    onSuccess: (_, { was, sent, to }) => { settle(was, sent); if (to || !lesson) router.push(to ?? back); },
+    onSuccess: (_, { was, sent, to }) => { settle(was, sent); if (to || !lesson) goOn(to ?? back); },
   });
   const remove = useSave(() => api(`/admin/training/lessons/${lesson?.id}`, { method: 'DELETE' }), { done: isVideo ? 'Video eliminado' : 'Guía eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace(back) });
   const submit = (to?: string) => {
@@ -114,7 +114,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
         {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); setBusy({}); setRound(round + 1); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || opening} disabled={Boolean(lesson) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{lesson ? 'Guardar cambios' : `Agregar ${word}`}</Button>
       </div>
-      <LeaveDialog to={leaving} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={opening} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>También se borra cuánta gente {isVideo ? 'lo vio' : 'la leyó'}. No se puede recuperar.</Confirm>
     </article>
   );

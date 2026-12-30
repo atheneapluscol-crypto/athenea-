@@ -19,7 +19,7 @@ git merge-base --is-ancestor origin/main HEAD || stop 'en GitHub hay cambios que
 
 say "Probando $(git log -1 --format='%h %s')"
 # Si algo falla y se detiene, lo que siga probándose detrás también: la próxima vez usa la misma base. CodeRabbit termina y queda guardado
-logs=$(mktemp -d) web='' deps=''; trap 'for job in $web $deps; do pkill -TERM -P "$job" 2>/dev/null; kill "$job" 2>/dev/null; done; rm -rf "$logs"' EXIT
+logs=$(mktemp -d) web='' deps=''; trap 'for job in $web $deps; do pkill -TERM -P "$job" 2>/dev/null || true; kill "$job" 2>/dev/null || true; done; rm -rf "$logs"' EXIT
 check() { name=$1; shift; if "$@" > "$logs/$name" 2>&1; then say "  bien: $name"; else tail -40 "$logs/$name"; say "  MAL: $name"; return 1; fi; }
 # CodeRabbit se toma unos minutos: lee mientras lo demás se prueba
 [ "${1:-}" = --solo-probar ] || { (check revisión sh deploy/revisar.sh) & review=$!; }

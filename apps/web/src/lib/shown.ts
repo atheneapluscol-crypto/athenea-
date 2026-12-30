@@ -13,19 +13,31 @@ export function inTurn<T>(what: string, run: () => Promise<T>): Promise<T> {
 /** ¿Queda algo por guardar en esa fila? */
 export const waiting = (what: string) => lines.has(what);
 
-/** Se ve hecho enseguida y se guarda detrás. Si el servidor no pudo, lo dice y vuelve a como estaba. */
+type Step = (data: unknown) => unknown;
+/** Lo último que se sabe guardado, los cambios que aún no, y cómo se ve todo junto. */
+const plans = new WeakMap<QueryClient, Map<string, { kept: unknown; steps: Step[]; seen: unknown }>>();
+
+/** Se ve hecho enseguida y se guarda detrás. Si el servidor no pudo, lo dice y se deshace ese cambio, no los demás. */
 export async function saveShown<T>(client: QueryClient, key: string, change: (data: T) => T, save: () => Promise<unknown>): Promise<boolean> {
   await client.cancelQueries({ queryKey: [key] });
-  const before = client.getQueryData<T>([key]);
-  client.setQueryData<T>([key], (data) => data && change(data));
-  const shown = client.getQueryData<T>([key]);
-  try { await inTurn(key, save); return true; }
-  catch (error) {
+  const all = plans.get(client) ?? new Map<string, { kept: unknown; steps: Step[]; seen: unknown }>(), now = () => client.getQueryData([key]), step: Step = (data) => data && change(data as T);
+  plans.set(client, all);
+  let plan = all.get(key);
+  // Si llegó una lista nueva, desde ahí se empieza
+  if (!plan || plan.seen !== now()) all.set(key, plan = { kept: now(), steps: [], seen: now() });
+  const mine = plan, show = () => { client.setQueryData([key], mine.steps.reduce((data, next) => next(data), mine.kept)); mine.seen = now(); };
+  mine.steps.push(step); show();
+  try {
+    await inTurn(key, save);
+    mine.kept = step(mine.kept); mine.steps.splice(mine.steps.indexOf(step), 1);
+    return true;
+  } catch (error) {
     toast.error((error as Error).message);
-    // Si después se movió otra cosa, eso se respeta: la lista de verdad ya viene en camino
-    if (client.getQueryData<T>([key]) === shown) client.setQueryData<T>([key], before);
+    mine.steps.splice(mine.steps.indexOf(step), 1);
+    // Si después llegó otra lista, esa manda
+    if (now() === mine.seen) show();
     return false;
   }
   // Con otro cambio en la fila, lo que hay en el servidor todavía es lo de antes: se pregunta al terminar el último
-  finally { if (!waiting(key)) void client.invalidateQueries({ queryKey: [key] }); }
+  finally { if (!waiting(key)) { all.delete(key); void client.invalidateQueries({ queryKey: [key] }); } }
 }

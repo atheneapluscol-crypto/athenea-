@@ -40,7 +40,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [leaving, setLeaving] = useState<string>();
-  useUnsavedGuard(dirty, setLeaving);
+  const goOn = useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
   const id = category?.id;
@@ -55,7 +55,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
     if (!id) client.setQueryData<Category[]>(['categories'], (c) => c && [...c, { ...stored, published: 0, _count: { products: 0 } }]);
     settle(sent, sent);
     toast.success(id ? 'Cambios guardados' : 'Categoría creada');
-    if (to) router.push(to);
+    if (to) goOn(to);
     else if (!id) router.replace(`/panel/categorias/${stored.id}`);
   } });
   const remove = useSave(() => api(`/admin/catalog/categories/${id}`, { method: 'DELETE' }), { done: 'Categoría eliminada', refresh: REFRESH, onSuccess: () => router.replace('/panel/categorias') });
@@ -149,7 +149,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
         {dirty && id ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || uploading} disabled={Boolean(id) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{id ? 'Guardar cambios' : form.parentId ? 'Crear categoría' : 'Crear línea'}</Button>
       </div>
-      <LeaveDialog to={leaving} name={saved.name || 'Esta categoría'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
+      <LeaveDialog to={leaving} busy={uploading} name={saved.name || 'Esta categoría'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>No tiene nada dentro, así que nada más cambia.</Confirm>
     </article>
   );

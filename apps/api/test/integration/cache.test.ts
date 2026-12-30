@@ -78,10 +78,15 @@ describe('una respuesta guardada', () => {
     await c.invalidate('catalog'); slow.open('viejo'); await reading;
     expect(await c.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
     // Tampoco sin Redis, donde no hay versión que las distinga
-    const off = { get: broken, set: broken, incr: broken, zadd: broken, zrangebyscore: broken } as unknown as ConstructorParameters<typeof CacheService>[0], alone = new CacheService(off), late = gate(), old = alone.json('catalog', 'k', late.wait);
-    await new Promise((r) => setTimeout(r, 20));
-    await alone.invalidate('catalog'); late.open('viejo'); await old;
-    expect(await alone.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
+    const line = await wire(process.env.REDIS_URL!), far = createRedis(line.url);
+    try {
+      await vi.waitFor(() => far.ping());
+      line.cut();
+      const alone = new CacheService(far), late = gate(), load = vi.fn(late.wait), old = alone.json('catalog', 'k', load);
+      await vi.waitFor(() => expect(load).toHaveBeenCalled(), { timeout: 3_000 });
+      await alone.invalidate('catalog'); late.open('viejo'); await old;
+      expect(await alone.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
+    } finally { far.disconnect(); line.close(); }
   });
   it('no guarda errores', async () => {
     const c = cache();

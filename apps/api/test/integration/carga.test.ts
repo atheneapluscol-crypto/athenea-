@@ -8,7 +8,7 @@ import { startApp, type Harness } from './harness.js';
 
 let h: Harness;
 // Con la paciencia del proceso de tareas, que es quien aplica las cargas
-beforeAll(async () => { process.env.DATABASE_TIMEOUT_MS = '60000'; h = await startApp(); });
+beforeAll(async () => { process.env.DATABASE_TIMEOUT_MS = '120000'; h = await startApp(); });
 afterAll(() => h.app.close());
 beforeEach(() => h.reset());
 

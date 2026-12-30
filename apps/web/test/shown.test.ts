@@ -29,6 +29,14 @@ it('se ve enseguida; dos cambios seguidos se guardan uno tras otro y se pregunta
   await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
   expect(shown()).toBe('cab');
 });
+it('de dos cambios seguidos se deshace solo el que falló; si fallan los dos, queda como al principio aunque no se pueda volver a preguntar', async () => {
+  for (const [bad, left] of [[[true, true], 'abc'], [[true, false], 'cba'], [[false, true], 'bac']] as const) {
+    const { client, shown } = list(), saves = [pending(), pending()] as const; vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const all = [saveShown<string[]>(client, 'x', ([a, b, ...rest]) => [b!, a!, ...rest], saves[0].save), saveShown<string[]>(client, 'x', (l) => l.toReversed(), saves[1].save)];
+    for (const i of [0, 1] as const) { await started(saves[i].save); if (bad[i]) saves[i].fail('no'); else saves[i].done(); await all[i]; }
+    expect(shown(), String(bad)).toBe(left);
+  }
+});
 it('si no se pudo, lo dice y vuelve a como estaba; lo que se movió después se respeta', async () => {
   const { client, shown } = list(), one = pending(), saving = saveShown<string[]>(client, 'x', () => ['c'], one.save);
   await started(one.save); one.fail('Sin conexión');

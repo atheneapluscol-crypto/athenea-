@@ -66,7 +66,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   const [seen, setSeen] = useState(product?.updatedAt);
   const me = useMe().data, there = useThere(`/panel/productos/${id}`, me?.id), taken = useTaken(me?.id);
   const [uploading, setUploading] = useState(false);
-  useUnsavedGuard(dirty, setLeaving);
+  const goOn = useUnsavedGuard(dirty, setLeaving);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
   // Sin revisar, sin foto, sin precio y los borradores son colas: al resolver uno se pasa al siguiente
@@ -94,7 +94,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
       if (settle(was, kept, (written) => rebase(sent, { ...written, status: sent.status }, kept))) setRound((n) => n + 1);
       setSeen(stored.updatedAt);
       toast.success(sent.status === 'ARCHIVED' && saved.status !== 'ARCHIVED' ? 'Producto archivado' : sent.status === 'ACTIVE' && saved.status !== 'ACTIVE' ? 'Producto publicado' : 'Cambios guardados');
-      if (to) router.push(to);
+      if (to) goOn(to);
       else if (queue && sent.status !== 'DRAFT') advance();
       else if (!id) router.replace(href(stored.id));
     } },
@@ -213,7 +213,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
         <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending || uploading || (reviewing && review.isPending)} disabled={gone || (!draft && !dirty && !reviewing)} title="Ctrl + Enter" onClick={go}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : reviewing ? (next ? 'Revisado y seguir' : 'Marcar revisado') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
       </div>
 
-      <LeaveDialog to={leaving} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
+      <LeaveDialog to={leaving} busy={uploading} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
   );

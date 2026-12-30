@@ -13,8 +13,7 @@ in_map() { get "$site/sitemap/$1.xml" | grep -o '<loc>[^<]*' | sed 's#<loc>https
   printf '%s\n' '/buscar?q=netflix' '/buscar?q=tv' '/buscar?q=nada+parecido' /icon.png /brand/wordmark.svg
   get "$site/catalogo" | grep -oE '/(_next/static|media/img)/[^" ,]*\.(js|css|woff2|avif|webp)' | sort -u | head -25
 } | sort -u > "$tmp/vistas"
-# De a 30 por segundo: nginx le pone tope a quien pide más páginas que eso desde una misma dirección
-round() { sed "s#.*#url = \"$site&\"\noutput = /dev/null#" "$tmp/vistas" | get --rate 1800/m --compressed -K - -w '%{time_total} %{response_code} %{url_effective}\n' | awk -v s="$site" '{ sub(s, "", $3); printf "%d %s %s\n", $1 * 1000 + 0.5, $2, $3 }' | sort -n; }
+round() { sed "s#.*#url = \"$site&\"\noutput = /dev/null#" "$tmp/vistas" | get --compressed -K - -w '%{time_total} %{response_code} %{url_effective}\n' | awk -v s="$site" '{ sub(s, "", $3); printf "%d %s %s\n", $1 * 1000 + 0.5, $2, $3 }' | sort -n; }
 # La segunda vuelta, cuando nginx ya soltó lo de la primera: lo que tarda la web, no lo que él guarda un segundo
 round > "$tmp/1"; sleep 2; round > "$tmp/2"
 sum() { awk '{ t[NR] = $1; u = $3 } END { printf "la mitad en %d ms, la peor %d ms (%s)", t[int((NR + 1) / 2)], t[NR], u }' "$1"; }

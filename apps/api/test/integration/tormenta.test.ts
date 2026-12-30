@@ -94,9 +94,10 @@ it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () =>
   const statuses = new Set<number>(), crowd = Promise.all(Array.from({ length: 20 }, async () => { while (on) { statuses.add((await h.call('GET', `/catalog/products/${product.slug}`)).status); looks++; } }));
   // Si la base tarda más de un segundo, a propósito se entrega la última respuesta buena: en un equipo ahogado se mira otra vez
   const look = async () => {
-    for (;;) {
-      const start = performance.now(), both = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]);
-      if (performance.now() - start < 990) return both;
+    for (const waits: number[] = []; ;) {
+      const start = performance.now(), both = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]), ms = performance.now() - start;
+      if (ms < 990) return both;
+      if (waits.push(Math.round(ms)) > 15) throw new Error(`Siempre tarda, y no debería: ${waits.join(', ')} ms`);
     }
   };
   try {
