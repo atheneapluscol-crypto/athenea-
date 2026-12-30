@@ -52,6 +52,12 @@ it('de dos cambios seguidos se deshace solo el que falló, y el otro no lo lleva
   }
   expect(toast.getHistory().at(-1)).toMatchObject({ type: 'error', title: 'No se pudo' });
 });
+it('si a mitad de un guardado llega la lista de antes, el siguiente cambio no deshace el primero', async () => {
+  let free = () => undefined as void; gate = new Promise((r) => { free = r; });
+  const { client, shown, put } = await open(), first = put(swap); await vi.waitFor(() => expect(got).toHaveLength(1));
+  client.setQueryData(['x'], [...'abc']); const second = put(flip); await vi.waitFor(() => expect(shown()).toBe('cab')); free();
+  expect([await first, await second, kept]).toEqual([true, true, 'cab']);
+});
 it('lo que llegó mientras tanto se respeta', async () => {
   const { client, shown, put } = await open(); refuse = [true]; deaf = true; let free = () => undefined as void; gate = new Promise((r) => { free = r; });
   const saving = put(flip); await vi.waitFor(() => expect(got).toHaveLength(1));

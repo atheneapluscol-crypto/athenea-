@@ -81,7 +81,7 @@ describe('personas', () => {
     expect((await h.db.user.findFirstOrThrow({ where: { role: 'OWNER' } })).codeStart).toBe(CODE.slice(0, 4));
     // Y si otra persona ya empieza igual, entra lo mismo
     await h.db.user.updateMany({ where: { role: 'OWNER' }, data: { codeStart: null } }); await h.db.user.updateMany({ where: { name: 'Ana' }, data: { codeStart: CODE.slice(0, 4) } });
-    expect((await enter(CODE)).user.name).toBe('Admin');
+    expect((await Promise.all([enter(CODE), enter(CODE)])).map((r) => [r.status, r.user.name])).toEqual([[200, 'Admin'], [200, 'Admin']]);
   });
   it('la foto de los demás se ve con sesión, y sin ella no', async () => {
     const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300)]).toString('base64');

@@ -25,10 +25,11 @@ export async function saveShown<T>(client: QueryClient, key: string, change: (da
   await client.cancelQueries({ queryKey: [key] });
   const all = plans.get(client) ?? new Map<string, { kept: unknown; steps: Step[]; seen: unknown }>(), now = () => client.getQueryData([key]), step: Step = (data) => data && change(data as T);
   plans.set(client, all);
-  let plan = all.get(key);
-  // Si llegó una lista nueva, desde ahí se empieza
-  if (!plan || plan.seen !== now()) all.set(key, plan = { kept: now(), steps: [], seen: now() });
-  const mine = plan, show = () => { client.setQueryData([key], mine.steps.reduce((data, next) => next(data), mine.kept)); mine.seen = now(); };
+  const mine = all.get(key) ?? { kept: now(), steps: [], seen: now() };
+  all.set(key, mine);
+  // Si llegó una lista nueva, desde ahí se sigue, con lo que aún se está guardando encima: pudo salir antes de que eso llegara
+  if (mine.seen !== now()) mine.kept = now();
+  const show = () => { client.setQueryData([key], mine.steps.reduce((data, next) => next(data), mine.kept)); mine.seen = now(); };
   mine.steps.push(step); show();
   try {
     await inTurn(key, () => save(step(mine.kept) as T));

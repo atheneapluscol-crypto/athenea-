@@ -97,7 +97,8 @@ test('el botón de instalar sale donde se puede, y en iPhone explica cómo', asy
   await iphone.getByRole('button', { name: 'Cerrar' }).click();
   await expect(iphone.getByText('Agregar a inicio')).toBeHidden();
   // Su pantalla de arranque se dibuja del tamaño exacto del teléfono
-  const size = await iphone.waitForFunction(async () => { const link = document.querySelector<HTMLLinkElement>('link[rel=apple-touch-startup-image]'); if (!link) return null; const i = new Image(); i.src = link.href; await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
-  expect(await size.jsonValue()).toEqual(await iphone.evaluate(() => [screen.width, screen.height].sort((a, b) => a - b).map((side) => side * devicePixelRatio)));
+  const drawn = iphone.locator('link[rel=apple-touch-startup-image]').first();
+  await drawn.waitFor({ state: 'attached' });
+  expect(await drawn.evaluate(async (link: HTMLLinkElement) => { const i = new Image(); i.src = link.href; await i.decode(); return [i.naturalWidth, i.naturalHeight]; })).toEqual(await iphone.evaluate(() => [screen.width, screen.height].sort((a, b) => a - b).map((side) => side * devicePixelRatio)));
   await iphone.context().close();
 });

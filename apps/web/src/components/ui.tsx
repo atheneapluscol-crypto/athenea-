@@ -91,6 +91,7 @@ export function Search({ value, onSearch, placeholder, className }: { value: str
   useEffect(() => { latest.current = onSearch; });
   /** Lo que se pidió desde aquí y todavía no vuelve. Lo demás que llegue viene de otra parte, como el botón de atrás, y se muestra. */
   const asked = useRef<string[]>([]);
+  useEffect(() => { const back = () => { asked.current = []; }; window.addEventListener('popstate', back); return () => window.removeEventListener('popstate', back); }, []);
   useEffect(() => { const at = asked.current.indexOf(value); asked.current = asked.current.slice(at + 1); if (at < 0) { asked.current = []; setText(value); } }, [value]);
   useEffect(() => {
     if (text.trim() === value) return;

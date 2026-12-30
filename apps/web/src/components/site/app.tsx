@@ -11,7 +11,7 @@ const network = (heard: () => void) => { addEventListener('online', heard); addE
 
 /** Enciende `sw.js` y, sin internet, lo dice. */
 export function AppShell() {
-  const path = usePathname(), first = useRef(true);
+  const path = usePathname(), seen = useRef(0);
   const online = useSyncExternalStore(network, () => navigator.onLine, () => true);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
@@ -20,11 +20,11 @@ export function AppShell() {
     const wait = setTimeout(() => { if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true }); }, 1000);
     return () => { clearTimeout(wait); removeEventListener('load', start); };
   }, []);
-  // Instalada, lo que se visita queda para cuando no haya internet
+  // Instalada, lo que se visita queda para cuando no haya internet. `sw.js` guarda las últimas 60: las de siempre se renuevan antes de quedar de últimas
   useEffect(() => {
     if (!('serviceWorker' in navigator) || !isApp() || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const pages = [...(first.current ? ALWAYS : []), path + location.search];
-    const wait = setTimeout(() => { first.current = false; void navigator.serviceWorker.ready.then((sw) => sw.active?.postMessage({ keep: pages })); }, 2500);
+    const pages = [...(seen.current % 40 ? [] : ALWAYS), path + location.search];
+    const wait = setTimeout(() => { seen.current++; void navigator.serviceWorker.ready.then((sw) => sw.active?.postMessage({ keep: pages })); }, 2500);
     return () => clearTimeout(wait);
   }, [path]);
   return <p role="status" data-on={!online} className="offline pointer-events-none fixed inset-x-0 bottom-(--tabs) z-20 mx-auto mb-3 flex w-fit items-center gap-2 rounded-full bg-ink py-2.5 pr-5 pl-4 text-sm font-medium text-white">{online ? null : <><IconWifiOff size={20} aria-hidden className="text-cyan" />Sin internet: ves lo último guardado</>}</p>;

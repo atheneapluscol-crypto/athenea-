@@ -93,11 +93,11 @@ it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () =>
   let on = true, looks = 0;
   const statuses = new Set<number>(), crowd = Promise.all(Array.from({ length: 20 }, async () => { while (on) { statuses.add((await h.call('GET', `/catalog/products/${product.slug}`)).status); looks++; } }));
   // Si la base tarda más de un segundo, a propósito se entrega la última respuesta buena: en un equipo ahogado se mira otra vez
-  const look = async () => {
+  const look = async (path: string) => {
     for (const waits: number[] = []; ;) {
-      const start = performance.now(), both = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]), ms = performance.now() - start;
-      expect(both.map((r) => r.status)).toEqual([200, 200]);
-      if (ms < 990) return both;
+      const start = performance.now(), res = await h.call('GET', path), ms = performance.now() - start;
+      expect(res.status).toBe(200);
+      if (ms < 990) return res;
       if (waits.push(Math.round(ms)) > 15) throw new Error(`Siempre tarda, y no debería: ${waits.join(', ')} ms`);
     }
   };
@@ -105,7 +105,7 @@ it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () =>
     for (let i = 1; i <= 25; i++) {
       const saved = await h.call('PUT', `/admin/catalog/products/${product.id}`, { ...admin, body: { name: `VERSION ${i}`, categoryId: category.id, variants: [{ label: 'x', price: i }] } });
       expect([saved.status, saved.body.name], JSON.stringify(saved.body)).toEqual([200, `VERSION ${i}`]);
-      const [one, list] = await look();
+      const [one, list] = await Promise.all([look(`/catalog/products/${product.slug}`), look('/catalog/products')]);
       expect([one.body.name, one.body.minPrice, list.body.items[0].name]).toEqual([`VERSION ${i}`, i, `VERSION ${i}`]);
     }
   } finally { on = false; await crowd; }

@@ -24,12 +24,10 @@ export class AuthService {
     for (const one of known) if (await matches(one.passwordHash, code)) { user = one; break; }
     if (!user) throw new UnauthorizedException('Código incorrecto');
     const { id, passwordHash, codeStart } = user;
-    return { user: asUser(user), token: await this.db.$transaction(async (tx) => {
-      await this.still(tx, id, passwordHash);
-      // Si otra persona ya empieza igual, se queda sin anotar: entra lo mismo, solo que buscándola entre las que no lo tienen
-      if (!codeStart && !await tx.user.count({ where: { codeStart: startOf(code) } })) await tx.user.update({ where: { id }, data: { codeStart: startOf(code) } });
-      return this.openSession(tx, id);
-    }) };
+    const token = await this.db.$transaction(async (tx) => { await this.still(tx, id, passwordHash); return this.openSession(tx, id); });
+    // Aparte, para que no impida entrar: si otra persona ya empieza igual, se queda sin anotar y se la busca entre las que no lo tienen
+    if (!codeStart) await this.db.user.updateMany({ where: { id, passwordHash }, data: { codeStart: startOf(code) } }).catch(() => undefined);
+    return { user: asUser(user), token };
   }
 
   async resolve(token: string): Promise<SessionUser | undefined> {

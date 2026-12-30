@@ -81,7 +81,9 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   }
   async function copyAndOpen(channel: Channel, text: string) {
     // Llegar al chat sin el mensaje no sirve: si el navegador no deja copiarlo, se dice, y el segundo toque sí abre
-    if (!byHand && !await navigator.clipboard?.writeText(text).then(() => true, () => false)) { setByHand(true); return; }
+    const copied = byHand || await navigator.clipboard?.writeText(text).then(() => true, () => false);
+    if (!isShown(dialog.current!) || latest.current !== asked) return;
+    if (!copied) { setByHand(true); return; }
     close();
     const tab = window.open(channelUrl(channel), '_blank');
     if (tab) tab.opener = null; else window.location.assign(channelUrl(channel));

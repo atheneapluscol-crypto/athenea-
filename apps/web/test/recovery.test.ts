@@ -28,14 +28,16 @@ describe('cuando la página se cae en el navegador', () => {
   });
   it('anota el fallo, solo desde el propio sitio y con tope', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const send = (site: string, body = failure(new TypeError('se cayó'), '/capacitaciones'), length = String(Buffer.byteLength(body))) =>
-      POST(new Request('http://x/fallo', { method: 'POST', headers: { 'sec-fetch-site': site, ...(length && { 'content-length': length }) }, body }));
-    expect((await send('cross-site')).status).toBe(404);
+    const send = async (site: string, body = failure(new TypeError('se cayó'), '/capacitaciones'), length = String(Buffer.byteLength(body))) => {
+      const request = new Request('http://x/fallo', { method: 'POST', headers: { 'sec-fetch-site': site, ...(length && { 'content-length': length }) }, body });
+      return [(await POST(request)).status, request.bodyUsed];
+    };
+    expect(await send('cross-site')).toEqual([404, false]);
     // Sin decir cuánto pesa, o pesando de más, ni se lee
-    expect((await send('same-origin', undefined, '')).status).toBe(404);
-    expect((await send('same-origin', undefined, '8001')).status).toBe(404);
+    expect(await send('same-origin', undefined, '')).toEqual([404, false]);
+    expect(await send('same-origin', undefined, '8001')).toEqual([404, false]);
     expect(log).not.toHaveBeenCalled();
-    for (let i = 0; i < 40; i++) expect((await send('same-origin')).status).toBe(204);
+    for (let i = 0; i < 40; i++) expect(await send('same-origin')).toEqual([204, i < 30]);
     expect(log).toHaveBeenCalledTimes(30);
     expect(log.mock.calls[0]![1]).toContain('TypeError: se cayó');
   });
