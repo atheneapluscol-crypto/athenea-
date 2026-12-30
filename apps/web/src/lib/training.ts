@@ -10,8 +10,8 @@ export function courseMeta(lessons: Pick<LessonCard, 'kind' | 'durationSeconds'>
 }
 
 /** "Video, 3 min" */
-export const lessonMeta = (l: Pick<LessonCard, 'kind' | 'hasDocument' | 'durationSeconds'>) =>
-  [l.kind === 'video' ? 'Video' : l.hasDocument ? 'Guía en PDF' : 'Guía', l.durationSeconds > 0 && duration(l.durationSeconds)].filter(Boolean).join(', ');
+export const lessonMeta = (l: Pick<LessonCard, 'kind' | 'hasDocument' | 'durationSeconds'> & Partial<Pick<LessonCard, 'guide'>>) =>
+  [l.kind === 'video' ? 'Video' : l.guide ? 'Guía interactiva' : l.hasDocument ? 'Guía en PDF' : 'Guía', l.durationSeconds > 0 && duration(l.durationSeconds)].filter(Boolean).join(', ');
 
 export const lessonPath = (course: Pick<CourseCard, 'slug'>, lesson: Pick<LessonCard, 'id'>) => `/capacitaciones/${course.slug}/${lesson.id}`;
 

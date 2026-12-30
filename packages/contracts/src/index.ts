@@ -174,7 +174,7 @@ export interface SurveyResults { total: number; questions: Record<string, { coun
 export const VideoId = z.union([z.uuid(), z.string().regex(/^[\w-]{11}$/)]);
 /** Una lección con video es un video; sin él, es una guía: un PDF, un texto o ambos. */
 export type LessonKind = 'video' | 'guide';
-export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean }
+export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean; /** Su guía interactiva, si lleva una (`apps/web/src/guides`). */ guide: string | null }
 export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; initial: boolean; lessons: LessonCard[] }
 /** Lo de la tarjeta y las preguntas del final. */
 export interface CourseDetail extends CourseCard { survey: SurveyQuestion[] }
@@ -183,6 +183,8 @@ export const LessonInput = z.object({
   title: text(160), summary: optionalText(1000), body: optionalText(50_000),
   videoId: VideoId.nullish().transform((v) => v ?? null), documentUrl: optionalUrl,
   durationSeconds: z.number().int().min(0).max(86_400).default(0),
+  /** Su guía interactiva. Si no viene, queda la que había. */
+  guide: z.string().regex(/^[a-z-]{1,40}$/, 'Esa guía no existe').nullish(),
   /** Lo que se dice en el video. Si no viene, queda la que había. */
   transcript: clean().max(100_000, 'La transcripción es demasiado larga').nullish().transform((raw, ctx) => {
     if (!raw) return raw === undefined ? undefined : null;
@@ -237,7 +239,7 @@ export interface ReferralReceipt { code: string; already: boolean; message: stri
  */
 export const JOIN_QUESTIONS = [
   { id: 'ganancia', text: 'Vendes una cuenta de streaming. ¿De dónde sale tu ganancia?', options: ['De lo que cobro de más', 'De la comisión del viernes', 'De un sueldo fijo'], right: 0, why: 'En servicios digitales cobras tú primero: te quedas con la diferencia y nos envías el valor base.' },
-  { id: 'pago', text: 'Vendes un plan de internet. ¿Cuándo te pagamos la comisión?', options: ['El mismo día', 'El viernes siguiente', 'A fin de mes'], right: 1, why: 'Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.' },
+  { id: 'pago', text: 'Vendes un plan de internet. ¿Cuándo te pagamos la comisión?', options: ['El mismo día', 'El viernes de la semana siguiente', 'A fin de mes'], right: 1, why: 'Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.' },
   { id: 'credito', text: 'Tu cliente quiere un crédito. ¿Qué le cobras por adelantado?', options: ['El estudio', 'Un porcentaje', 'Nada'], right: 2, why: 'Nunca se cobra nada por adelantado en un crédito: eso es fraude. Tu ganancia es la comisión que te paga ATHENEA+.' },
 ] as const;
 const pickOne = (i: 0 | 1 | 2) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');

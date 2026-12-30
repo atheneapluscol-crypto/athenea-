@@ -66,6 +66,22 @@ test('en borrador nadie la ve; al publicarla aparece', async ({ page }) => {
   await until(async () => { await page.goto(`${SITIO}/capacitaciones`); await expect(page.locator(`a[href^="/capacitaciones/${slug}"]`).first()).toBeVisible({ timeout: 1000 }); });
 });
 
+test('una guía interactiva reemplaza la escrita, y al quitarla vuelve', async ({ page }) => {
+  await entrar(page);
+  await page.goto(`${PANEL}/panel/capacitaciones/${id}`);
+  await page.getByRole('link', { name: /Antes de cerrar/ }).click();
+  await expect(page.getByLabel('Título de la guía')).toHaveValue('Antes de cerrar');
+  const at = page.url().split('/').at(-1)!, visit = await page.context().newPage(), shown = (interactive: boolean) => until(async () => { await visit.goto(`${SITIO}/capacitaciones/${slug}/${at}`); await expect(visit.getByRole('button', { name: 'Empezar', exact: true })).toHaveCount(interactive ? 1 : 0, { timeout: 1000 }); });
+  await visit.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
+  const choose = async (to: string) => { await page.getByRole('button', { name: /Guía interactiva/ }).click(); await page.getByRole('option', { name: to }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await saved(page, 'Cambios guardados'); };
+  await choose('Vender viajes y turismo');
+  await shown(true);
+  await choose('Ninguna');
+  await shown(false);
+  await expect(visit.getByText('Pregunta el nombre y qué necesita.')).toBeVisible();
+  await visit.close();
+});
+
 test('alguien lee la guía, ve el video, termina y responde la encuesta', async ({ page }) => {
   const bad = quejas(page);
   await page.goto(`${SITIO}/capacitaciones/${slug}`);
@@ -168,8 +184,8 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   const pick = (question: string, option: string) => visit.getByRole('group', { name: question }).getByRole('button', { name: option }).click();
   await pick('cuenta de streaming', 'De lo que cobro de más'); await pick('plan de internet', 'A fin de mes'); await pick('un crédito', 'Nada');
   // Fallar no detiene a nadie: se le explica, y cuenta lo primero que respondió
-  await expect(visit.getByText('Es otra: el viernes siguiente.')).toBeVisible();
-  await visit.getByRole('button', { name: 'El viernes siguiente' }).click({ force: true });
+  await expect(visit.getByText('Es otra: el viernes de la semana siguiente.')).toBeVisible();
+  await visit.getByRole('button', { name: 'El viernes de la semana siguiente' }).click({ force: true });
   await expect(visit.getByRole('button', { name: 'A fin de mes' })).toHaveAttribute('aria-pressed', 'true');
   await visit.getByRole('textbox', { name: 'Nombre completo' }).fill(who);
   await visit.getByRole('textbox', { name: 'WhatsApp' }).fill(`315 ${number}`);

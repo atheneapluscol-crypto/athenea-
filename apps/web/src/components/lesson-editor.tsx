@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { GUIDES } from '@/guides';
 import { api } from '@/lib/api';
 import { useDraft } from '@/lib/draft';
 import { plural } from '@/lib/format';
@@ -15,6 +16,7 @@ import { autoplay, lessonPath, parseVideo, videoLink } from '@/lib/training';
 import type { Course, Lesson } from '@/lib/types';
 import { useStats } from './course-parts';
 import { LeaveDialog, useSubmitKey } from './leave';
+import { Picker } from './picker';
 import { Leaf, usePdf } from './site/pdf';
 import { Sheets } from './site/pieces';
 import { Prose, Steps } from './site/prose';
@@ -23,9 +25,10 @@ import { uploadFile } from './upload';
 
 export const NEW = { 'nuevo-video': 'video', 'nueva-guia': 'guide' } as const satisfies Record<string, LessonKind>;
 const WORD = { video: 'video', guide: 'guía' } as const;
-interface Form { title: string; summary: string; body: string; video: string; documentUrl: string; minutes: string; transcript: string; resources: { title: string; url: string }[] }
-const from = (l?: Lesson): Form => ({ title: l?.title ?? '', summary: l?.summary ?? '', body: l?.body ?? '', video: videoLink(l?.videoId ?? null), documentUrl: l?.documentUrl ?? '', minutes: l?.durationSeconds ? String(Math.round(l.durationSeconds / 60)) : '', transcript: l?.transcript ?? '', resources: l?.resources ?? [] });
-const PAGE_MINUTES = 1.5, WORDS_MINUTE = 200;
+interface Form { title: string; summary: string; body: string; video: string; documentUrl: string; guide: string; minutes: string; transcript: string; resources: { title: string; url: string }[] }
+const from = (l?: Lesson): Form => ({ title: l?.title ?? '', summary: l?.summary ?? '', body: l?.body ?? '', video: videoLink(l?.videoId ?? null), documentUrl: l?.documentUrl ?? '', guide: l?.guide ?? '', minutes: l?.durationSeconds ? String(Math.round(l.durationSeconds / 60)) : '', transcript: l?.transcript ?? '', resources: l?.resources ?? [] });
+const PAGE_MINUTES = 1.5, WORDS_MINUTE = 200, GUIDE_MINUTES = '3';
+const GUIDE_OPTIONS = [{ value: '', label: 'Ninguna' }, ...Object.entries(GUIDES).map(([value, { title: label }]) => ({ value, label }))];
 
 export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?: Lesson; kind: LessonKind }) {
   const router = useRouter(), isVideo = kind === 'video', word = WORD[kind], back = `/panel/capacitaciones/${course.id}`;
@@ -60,12 +63,12 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
     if (save.isPending || opening) return;
     // Lo pegado de YouTube o escrito a la carrera queda como se guarda: una frase por renglón
     const sent = { ...form, transcript: transcriptText(transcriptLines(form.transcript)) || form.transcript.trim(), resources: form.resources.filter((r) => r.title.trim() || r.url.trim()) }, documentUrl = form.documentUrl.trim() || null, found: Record<string, string> = {};
-    const body = { title: form.title, summary: form.summary, body: form.body, videoId: isVideo ? videoId : null, documentUrl, durationSeconds: (Number(form.minutes) || 0) * 60, transcript: isVideo ? sent.transcript : null, resources: sent.resources };
+    const body = { title: form.title, summary: form.summary, body: form.body, videoId: isVideo ? videoId : null, documentUrl, guide: form.guide || null, durationSeconds: (Number(form.minutes) || 0) * 60, transcript: isVideo ? sent.transcript : null, resources: sent.resources };
     const result = LessonInput.safeParse(body);
     if (!result.success) for (const issue of result.error.issues) found[issue.path[0] === 'resources' ? 'resources' : String(issue.path[0])] ??= issue.path[0] === 'resources' ? 'Cada material necesita un nombre y un enlace completo, que empiece por https://' : issue.message;
     if (!form.title.trim()) found.title = `Escribe el título ${isVideo ? 'del video' : 'de la guía'}`;
     if (isVideo && !videoId) found.videoId = form.video.trim() ? 'No se reconoce el video. Pega el enlace de YouTube o de Bunny.' : 'Pega el enlace del video';
-    if (!isVideo && !documentUrl && !form.body.trim()) found.documentUrl = 'Sube el PDF o escribe la guía abajo';
+    if (!isVideo && !documentUrl && !form.guide && !form.body.trim()) found.documentUrl = 'Escoge una guía interactiva, sube el PDF o escríbela abajo';
     setErrors(found);
     if (Object.keys(found).length) {
       toast.error(Object.values(found)[0]!);
@@ -103,7 +106,12 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
           </div>
         </div>
 
-        <Written label={isVideo ? 'Notas del video' : 'Guía escrita'} hint={isVideo ? 'Se leen debajo del video. Opcional.' : 'Sirve sola o junto al PDF.'} value={form.body} steps={!isVideo && !form.documentUrl.trim()} onChange={(body) => patch({ body, ...(errors.documentUrl ? { documentUrl: form.documentUrl } : {}) })} />
+        <section>
+          <h2 className="text-base">Guía interactiva</h2>
+          <p className="mt-0.5 mb-2 max-w-[70ch] text-muted">{isVideo ? 'Aparece debajo del video, para practicar lo que se vio. Opcional.' : 'En la página se ve esta en lugar del PDF y de la guía escrita. Los dos quedan guardados por si la quitas.'}</p>
+          <Picker label="Guía interactiva" value={form.guide} options={GUIDE_OPTIONS} onChange={(guide) => { patch({ guide, ...(guide && !isVideo ? { minutes: GUIDE_MINUTES } : {}) }); if (guide && !isVideo) setAuto(false); setErrors((e) => without(e, { documentUrl: '' })); }} className="w-full max-w-md" />
+        </section>
+        <Written label={isVideo ? 'Notas del video' : 'Guía escrita'} hint={isVideo ? 'Se leen debajo del video. Opcional.' : form.guide ? 'Se guarda, pero no se ve mientras haya una guía interactiva.' : 'Sirve sola o junto al PDF.'} value={form.body} steps={!isVideo && !form.documentUrl.trim()} onChange={(body) => patch({ body, ...(errors.documentUrl ? { documentUrl: form.documentUrl } : {}) })} />
         {isVideo ? <Spoken key={round} value={form.transcript} error={errors.transcript} onChange={(transcript) => patch({ transcript })} onOpening={wait('subtítulos')} /> : null}
         <Materials key={`material-${round}`} onBusy={wait('material')} value={form.resources} error={errors.resources} onChange={(resources) => patch({ resources })} />
         {lesson ? <div className="border-t border-line pt-5"><Button variant="ghost" className="-ml-3 hover:text-bad" onClick={() => setDeleting(true)}><IconTrash size={16} aria-hidden />Eliminar {word}</Button></div> : null}

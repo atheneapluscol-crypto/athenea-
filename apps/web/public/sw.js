@@ -6,7 +6,7 @@
 const BASE = 'base-1', PAGES = 'paginas-2', FILES = 'archivos-1', LIMIT = { [PAGES]: 60, [FILES]: 500 };
 const OFFLINE = '/app/sin-conexion.html';
 /** Con su nombre cambia su contenido: si ya está, es ese. Lo demás se muestra y se pregunta detrás si cambió. */
-const FIXED = /^\/(_next\/static|media\/img)\//, FILE = /^\/(_next\/static|media\/img|figuras|brand|app)\//, OURS = /^\/(panel|api|version|fallo|actualizar)(\/|$)/;
+const FIXED = /^\/(_next\/static|media\/img)\//, FILE = /^\/(_next\/static|media\/img|figuras|guias|brand|app)\//, OURS = /^\/(panel|api|version|fallo|actualizar)(\/|$)/;
 
 self.addEventListener('install', (event) => {
   // Donde se puede, el navegador ni siquiera despierta esta pieza para lo que no atiende

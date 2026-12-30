@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { plain } from '@/lib/copy';
+import { startAt } from '@/lib/guide';
 import { morph } from '@/lib/morph';
 import { mark, pass, ready, useKept, useMember, usePlayback } from '@/lib/progress';
 import { autoplay, lessonMeta, lessonPath, posterUrl } from '@/lib/training';
@@ -37,7 +38,7 @@ export function NextStep({ course, lesson }: { course: CourseCard; lesson: Lesso
   );
 }
 
-const useAbout = (course: CourseCard, lesson: LessonCard) => ({ trail: !useMember() && course.initial ? [{ href: '/unirme', label: 'Únete a ATHENEA+' }] : [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
+export const useAbout = (course: CourseCard, lesson: LessonCard) => ({ trail: !useMember() && course.initial ? [{ href: '/unirme', label: 'Únete a ATHENEA+' }] : [{ href: '/capacitaciones', label: 'Capacitaciones' }, { href: `/capacitaciones/${course.slug}`, label: course.title }], title: lesson.title, text: lesson.summary ? plain(lesson.summary) : null });
 
 /**
  * Hasta que alguien le da reproducir solo hay una imagen: abre rápido y no se ven los controles de YouTube.
@@ -67,9 +68,11 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   // YouTube responde una imagen diminuta cuando no guardó la portada grande
   const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
   const play = () => { mark(lesson.id); morph(() => setPlaying(true)); };
-  // Lo tocaron antes de que la página despertara (`EARLY`)
+  // Lo tocaron antes de que la página despertara (`EARLY`), o vienen de una guía a ver un momento: se le pide apenas el reproductor abre
+  const from = useRef(0);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- solo al despertar
-  useEffect(() => { if (document.querySelector('[data-play="tocado"]')) play(); }, []);
+  useEffect(() => { from.current = startAt(location.hash); if (from.current || document.querySelector('[data-play="tocado"]')) play(); }, []);
+  useEffect(() => { if (playing && url && from.current) { sound(from.current); go(from.current); from.current = 0; } }, [playing, url, go]);
   const wrong = playing && failed, read = playing && Boolean(url) && lines.length > 0;
   // Con transcripción el video sube hasta arriba: así caben los dos en la pantalla. De una vez, dentro del cambio de pantalla: deslizándose,
   // el navegador a veces lo dejaba a medias cuando la lista también se movía

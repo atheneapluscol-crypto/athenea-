@@ -43,7 +43,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const referral = { referrerName: 'Ana', referrerPhone: '3001112233', name: 'Luis', phone: '3102223344', city: 'Cali', note: 'n', consent: true };
   await post('/referrals', referral);
   const referralId = (await h.db.referral.findFirstOrThrow()).id;
-  const applicant = { name: 'Ana', phone: '3001112233', document: '1.234.567', answers: { ganancia: 'De un sueldo fijo', pago: 'El viernes siguiente', credito: 'Nada' }, visitor: randomUUID(), consent: true };
+  const applicant = { name: 'Ana', phone: '3001112233', document: '1.234.567', answers: { ganancia: 'De un sueldo fijo', pago: 'El viernes de la semana siguiente', credito: 'Nada' }, visitor: randomUUID(), consent: true };
   await post('/applicants', applicant);
   const applicantId = (await h.db.applicant.findFirstOrThrow()).id;
   const courseBody = { title: 'T', slug: 't', description: 'd', coverUrl: 'https://a.co/a.jpg', published: true, position: 1, initial: true }, lessonBody = { title: 'L', summary: 's', body: 'b', videoId: 'dQw4w9WgXcQ', documentUrl: 'https://a.co/a.pdf', durationSeconds: 3, resources: [{ title: 'r', url: 'https://a.co' }] };

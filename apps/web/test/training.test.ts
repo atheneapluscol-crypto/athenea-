@@ -25,7 +25,7 @@ describe('videos y guías', () => {
     expect(courseMeta([])).toBe('');
   });
   it('dice qué es cada pieza y cuánto dura', () => {
-    expect([lessonMeta({ kind: 'video', hasDocument: true, durationSeconds: 180 }), lessonMeta({ kind: 'guide', hasDocument: true, durationSeconds: 480 }), lessonMeta({ kind: 'guide', hasDocument: false, durationSeconds: 0 })]).toEqual(['Video, 3 min', 'Guía en PDF, 8 min', 'Guía']);
+    expect([lessonMeta({ kind: 'video', hasDocument: true, durationSeconds: 180 }), lessonMeta({ kind: 'guide', hasDocument: true, durationSeconds: 480 }), lessonMeta({ kind: 'guide', hasDocument: false, durationSeconds: 0 }), lessonMeta({ kind: 'guide', hasDocument: true, guide: 'viajes', durationSeconds: 180 })]).toEqual(['Video, 3 min', 'Guía en PDF, 8 min', 'Guía', 'Guía interactiva, 3 min']);
   });
   it('pide la portada grande solo a YouTube', () => {
     expect(posterUrl('https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg')).toBe('https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg');

@@ -41,6 +41,15 @@ describe('capacitaciones', () => {
     expect((await h.call('GET', `/training/lessons/${guide.id}`)).body).toMatchObject({ videoUrl: null, documentUrl: 'https://cdn.test/media/guia.pdf' });
     expect((await h.call('GET', `/training/lessons/${video.id}`)).body.videoUrl).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
   });
+  it('una guía interactiva se pone y se quita sin perder el PDF ni el texto', async () => {
+    const as = await h.admin(), course = (await h.call('POST', '/admin/training/courses', { ...as, body: { title: 'Guías', published: true } })).body;
+    const kept = { title: 'Viajes', documentUrl: 'https://cdn.test/media/viajes.pdf', body: 'PARA COTIZAR' };
+    const { id } = (await h.call('POST', `/admin/training/courses/${course.id}/lessons`, { ...as, body: { ...kept, guide: 'viajes' } })).body;
+    const save = (body: object) => h.call('PUT', `/admin/training/lessons/${id}`, { ...as, body: { ...kept, ...body } }), seen = async () => (await h.call('GET', '/training/courses/guias')).body.lessons[0].guide;
+    expect([await seen(), (await save({})).status, await seen()]).toEqual(['viajes', 200, 'viajes']);
+    expect([(await save({ guide: '../otra' })).status, (await save({ guide: null })).status, await seen()]).toEqual([400, 200, null]);
+    expect((await h.call('GET', `/training/lessons/${id}`)).body).toMatchObject({ documentUrl: kept.documentUrl, body: kept.body });
+  });
   it('la transcripción llega con el video, frase por frase, y no se borra al guardar otra cosa', async () => {
     const as = await h.admin(), course = (await h.call('POST', '/admin/training/courses', { ...as, body: { title: 'Vender', published: true } })).body;
     const video = { title: 'Video', videoId: randomUUID() }, said = async (id: string) => (await h.call('GET', `/training/lessons/${id}`)).body.transcript;

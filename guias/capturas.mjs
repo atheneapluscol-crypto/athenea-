@@ -6,18 +6,13 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const { SITIO = 'http://localhost:3100', NAVEGADOR } = process.env, carpeta = resolve(import.meta.dirname, 'capturas');
+const { SITIO = 'http://localhost:3100', NAVEGADOR } = process.env, carpeta = resolve(import.meta.dirname, '../apps/web/public/guias');
 const { chromium } = createRequire(resolve(import.meta.dirname, '../e2e/package.json'))('@playwright/test');
 const compra = (p) => p.locator('.rounded-3xl').filter({ hasText: 'Consultar por chat' });
 const consultar = (p) => p.getByRole('button', { name: 'Consultar por chat' });
-const gestiones = (p) => p.locator('#gestiones ul');
 
 /** `de` y `a`: lo primero y lo último que se ve. `marcas`: lo que se señala, en el orden en que se explica. */
 const CAPTURAS = {
-  catalogo: {
-    ruta: '/catalogo', de: (p) => p.getByRole('searchbox'), a: (p) => p.getByRole('link', { name: /^Tienda/ }).last(),
-    marcas: [(p) => p.getByRole('searchbox'), (p) => p.getByRole('link', { name: /^Telecomunicaciones|^Telecomunica/ }).last()],
-  },
   cuenta: {
     ruta: '/producto/amazon-prime-video-pantalla-bb1b92', de: compra, a: consultar,
     marcas: [(p) => compra(p).getByText('$ 4.000').first(), (p) => compra(p).getByRole('group').first(), consultar],
@@ -33,10 +28,6 @@ const CAPTURAS = {
   banco: {
     ruta: '/producto/banco-de-bogota-87a09d', de: (p) => p.getByRole('heading', { level: 1 }), a: consultar,
     marcas: [(p) => p.getByRole('link', { name: 'Validar cupo' }), consultar],
-  },
-  gestiones: {
-    ruta: '/', de: gestiones, a: gestiones,
-    marcas: [(p) => gestiones(p).getByText('Llenar formulario').first(), (p) => gestiones(p).getByText('Llenar formulario').last(), (p) => gestiones(p).getByText('Pedir por WhatsApp')],
   },
 };
 
@@ -59,5 +50,5 @@ const datos = Object.fromEntries(await Promise.all(Object.entries(CAPTURAS).map(
   return [nombre, { alto, marcas: señales }];
 })));
 await navegador.close();
-writeFileSync(resolve(carpeta, 'capturas.json'), `${JSON.stringify(datos, null, 1).replace(/\n\s{4,}/g, ' ').replace(/\s+\]/g, ']')}\n`);
+writeFileSync(resolve(import.meta.dirname, '../apps/web/src/guides/shots.json'), `${JSON.stringify(datos, null, 1).replace(/\n\s{4,}/g, ' ').replace(/\s+\]/g, ']')}\n`);
 console.log(Object.entries(datos).map(([n, d]) => `${n} ${d.alto}px ${d.marcas.length} señales`).join('\n'));

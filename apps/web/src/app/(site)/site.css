@@ -252,3 +252,46 @@ body:has(.reader[open]) { overflow: hidden; }
 .faq details[open] > summary svg { rotate: 45deg; }
 .faq-more[open] > summary { display: none; }
 @media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .part, .part-lit, .offline, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels:is([open], :popover-open) { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }
+
+/* Una guía que se usa (`guide.tsx`): la noche alrededor, y en la hoja blanca lo que se toca. En celular, avanzar queda siempre a la mano */
+.guide { padding-top: var(--top); scroll-margin-top: -1.5rem; overflow-x: clip; }
+.guide-dot { position: relative; display: block; width: 100%; height: 1.5rem; }
+.guide-dot::before { content: ''; position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.2); transition: background-color 300ms; }
+.guide-dot[data-done]::before { background: var(--color-cyan); }
+.guide-dot:hover::before { background: #fff; }
+.guide-step { display: grid; align-content: start; gap: 1.5rem; padding-top: 1rem; animation: guide-in 420ms var(--ease-out); }
+@keyframes guide-in { from { opacity: 0; transform: translateX(28px); } }
+.guide-move { position: sticky; bottom: var(--tabs); z-index: 5; display: flex; align-items: center; justify-content: space-between; margin: 1rem -1.25rem -1rem; padding: 0.625rem 1.25rem; background: var(--color-night); }
+.guide-end .stage-glyph { margin-block: 0.5rem 1rem; }
+@media (width >= 48rem) { .guide-move { margin-inline: -2.5rem; padding-inline: 2.5rem; } }
+@media (width >= 64rem) {
+  .guide-step { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; min-height: 36rem; padding-top: 2.5rem; align-items: start; }
+  .guide-ask { padding-top: 2rem; }
+  .guide-end { align-items: center; }
+  /* Siempre en el mismo sitio, a la izquierda: se avanza sin perseguir el botón */
+  .guide-move { position: absolute; top: 34rem; bottom: auto; left: 2.5rem; gap: 1.25rem; margin: 0; padding: 0; background: none; }
+}
+.guide-answer { animation: receipt 320ms var(--ease-out); }
+.guide-bubble { max-width: min(100%, 34rem); }
+.guide-blank { border-bottom: 1px dashed currentColor; opacity: 0.6; }
+.guide-part { flex-basis: 0; transition: flex-grow 260ms var(--ease-out); }
+.guide-pay { animation: receipt 420ms var(--ease-out); }
+.guide-tick { animation: guide-tick 220ms var(--ease-out); }
+@keyframes guide-tick { from { opacity: 0; scale: 0.4; } }
+.guide-range { display: block; width: 100%; height: 2.75rem; margin-inline: 0; appearance: none; background: none; cursor: pointer; touch-action: pan-y; }
+.guide-range::-webkit-slider-runnable-track { height: 0.5rem; border-radius: 0.25rem; background: linear-gradient(90deg, var(--color-brand) calc(1rem + (100% - 2rem) * var(--at)), var(--color-line) 0); }
+.guide-range::-moz-range-track { height: 0.5rem; border-radius: 0.25rem; background: linear-gradient(90deg, var(--color-brand) calc(1rem + (100% - 2rem) * var(--at)), var(--color-line) 0); }
+.guide-range::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; margin-top: -0.75rem; border: 0; border-radius: 50%; background: var(--color-ink); box-shadow: 0 0 0 4px #fff, 0 4px 12px rgb(3 9 23 / 0.35); }
+.guide-range::-moz-range-thumb { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: var(--color-ink); box-shadow: 0 0 0 4px #fff, 0 4px 12px rgb(3 9 23 / 0.35); }
+.guide-range:focus-visible { outline: none; }
+.guide-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-brand); outline-offset: 6px; }
+.guide-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-brand); outline-offset: 6px; }
+/* El naranja es solo para señalar sobre una captura: ahí no se confunde con los botones de la página */
+.guide-shot { --mark: #e8590c; position: relative; width: min(100%, 25rem * var(--ratio)); margin-inline: auto; border-radius: 1.125rem; box-shadow: 0 0 0 1px var(--color-line-strong); }
+.guide-shot img { border-radius: inherit; }
+.guide-mark { position: absolute; border-radius: 0.6875rem; outline: 3px solid transparent; outline-offset: 1px; transition: outline-color 200ms; }
+.guide-mark[aria-pressed='true'] { outline-color: var(--mark); }
+.guide-mark::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2.75rem; min-width: 2.75rem; translate: 0 -50%; }
+.guide-mark b { position: absolute; top: -0.875rem; right: -0.875rem; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #fff; color: var(--mark); font-size: 0.875rem; font-weight: 600; box-shadow: 0 0 0 2px var(--mark); transition: background-color 200ms, color 200ms; }
+.guide-mark[aria-pressed='true'] b { background: var(--mark); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .guide-step, .guide-answer, .guide-pay, .guide-tick { animation: none; } .guide-part { transition: none; } }

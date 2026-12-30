@@ -10,7 +10,7 @@ import { MediaService } from '../media/index.js';
 const LESSON_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 const COURSE = {
   id: true, slug: true, title: true, description: true, coverUrl: true, initial: true,
-  lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true, videoId: true, documentUrl: true } },
+  lessons: { orderBy: LESSON_ORDER, select: { id: true, title: true, summary: true, durationSeconds: true, videoId: true, documentUrl: true, guide: true } },
 } satisfies Prisma.CourseSelect;
 
 const sameItems = (current: { id: string }[], ids: string[]) => current.length === ids.length && current.every((c) => ids.includes(c.id));

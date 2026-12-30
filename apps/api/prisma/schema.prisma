@@ -198,6 +198,8 @@ model Lesson {
   durationSeconds Int     @default(0) @map("duration_seconds")
   // Lo que se dice en el video: una frase por renglón, con su tiempo delante
   transcript      String?
+  // Su guía interactiva: el nombre con el que está en apps/web/src/guides
+  guide           String?
   resources       Json    @default("[]")
   position        Int     @default(0)
   course          Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)

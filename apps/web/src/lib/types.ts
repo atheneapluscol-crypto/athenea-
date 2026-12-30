@@ -42,7 +42,7 @@ export interface ImportJob {
   errors?: { row: number; column: string; message: string }[];
 }
 export interface Lesson {
-  id: string; title: string; summary: string | null; body: string | null; videoId: string | null; documentUrl: string | null; durationSeconds: number; resources: { title: string; url: string }[];
+  id: string; title: string; summary: string | null; body: string | null; videoId: string | null; documentUrl: string | null; guide: string | null; durationSeconds: number; resources: { title: string; url: string }[];
   transcript: string | null; thumbUrl: string | null;
 }
 export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; initial: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }

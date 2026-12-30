@@ -254,10 +254,61 @@ test('una capacitación con su video y sus guías', async ({ page }) => {
   for (const path of ['', ...course.lessons.map((l: { id: string }) => `/${l.id}`)]) await sana(page, `${SITIO}/capacitaciones/${course.slug}${path}`);
 });
 
+test('las guías interactivas se recorren completas, y su PDF baja', async ({ page }) => {
+  test.setTimeout(120_000);
+  const courses: { slug: string; lessons: { id: string; title: string; kind: string; guide: string | null }[] }[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  const guides = courses.flatMap((c) => c.lessons.filter((l) => l.guide).map((l) => ({ ...l, path: `/capacitaciones/${c.slug}/${l.id}` })));
+  test.skip(!guides.length, 'No hay guías interactivas publicadas');
+  await page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
+  const guide = page.locator('.guide'), fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  for (const { path } of guides) {
+    await page.goto(`${SITIO}${path}`);
+    await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+    const last = await guide.getByRole('list', { name: 'Pasos' }).getByRole('button').count();
+    for (let at = 1; at < last; at++) {
+      await expect(page).toHaveURL(new RegExp(`#paso-${at}$`));
+      await fits();
+      await guide.getByRole('button', { name: at === last - 1 ? 'Terminar' : 'Siguiente', exact: true }).click();
+    }
+    const file = await page.request.get(`${SITIO}${await guide.getByRole('link', { name: 'Descargar en PDF' }).getAttribute('href')}`);
+    expect([file.status(), file.headers()['content-type']]).toEqual([200, 'application/pdf']);
+    await fits();
+  }
+});
+
+test('una guía se usa: arma el mensaje, responde al cliente y vuelve al paso donde iba', async ({ page }) => {
+  const courses: { slug: string; lessons: { id: string; guide: string | null }[] }[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  const [path] = courses.flatMap((c) => c.lessons.filter((l) => l.guide === 'telecomunicaciones').map((l) => `/capacitaciones/${c.slug}/${l.id}`));
+  test.skip(!path, 'La guía de telecomunicaciones no está publicada');
+  await page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
+  await page.goto(`${SITIO}${path}#paso-1`);
+  // Lo que falta se señala en su casilla, y el mensaje va tomando lo que se escribe
+  await page.getByRole('button', { name: 'Enviar a soporte' }).click();
+  await expect(page.getByRole('textbox', { name: 'Dirección' })).toBeFocused();
+  for (const [name, value] of [['Dirección', 'Calle 1 # 2-3'], ['Barrio', 'Centro'], ['Ciudad', 'Cali']] as const) await page.getByRole('textbox', { name }).fill(value);
+  await page.getByRole('button', { name: '3', exact: true }).click();
+  await page.getByRole('button', { name: 'Hogar' }).click();
+  await expect(page.getByText('Calle 1 # 2-3, barrio Centro, Cali.')).toContainText('Estrato 3, para hogar.');
+  // Al ver el video y volver atrás, la guía sigue en ese paso
+  await page.getByRole('link', { name: 'Verlo en el video' }).click();
+  await expect(page).toHaveURL(/#t=\d+$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Consulta la cobertura' })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Paso \d+: Te escribe un cliente$/ }).click();
+  await page.getByRole('button', { name: 'Mañana mismo, tranquilo.' }).click();
+  await expect(page.getByText('Prueba con la otra.')).toBeVisible();
+  await page.getByRole('button', { name: /El día lo confirma el operador/ }).click();
+  await page.getByRole('button', { name: 'Otro cliente' }).click();
+  await expect(page.getByText('Cliente 2 de 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Salir de la guía' }).click();
+  await expect(page.getByRole('button', { name: 'Empezar', exact: true })).toBeVisible();
+});
+
 test('una guía en PDF se lee completa y se puede cerrar', async ({ page }) => {
-  const courses: { slug: string; lessons: { id: string; title: string; kind: string; hasDocument: boolean }[] }[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  const courses: { slug: string; lessons: { id: string; title: string; kind: string; hasDocument: boolean; guide: string | null }[] }[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
   // La del título más largo, que es la que se podría salir de la pantalla
-  const [guide] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'guide' && l.hasDocument).map((l) => ({ ...l, slug: c.slug }))).sort((a, b) => b.title.length - a.title.length);
+  const [guide] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'guide' && l.hasDocument && !l.guide).map((l) => ({ ...l, slug: c.slug }))).sort((a, b) => b.title.length - a.title.length);
   test.skip(!guide, 'No hay guías en PDF publicadas');
   await page.addInitScript(() => localStorage.setItem('athenea-registro', '1'));
   await page.goto(`${SITIO}/capacitaciones/${guide!.slug}/${guide!.id}`);

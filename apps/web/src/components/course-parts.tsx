@@ -16,8 +16,8 @@ export const useCourses = () => useQuery({ queryKey: ['courses'], queryFn: () =>
 export const useStats = () => useQuery({ queryKey: ['training-stats'], queryFn: () => api<TrainingStats>('/admin/training/stats'), refetchInterval: 60_000 });
 export const NONE: CourseStats = { people: 0, finished: 0, recent: 0, answers: 0, score: null, lessons: {} };
 
-const card = (l: Lesson) => ({ kind: l.videoId ? 'video' as const : 'guide' as const, hasDocument: Boolean(l.documentUrl), durationSeconds: l.durationSeconds });
-export const pieceMeta = (l: Lesson) => (l.videoId || l.documentUrl || l.body ? lessonMeta(card(l)) : 'Vacía');
+const card = (l: Lesson) => ({ kind: l.videoId ? 'video' as const : 'guide' as const, hasDocument: Boolean(l.documentUrl), guide: l.guide, durationSeconds: l.durationSeconds });
+export const pieceMeta = (l: Lesson) => (l.videoId || l.documentUrl || l.guide || l.body ? lessonMeta(card(l)) : 'Vacía');
 export const contents = (c: Course) => courseMeta(c.lessons.map(card)) || 'Sin videos ni guías';
 /** Por qué no la ve nadie, si es el caso. */
 export const away = (c: Course) => (!c.published ? 'Borrador, no sale en la página' : c.lessons.length ? null : 'Vacía, falta agregarle algo');
