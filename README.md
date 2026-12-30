@@ -125,7 +125,7 @@ Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: gua
 [CodeRabbit](https://coderabbit.ai) lee cada cambio, sobre todo por seguridad, con lo que dice `.coderabbit.yaml`:
 
 - **Antes de publicar.** `npm run publicar` le pide leer lo que todavía no está en GitHub y se detiene si ve algo grave. `npm run revisar` hace solo eso. Si se leyó y no hay que corregirlo: `npm run publicar -- --revisado`.
-- **En cada pull request,** solo. Allá se le puede preguntar o pedir otra revisión con `@coderabbitai review`.
+- **En un pull request,** al comentar `@coderabbitai review`. Por su cuenta solo lo hace en repositorios públicos con 10 estrellas o más.
 
 En un equipo nuevo: `curl -fsSL https://cli.coderabbit.ai/install.sh | sh` y `coderabbit auth login`.
 
