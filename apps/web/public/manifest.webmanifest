@@ -13,9 +13,9 @@
   "categories": ["business", "shopping", "education"],
   "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [
-    { "src": "/app/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/app/icono-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/app/icono-relleno-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/app/icono-192.png?2", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icono-512.png?2", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icono-relleno-512.png?2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     { "name": "Catálogo", "url": "/catalogo", "icons": [{ "src": "/app/ir-catalogo.png", "sizes": "96x96", "type": "image/png" }] },

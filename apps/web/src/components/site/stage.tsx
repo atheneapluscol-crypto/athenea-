@@ -15,7 +15,7 @@ export function Stage({ trail, title, text, meta, action, wide = false, children
             <h1 className={`${title.length > 48 ? 'max-w-[24ch]' : 'max-w-[16ch]'} ${headline(title)}`}>{title}</h1>
             {text ? <p className="mt-4 max-w-[40ch] text-lead text-pretty text-mist md:mt-5">{text}</p> : null}
             <p className="tnum mt-4 text-mist">{meta}</p>
-            {action ? <div className="mt-7">{action}</div> : null}
+            {action}
           </div>
           <div className="stage-object">{children}</div>
         </div>

@@ -27,7 +27,7 @@ export default async function CoursePage({ params }: Props) {
   const content = (
     <>
       <Stage trail={[{ href: '/capacitaciones', label: 'Capacitaciones' }]} title={course.title} text={course.description ? plain(course.description) : null} meta={first ? courseMeta(lessons) : 'Pronto publicaremos los videos y las guías.'}
-        action={first ? <Link href={lessonPath(course, first)} className={siteButton('cyan', 'group')}>Empezar<Arrow /></Link> : null}>
+        action={first ? <Link href={lessonPath(course, first)} className={siteButton('cyan', 'group mt-7')}>Empezar<Arrow /></Link> : null}>
         <CourseFigure course={course} className={course.coverUrl ? 'my-10' : 'stage-glyph'} />
       </Stage>
       {course.initial ? null : <SurveyBand course={course} />}

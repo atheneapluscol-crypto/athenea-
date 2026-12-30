@@ -39,6 +39,21 @@ test('en celular una categoría abre con sus productos, y su presentación va al
   }
 });
 
+test('un video se abre con un solo botón: en celular es su imagen, en computador va junto al título', async ({ page, isMobile }) => {
+  interface Course { slug: string; lessons: { id: string; kind: string }[] }
+  const courses: Course[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
+  const [found] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'video').map((l) => `/capacitaciones/${c.slug}/${l.id}`));
+  test.skip(!found, 'no hay videos publicados');
+  await distribuidor(page);
+  await page.goto(SITIO + found);
+  const button = page.getByRole('button', { name: 'Ver el video' }), image = page.locator('.stage-video');
+  await expect(button).toHaveCount(1);
+  await expect(isMobile ? image.getByRole('button') : page.locator('.stage-text').getByRole('button')).toBeVisible();
+  await button.click();
+  await expect(image.locator('iframe')).toBeVisible();
+  await expect(button).toHaveCount(0);
+});
+
 test('toda sección se encuentra a la vista, sin desplegar nada, y la que aún no tiene productos abre y lo dice', async ({ page }) => {
   test.setTimeout(120_000);
   interface Node { slug: string; productCount: number; children: Node[] }
