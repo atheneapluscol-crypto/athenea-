@@ -34,8 +34,8 @@ export const getCourses = () => must<CourseCard[]>('/training/courses');
 /** Las sesiones en línea del calendario, por fecha. Incluye las que acaban de pasar: quien las muestra filtra con la hora de quien mira. */
 export const getLive = () => must<LiveSession[]>('/training/live');
 export const getCourse = (slug: string) => read<CourseDetail>(`/training/courses/${encodeURIComponent(slug)}`);
-/** El enlace del video se deja aparte: vence, y esta respuesta queda guardada. */
-export const getLesson = async (id: string): Promise<Omit<LessonContent, 'videoUrl'> | null> => { const lesson = await read<LessonContent>(`/training/lessons/${encodeURIComponent(id)}`); return lesson && { id: lesson.id, body: lesson.body, documentUrl: lesson.documentUrl, resources: lesson.resources }; };
+/** El video se deja aparte, con lo que se dice en él: su enlace vence, y esta respuesta queda guardada. */
+export const getLesson = async (id: string): Promise<Omit<LessonContent, 'videoUrl' | 'transcript'> | null> => { const lesson = await read<LessonContent>(`/training/lessons/${encodeURIComponent(id)}`); return lesson && { id: lesson.id, body: lesson.body, documentUrl: lesson.documentUrl, resources: lesson.resources }; };
 /** Lo que no puede ser una ficha no se pregunta. */
 export const getProduct = async (slug: string) => (/^[a-z0-9-]{1,200}$/.test(slug) ? read<ProductDetail>(`/catalog/products/${slug}`, [catalogTag.product(slug)]) : null);
 /** Las primeras de una categoría, para acompañar una ficha. */

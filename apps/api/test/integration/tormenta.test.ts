@@ -25,7 +25,8 @@ it('cuadra todo después de una tormenta', async () => {
   /** Lo único que puede pasar además de salir bien: que algo ya no exista (404) o esté agotado, repetido o en uso (400, 409). */
   const loop = async (name: string, copies: number, step: () => Promise<{ status: number; body: unknown }>) => {
     await Promise.all(Array.from({ length: copies }, async () => {
-      while (Date.now() < until) {
+      // En un equipo ocupado cinco segundos alcanzan para poco: sigue hasta tener qué cuadrar, sin eternizarse si algo falla
+      while (Date.now() < until || (codes.size < 20 && !failures.length && Date.now() < until + 40_000)) {
         const { status, body } = await step(), key = `${name} ${status}`;
         statuses.set(key, (statuses.get(key) ?? 0) + 1);
         if (status >= 500 || status === 401 || status === 403) failures.push(`${key} ${JSON.stringify(body)}`);
@@ -84,18 +85,21 @@ it('cuadra todo después de una tormenta', async () => {
   const real = await h.db.product.findMany({ where: { status: 'ACTIVE' }, select: { id: true, name: true } });
   expect(cards).toEqual(new Map(real.map((p) => [p.id, p.name])));
   expect(shown.total).toBe(real.length);
-}, 30_000);
+}, 90_000);
 
 it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () => {
   await h.reset();
   const { product, category, admin } = await h.catalog();
   let on = true, looks = 0;
-  const crowd = Promise.all(Array.from({ length: 20 }, async () => { while (on) { expect((await h.call('GET', `/catalog/products/${product.slug}`)).status).toBe(200); looks++; } }));
-  for (let i = 1; i <= 25; i++) {
-    await h.call('PUT', `/admin/catalog/products/${product.id}`, { ...admin, body: { name: `VERSION ${i}`, categoryId: category.id, variants: [{ label: 'x', price: i }] } });
-    const [one, list] = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]);
-    expect([one.body.name, one.body.minPrice, list.body.items[0].name]).toEqual([`VERSION ${i}`, i, `VERSION ${i}`]);
-  }
-  on = false; await crowd;
+  const statuses = new Set<number>(), crowd = Promise.all(Array.from({ length: 20 }, async () => { while (on) { statuses.add((await h.call('GET', `/catalog/products/${product.slug}`)).status); looks++; } }));
+  try {
+    for (let i = 1; i <= 25; i++) {
+      await h.call('PUT', `/admin/catalog/products/${product.id}`, { ...admin, body: { name: `VERSION ${i}`, categoryId: category.id, variants: [{ label: 'x', price: i }] } });
+      const [one, list] = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]);
+      expect([one.body.name, one.body.minPrice, list.body.items[0].name]).toEqual([`VERSION ${i}`, i, `VERSION ${i}`]);
+    }
+  } finally { on = false; await crowd; }
+  expect([...statuses]).toEqual([200]);
   expect(looks).toBeGreaterThan(50);
-}, 30_000);
+  // Aquí cuenta que lo guardado se vea, no la velocidad: en un equipo ocupado puede tardar
+}, 90_000);

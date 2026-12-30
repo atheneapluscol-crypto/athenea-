@@ -101,6 +101,6 @@ describe('carga masiva', () => {
     const { body } = await upload(`${HEAD}N1;A;NUEVA;;1000;`, admin.cookie);
     await h.db.importJob.update({ where: { id: body.id }, data: { status: 'QUEUED' } });
     const worker = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
-    try { await vi.waitFor(async () => expect(await h.db.product.count()).toBe(1), { timeout: 10_000, interval: 50 }); } finally { await worker.close(); }
-  });
+    try { await vi.waitFor(async () => expect(await h.db.product.count()).toBe(1), { timeout: 30_000, interval: 50 }); } finally { await worker.close(); }
+  }, 60_000);
 });

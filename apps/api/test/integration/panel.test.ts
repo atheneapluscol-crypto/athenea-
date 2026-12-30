@@ -70,7 +70,9 @@ describe('pendientes', () => {
   it('llega hasta donde se alcanzan a mostrar todos: ninguno queda guardado sin verse', async () => {
     const { cookie } = await h.admin(), add = async (body: object = {}) => (await h.call('POST', '/admin/tasks', { cookie, body: { title: 'x', day: '2099-01-07', ...body } })).status;
     await h.db.task.createMany({ data: Array.from({ length: 499 }, () => ({ title: 'x', day: '2020-01-01' })) });
-    expect([await add(), await add(), await add({ done: true })]).toEqual([201, 409, 201]);
+    // También si llegan a la vez
+    expect((await Promise.all([add(), add(), add()])).toSorted()).toEqual([201, 409, 409]);
+    expect(await add({ done: true })).toBe(201);
   });
 });
 

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { transcriptLines, transcriptText, type TranscriptLine } from './transcript.js';
 
+export * from './transcript.js';
 export { imageWidths, ownImage, type OwnImage } from './images.js';
 
 /** Pesos colombianos, siempre enteros. null = "Consultar". */
@@ -176,11 +178,18 @@ export interface LessonCard { id: string; title: string; summary: string | null;
 export interface CourseCard { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; initial: boolean; lessons: LessonCard[] }
 /** Lo de la tarjeta y las preguntas del final. */
 export interface CourseDetail extends CourseCard { survey: SurveyQuestion[] }
-export interface LessonContent { id: string; body: string | null; videoUrl: string | null; documentUrl: string | null; resources: { title: string; url: string }[] }
+export interface LessonContent { id: string; body: string | null; videoUrl: string | null; transcript: TranscriptLine[]; documentUrl: string | null; resources: { title: string; url: string }[] }
 export const LessonInput = z.object({
   title: text(160), summary: optionalText(1000), body: optionalText(50_000),
   videoId: VideoId.nullish().transform((v) => v ?? null), documentUrl: optionalUrl,
   durationSeconds: z.number().int().min(0).max(86_400).default(0),
+  /** Lo que se dice en el video. Si no viene, queda la que había. */
+  transcript: clean().max(100_000, 'La transcripción es demasiado larga').nullish().transform((raw, ctx) => {
+    if (!raw) return raw === undefined ? undefined : null;
+    const lines = transcriptLines(raw);
+    if (!lines.length) ctx.addIssue('En la transcripción cada frase empieza por su tiempo, así: 0:22 Lo que se dice');
+    return transcriptText(lines);
+  }),
   resources: z.array(z.object({ title: text(120), url: HttpUrl })).max(20).default([]),
 });
 export const ReorderInput = z.object({ ids: z.array(z.uuid()).min(1).max(500) });

@@ -118,6 +118,16 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
   .stage-wide { grid-template-columns: 1fr; gap: 2rem; padding-top: 1.75rem; }
   .stage-wide .stage-object { width: min(100%, (100svh - 11rem) * 16 / 9); margin-inline: auto; }
 }
+/* Lo que se dice en el video, debajo de él: corre sola dentro de su caja, y el video no se va de la pantalla. El video se achica hasta dejarle
+   tres renglones, y ella usa lo que sobre: 9rem son los márgenes, su título y la barra del sitio */
+.stage-wide .stage-object:has(.transcript) { container-type: inline-size; width: min(100%, (100svh - 17.5rem) * 16 / 9); margin-inline: auto; }
+.transcript { position: relative; height: clamp(8.5rem, 100svh - 100cqw * 9 / 16 - 9rem, 40svh); margin-top: 0.25rem; padding-block: 1.25rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.28) transparent; mask-image: linear-gradient(transparent, #000 1.25rem calc(100% - 1.25rem), transparent); }
+/* Un celular acostado no tiene alto para los dos: van uno al lado del otro */
+@media (orientation: landscape) and (height < 32rem) {
+  .stage-wide .stage-object:has(.transcript) { display: grid; grid-template-columns: min(60%, (100svh - 7rem) * 16 / 9) minmax(0, 1fr); gap: 1.5rem; width: 100%; }
+  .stage-object section:has(.transcript) { padding-top: 0; }
+  .stage-object .transcript { height: calc(100svh - 10rem); }
+}
 
 /* Las primeras hojas de la guía, en abanico. Salen del borde de la noche, como las figuras del mosaico. */
 .fan-stage { display: block; cursor: pointer; }

@@ -83,6 +83,7 @@ Las guías en PDF se hacen aquí, en `guias/`:
 - `npm run guias -- <carpeta>` hace los PDF, y falla si algo no cabe en su hoja.
 - `npm run guias:capturas` vuelve a tomar las capturas de la página que salen en ellas (`SITIO`, por defecto la local), con el lugar de cada cosa que se señala. Úsalo cuando cambie el diseño o un precio de los ejemplos.
 - `capacitaciones.mjs`: qué va en cada capacitación y en qué orden. `cargar.mjs` lo sube por el panel. No toca lo que ya existe, a menos que se le pida `rehacer`.
+- `transcripciones/<video>.txt`: lo que se dice en cada video, una frase por renglón con su tiempo. Si un video cambia, `transcribir.py` hace el borrador en este equipo, se lee y se corrige, y `cargar.mjs transcripciones` lo sube sin tocar nada más. También se edita en el panel, o se trae de un archivo de subtítulos (.srt, .vtt).
 
 ## Publicar
 

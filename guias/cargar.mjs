@@ -3,14 +3,17 @@
  *   PANEL=https://… CODIGO=… VIDEOS=<json con número e id de Bunny> node guias/cargar.mjs <carpeta de los PDF> [publicar] [rehacer]
  * Lo que ya existe no se toca, para no borrar lo que se haya cambiado en el panel: `rehacer` lo vuelve a poner como dice `capacitaciones.mjs`.
  * Sin `publicar`, las nuevas quedan ocultas.
+ * Con `transcripciones` no hace nada de eso ni necesita carpeta: solo pone lo que se dice en cada video ya cargado, de `transcripciones/<video>.txt`.
+ * Lo busca por su id en VIDEOS: si en el panel hay otro video, aunque se llame igual, no lo toca.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CAPACITACIONES } from './capacitaciones.mjs';
 
-const [carpeta, ...opciones] = process.argv.slice(2), { PANEL, CODIGO, VIDEOS } = process.env;
-const publicar = opciones.includes('publicar'), rehacer = opciones.includes('rehacer');
+const opciones = process.argv.slice(2), [carpeta] = opciones, { PANEL, CODIGO, VIDEOS } = process.env;
+const [publicar, rehacer, solo] = ['publicar', 'rehacer', 'transcripciones'].map((o) => opciones.includes(o));
 const videos = JSON.parse(readFileSync(VIDEOS, 'utf8'));
+const dicho = (video) => { const archivo = new URL(`transcripciones/${video}.txt`, import.meta.url); return existsSync(archivo) ? readFileSync(archivo, 'utf8') : undefined; };
 let cookie = '';
 async function pedir(method, ruta, body) {
   const json = body && !(body instanceof FormData);
@@ -28,7 +31,15 @@ const subir = async (guia) => {
 await pedir('POST', '/auth/login', { code: CODIGO });
 try {
   const hay = await pedir('GET', '/admin/training/courses');
-  for (const { piezas, ...datos } of CAPACITACIONES) {
+  if (solo) for (const [video, id] of Object.entries(videos).sort()) {
+    const pieza = hay.flatMap((c) => c.lessons).find((l) => l.videoId === id), transcript = dicho(video);
+    if (!pieza || !transcript) { console.log(`Video ${video}:`, pieza ? 'sin transcripción' : 'no está en el panel'); continue; }
+    // Todo lo demás se devuelve como estaba
+    const { title, summary, body, videoId, documentUrl, durationSeconds, resources } = pieza;
+    await pedir('PUT', `/admin/training/lessons/${pieza.id}`, { title, summary, body, videoId, documentUrl, durationSeconds, resources, transcript });
+    console.log(title, `${transcript.trim().split('\n').length} frases`);
+  }
+  else for (const { piezas, ...datos } of CAPACITACIONES) {
     let curso = hay.find((c) => c.slug === datos.slug);
     const nuevo = !curso;
     // Se publica al final, ya completa
@@ -38,7 +49,7 @@ try {
       const antes = curso.lessons.find((l) => l.title === pieza.title);
       if (antes && !rehacer) { orden.push(antes.id); continue; }
       if (video && !videos[video]) throw new Error(`Falta el video ${video}`);
-      const cuerpo = { ...pieza, body: texto, videoId: video ? videos[video] : null, documentUrl: guia ? await subir(guia) : null };
+      const cuerpo = { ...pieza, body: texto, videoId: video ? videos[video] : null, transcript: video ? dicho(video) : null, documentUrl: guia ? await subir(guia) : null };
       orden.push((antes ? await pedir('PUT', `/admin/training/lessons/${antes.id}`, cuerpo) : await pedir('POST', `/admin/training/courses/${curso.id}/lessons`, cuerpo)).id);
     }
     const otras = curso.lessons.map((l) => l.id).filter((id) => !orden.includes(id));

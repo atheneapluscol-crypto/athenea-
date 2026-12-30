@@ -21,9 +21,13 @@ export class TasksService {
     return [...open, ...done];
   }
   /** Con un tope: los que pasaran de ahí no saldrían en la lista, y quedarían olvidados. */
-  async create(data: z.output<typeof TaskInput>) {
-    if (!data.done && await this.db.task.count({ where: { done: false } }) >= LIMIT) throw new ConflictException(`Ya hay ${LIMIT} pendientes. Marca como hechos los que terminaste`);
-    return this.db.task.create({ data, select });
+  create(data: z.output<typeof TaskInput>) {
+    return this.db.$transaction(async (tx) => {
+      // De a una: dos a la vez pasarían el tope
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4203)`;
+      if (!data.done && await tx.task.count({ where: { done: false } }) >= LIMIT) throw new ConflictException(`Ya hay ${LIMIT} pendientes. Marca como hechos los que terminaste`);
+      return tx.task.create({ data, select });
+    });
   }
   update(id: string, data: z.output<typeof TaskInput>) { return this.db.task.update({ where: { id }, data, select }); }
   async remove(id: string) { await this.db.task.delete({ where: { id } }); }

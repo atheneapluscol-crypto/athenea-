@@ -73,12 +73,12 @@ export class ImportsService {
 
   /**
    * Retoma lo confirmado que se quedó sin hacer: la API murió antes de encolarlo, o la base falló hasta para anotar que no se pudo.
-   * Si tampoco entra ahora, el dueño lo ve y lo reintenta. Si ya estaba en la cola no pasa nada: se aplica una sola vez.
+   * Si tampoco entra ahora, sigue confirmado y se vuelve a intentar en la próxima. Si ya estaba en la cola no pasa nada: se aplica una sola vez.
    */
   async resumePending() {
     try {
       const pending = await this.db.importJob.findMany({ where: { status: 'QUEUED' }, select: { id: true } });
-      for (const { id } of pending) await this.enqueue(id).catch((e: Error) => this.fail(id, e));
+      for (const { id } of pending) await this.enqueue(id);
     } catch (error) { this.log.error(error); }
   }
 

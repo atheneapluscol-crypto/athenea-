@@ -1,5 +1,5 @@
 'use client';
-import { HttpUrl, LessonInput, type LessonKind } from '@athenea/contracts';
+import { HttpUrl, LessonInput, transcriptLines, transcriptText, type LessonKind } from '@athenea/contracts';
 import { IconArrowLeft, IconExternalLink, IconFileText, IconFileUpload, IconLink, IconPlayerPlay, IconPlus, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -22,8 +22,8 @@ import { uploadFile } from './upload';
 
 export const NEW = { 'nuevo-video': 'video', 'nueva-guia': 'guide' } as const satisfies Record<string, LessonKind>;
 const WORD = { video: 'video', guide: 'guía' } as const;
-interface Form { title: string; summary: string; body: string; video: string; documentUrl: string; minutes: string; resources: { title: string; url: string }[] }
-const from = (l?: Lesson): Form => ({ title: l?.title ?? '', summary: l?.summary ?? '', body: l?.body ?? '', video: videoLink(l?.videoId ?? null), documentUrl: l?.documentUrl ?? '', minutes: l?.durationSeconds ? String(Math.round(l.durationSeconds / 60)) : '', resources: l?.resources ?? [] });
+interface Form { title: string; summary: string; body: string; video: string; documentUrl: string; minutes: string; transcript: string; resources: { title: string; url: string }[] }
+const from = (l?: Lesson): Form => ({ title: l?.title ?? '', summary: l?.summary ?? '', body: l?.body ?? '', video: videoLink(l?.videoId ?? null), documentUrl: l?.documentUrl ?? '', minutes: l?.durationSeconds ? String(Math.round(l.durationSeconds / 60)) : '', transcript: l?.transcript ?? '', resources: l?.resources ?? [] });
 const PAGE_MINUTES = 1.5, WORDS_MINUTE = 200;
 
 export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?: Lesson; kind: LessonKind }) {
@@ -37,6 +37,9 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
   // Los minutos se calculan solos mientras nadie los escriba; en algo ya guardado, solo si se cambia el archivo
   const [auto, setAuto] = useState(!lesson);
   const [pages, setPages] = useState(0);
+  // Al descartar, la transcripción empieza de nuevo: si estaba abriendo un archivo, ya no lo trae. Mientras lo abre no se guarda, para no dejarlo por fuera
+  const [round, setRound] = useState(0);
+  const [opening, setOpening] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
@@ -49,15 +52,17 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
     setForm((f) => ({ ...f, minutes: pages || f.body.trim() ? String(Math.max(1, minutes)) : '' }));
   }, [isVideo, auto, pages, form.body]);
 
-  const save = useSave(({ body }: { body: object; sent: Form; to?: string }) => api<Lesson>(lesson ? `/admin/training/lessons/${lesson.id}` : `/admin/training/courses/${course.id}/lessons`, { method: lesson ? 'PUT' : 'POST', body }), {
+  const save = useSave(({ body }: { body: object; was: Form; sent: Form; to?: string }) => api<Lesson>(lesson ? `/admin/training/lessons/${lesson.id}` : `/admin/training/courses/${course.id}/lessons`, { method: lesson ? 'PUT' : 'POST', body }), {
     done: lesson ? 'Cambios guardados' : isVideo ? 'Video agregado' : 'Guía agregada', refresh: ['courses', 'training-stats'],
-    onSuccess: (_, { sent, to }) => { setSaved(sent); setForm(sent); if (to || !lesson) router.push(to ?? back); },
+    // Lo que se haya cambiado mientras guardaba sigue ahí, sin guardar
+    onSuccess: (_, { was, sent, to }) => { setSaved(sent); setForm((f) => (f === was ? sent : f)); if (to || !lesson) router.push(to ?? back); },
   });
   const remove = useSave(() => api(`/admin/training/lessons/${lesson?.id}`, { method: 'DELETE' }), { done: isVideo ? 'Video eliminado' : 'Guía eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace(back) });
   const submit = (to?: string) => {
-    if (save.isPending) return;
-    const sent = { ...form, resources: form.resources.filter((r) => r.title.trim() || r.url.trim()) }, documentUrl = form.documentUrl.trim() || null, found: Record<string, string> = {};
-    const body = { title: form.title, summary: form.summary, body: form.body, videoId: isVideo ? videoId : null, documentUrl, durationSeconds: (Number(form.minutes) || 0) * 60, resources: sent.resources };
+    if (save.isPending || opening) return;
+    // Lo pegado de YouTube o escrito a la carrera queda como se guarda: una frase por renglón
+    const sent = { ...form, transcript: transcriptText(transcriptLines(form.transcript)) || form.transcript.trim(), resources: form.resources.filter((r) => r.title.trim() || r.url.trim()) }, documentUrl = form.documentUrl.trim() || null, found: Record<string, string> = {};
+    const body = { title: form.title, summary: form.summary, body: form.body, videoId: isVideo ? videoId : null, documentUrl, durationSeconds: (Number(form.minutes) || 0) * 60, transcript: isVideo ? sent.transcript : null, resources: sent.resources };
     const result = LessonInput.safeParse(body);
     if (!result.success) for (const issue of result.error.issues) found[issue.path[0] === 'resources' ? 'resources' : String(issue.path[0])] ??= issue.path[0] === 'resources' ? 'Cada material necesita un nombre y un enlace completo, que empiece por https://' : issue.message;
     if (!form.title.trim()) found.title = `Escribe el título ${isVideo ? 'del video' : 'de la guía'}`;
@@ -67,7 +72,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
     if (Object.keys(found).length) {
       toast.error(Object.values(found)[0]!);
       requestAnimationFrame(() => document.querySelector<HTMLElement>('article [aria-invalid="true"]')?.focus());
-    } else save.mutate({ body, sent, to });
+    } else save.mutate({ body, was: form, sent, to });
   };
   useSubmitKey(() => { if (dirty && !leaving && !deleting) submit(); });
 
@@ -101,14 +106,15 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
         </div>
 
         <Written label={isVideo ? 'Notas del video' : 'Guía escrita'} hint={isVideo ? 'Se leen debajo del video. Opcional.' : 'Sirve sola o junto al PDF.'} value={form.body} steps={!isVideo && !form.documentUrl.trim()} onChange={(body) => patch({ body, ...(errors.documentUrl ? { documentUrl: form.documentUrl } : {}) })} />
+        {isVideo ? <Spoken key={round} value={form.transcript} error={errors.transcript} onChange={(transcript) => patch({ transcript })} onOpening={setOpening} /> : null}
         <Materials value={form.resources} error={errors.resources} onChange={(resources) => patch({ resources })} />
         {lesson ? <div className="border-t border-line pt-5"><Button variant="ghost" className="-ml-3 hover:text-bad" onClick={() => setDeleting(true)}><IconTrash size={16} aria-hidden />Eliminar {word}</Button></div> : null}
       </div>
 
       <div className="sticky bottom-0 z-20 mt-8 flex items-center gap-2 border-t border-line bg-sheet py-3 max-xl:-mx-5 max-xl:px-5 sm:max-xl:-mx-8 sm:max-xl:px-8">
         <p className="mr-auto" role="status">{dirty ? <span className="text-ink">Cambios sin guardar</span> : lesson ? <span className="text-muted">Todo guardado</span> : null}</p>
-        {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); }}>Descartar</Button> : null}
-        <Button variant="primary" loading={save.isPending} disabled={Boolean(lesson) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{lesson ? 'Guardar cambios' : `Agregar ${word}`}</Button>
+        {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); setOpening(false); setRound(round + 1); }}>Descartar</Button> : null}
+        <Button variant="primary" loading={save.isPending || opening} disabled={Boolean(lesson) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{lesson ? 'Guardar cambios' : `Agregar ${word}`}</Button>
       </div>
       <LeaveDialog to={leaving} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>También se borra cuánta gente {isVideo ? 'lo vio' : 'la leyó'}. No se puede recuperar.</Confirm>
@@ -208,6 +214,37 @@ function Written({ label, hint, value, steps, onChange }: { label: string; hint:
         <Textarea aria-label={label} rows={6} maxLength={50_000} value={value} onChange={(e) => onChange(e.target.value)} className="field-sizing-content max-h-[60vh] min-h-36! leading-relaxed" />
         <p className="mt-1.5 text-xs text-muted">Un renglón en MAYÚSCULAS sale como título, y uno que empiece por guion, como lista.</p>
       </>}
+    </section>
+  );
+}
+
+/** Lo que se dice en el video: se escribe, se pega de YouTube o se trae de un archivo de subtítulos. */
+function Spoken({ value, error, onChange, onOpening }: { value: string; error?: string; onChange: (value: string) => void; onOpening: (opening: boolean) => void }) {
+  const file = useRef<HTMLInputElement>(null), turn = useRef(0);
+  const [problem, setProblem] = useState<string>();
+  useEffect(() => () => { turn.current++; }, []);
+  const bring = async (chosen?: File) => {
+    if (!chosen) return;
+    file.current!.value = '';
+    // Si mientras se abre alguien escribe o trae otro, vale lo último que hizo
+    const mine = ++turn.current;
+    onOpening(true);
+    const lines = transcriptLines(await chosen.text().catch(() => ''));
+    if (mine !== turn.current) return;
+    onOpening(false);
+    setProblem(lines.length ? undefined : 'Ese archivo no trae el tiempo de cada frase. Usa uno de subtítulos, .srt o .vtt.');
+    if (lines.length) onChange(transcriptText(lines));
+  };
+  const note = problem ?? error;
+  return (
+    <section>
+      <div className="mb-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div><h2 className="text-base">Transcripción</h2><p className="mt-0.5 text-muted">Aparece debajo del video mientras se ve. Opcional.</p></div>
+        <Button size="sm" onClick={() => file.current?.click()}><IconUpload size={15} aria-hidden />Traer subtítulos</Button>
+      </div>
+      <Textarea aria-label="Transcripción" aria-invalid={error ? true : undefined} rows={6} maxLength={100_000} value={value} placeholder="0:22 Lo que se dice en ese momento" onChange={(e) => { turn.current++; onOpening(false); setProblem(undefined); onChange(e.target.value); }} className="tnum field-sizing-content max-h-[40vh] min-h-36! leading-relaxed" />
+      {note ? <p role="alert" className="mt-1.5 text-xs text-bad">{note}</p> : <p className="mt-1.5 text-xs text-muted">Una frase por renglón, con su tiempo al comienzo. También puedes pegar la que muestra YouTube.</p>}
+      <input ref={file} type="file" hidden accept=".srt,.vtt,.txt" aria-label="Archivo de subtítulos" onChange={(e) => void bring(e.target.files?.[0])} />
     </section>
   );
 }

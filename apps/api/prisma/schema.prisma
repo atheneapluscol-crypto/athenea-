@@ -196,6 +196,8 @@ model Lesson {
   // PDF de una guía
   documentUrl     String? @map("document_url")
   durationSeconds Int     @default(0) @map("duration_seconds")
+  // Lo que se dice en el video: una frase por renglón, con su tiempo delante
+  transcript      String?
   resources       Json    @default("[]")
   position        Int     @default(0)
   course          Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)

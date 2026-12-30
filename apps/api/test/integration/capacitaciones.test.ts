@@ -41,6 +41,19 @@ describe('capacitaciones', () => {
     expect((await h.call('GET', `/training/lessons/${guide.id}`)).body).toMatchObject({ videoUrl: null, documentUrl: 'https://cdn.test/media/guia.pdf' });
     expect((await h.call('GET', `/training/lessons/${video.id}`)).body.videoUrl).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/aqz-KE-bpKQ/);
   });
+  it('la transcripción llega con el video, frase por frase, y no se borra al guardar otra cosa', async () => {
+    const as = await h.admin(), course = (await h.call('POST', '/admin/training/courses', { ...as, body: { title: 'Vender', published: true } })).body;
+    const video = { title: 'Video', videoId: randomUUID() }, said = async (id: string) => (await h.call('GET', `/training/lessons/${id}`)).body.transcript;
+    const { id } = (await h.call('POST', `/admin/training/courses/${course.id}/lessons`, { ...as, body: { ...video, transcript: '0:00\nHola\n0:22\nBusca' } })).body;
+    const save = (body: object) => h.call('PUT', `/admin/training/lessons/${id}`, { ...as, body: { ...video, ...body } });
+    expect(await said(id)).toEqual([{ at: 0, text: 'Hola' }, { at: 22, text: 'Busca' }]);
+    expect((await save({ title: 'Otro nombre' })).body).toMatchObject({ title: 'Otro nombre', transcript: '0:00 Hola\n0:22 Busca' });
+    expect(await said(id)).toHaveLength(2);
+    // En la lista no va: solo la pide quien abre el video
+    const list = await h.call('GET', '/training/courses/vender');
+    expect([list.status, list.body.lessons.length, JSON.stringify(list.body).includes('Busca')]).toEqual([200, 1, false]);
+    expect([(await save({ transcript: 'sin tiempos' })).status, (await save({ transcript: '' })).status, await said(id)]).toEqual([400, 200, []]);
+  });
 });
 
 describe('quién ve las capacitaciones y qué opina', () => {

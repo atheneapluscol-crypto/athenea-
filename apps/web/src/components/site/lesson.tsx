@@ -1,9 +1,9 @@
 'use client';
-import type { CourseCard, CourseDetail, LessonCard, LessonContent } from '@athenea/contracts';
+import type { CourseCard, CourseDetail, LessonCard, LessonContent, TranscriptLine } from '@athenea/contracts';
 import { IconBook, IconPlayerPlayFilled } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { plain } from '@/lib/copy';
 import { morph } from '@/lib/morph';
@@ -15,6 +15,7 @@ import { Fan, leftAt, Reader, usePdf } from './pdf';
 import { Play, Screen, Sheets } from './pieces';
 import { Stage } from './stage';
 import { goToSurvey } from './survey';
+import { Transcript } from './transcript';
 
 /** En la capacitación inicial cada pieza lleva a la siguiente, y la última al registro, o a las demás si ya lo hizo. Las otras no empujan a nadie. */
 const afterIn = (course: CourseCard, lesson: LessonCard, member: boolean | null) => {
@@ -49,22 +50,30 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   const [attempt, setAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [small, setSmall] = useState(false);
+  // Lo que se dice, y por qué segundo va. Mientras se publica una versión puede contestar la anterior, que no la trae
+  const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [at, setAt] = useState(-1);
   const box = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
-  usePlayback(frame, playing && Boolean(url), { watched: () => mark(lesson.id, true), ended: after ? () => router.push(after) : goToSurvey });
+  // El reproductor avisa unas cuatro veces por segundo: el margen evita que la frase llegue tarde
+  const sound = (seconds: number) => setAt(Math.floor(seconds + 0.3));
+  const go = usePlayback(frame, playing && Boolean(url), { watched: () => mark(lesson.id, true), ended: after ? () => router.push(after) : goToSurvey, at: sound });
   useEffect(() => { if (playing && after) router.prefetch(after); }, [playing, after, router]);
   const poster = small ? lesson.thumbUrl : posterUrl(lesson.thumbUrl);
   useEffect(() => {
     let current = true;
-    api<LessonContent>(`/training/lessons/${lesson.id}`).then((c) => { if (current) { setUrl(c.videoUrl); setFailed(!c.videoUrl); } }, () => { if (current) setFailed(true); });
+    api<LessonContent>(`/training/lessons/${lesson.id}`).then((c) => { if (current) { setUrl(c.videoUrl); setLines(c.transcript ?? []); setFailed(!c.videoUrl); } }, () => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [lesson.id, attempt]);
   // YouTube responde una imagen diminuta cuando no guardó la portada grande
   const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
-  const play = () => { mark(lesson.id); morph(() => setPlaying(true)); box.current?.scrollIntoView({ block: 'nearest' }); };
-  const wrong = playing && failed;
+  const play = () => { mark(lesson.id); morph(() => setPlaying(true)); };
+  const wrong = playing && failed, read = playing && Boolean(url) && lines.length > 0;
+  // Con transcripción el video sube hasta arriba: así caben los dos en la pantalla. De una vez, dentro del cambio de pantalla: deslizándose,
+  // el navegador a veces lo dejaba a medias cuando la lista también se movía
+  useLayoutEffect(() => { if (playing) box.current?.scrollIntoView({ block: read ? 'start' : 'nearest', behavior: 'instant' }); }, [playing, read]);
   return (
     <Stage {...useAbout(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group mt-7 max-lg:hidden')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
-      <div ref={box} className="stage-video scroll-mt-20">
+      <div ref={box} className="stage-video">
         {playing && url ? <iframe ref={frame} src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
           <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
             <Screen>
@@ -80,6 +89,7 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
           </div>
         )}
       </div>
+      {read ? <Transcript lines={lines} at={at} onSeek={(to) => { sound(to); go(to); }} /> : null}
     </Stage>
   );
 }

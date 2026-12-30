@@ -4,6 +4,8 @@ import { PANEL, SITIO, afuera, distribuidor, entrar, pdf, quejas } from './comun
 /** Una capacitación de principio a fin: el dueño la arma y la publica; alguien la hace completa y responde; el dueño ve cómo le fue. */
 test.describe.configure({ mode: 'serial' });
 const mark = Date.now().toString(36).toUpperCase(), title = `Vender desde cero ${mark}`, wish = `Más ejemplos ${mark}`;
+/** Tantas frases como un video de verdad: con ellas se prueba después cómo corre la lista (`paginas.spec.ts`). */
+const said = Array.from({ length: 40 }, (_, i) => ({ at: `${Math.floor(i / 12)}:${String((i * 5) % 60).padStart(2, '0')}`, text: `Frase número ${i}, tan larga como las de verdad para que en un celular ocupe dos renglones.` }));
 let id = '', slug = '';
 
 const saved = (page: Page, text: string) => expect(page.locator('[data-sonner-toast]', { hasText: text }).first()).toBeVisible();
@@ -38,6 +40,7 @@ test('el dueño la crea con una guía en PDF, un video y una guía escrita', asy
   await page.getByLabel('Enlace del video').fill('https://youtu.be/jNQXAC9IVRw');
   await expect(page.getByLabel('Título del video')).toHaveValue('Título que trae YouTube');
   await page.getByLabel('Título del video').fill('Tu primera venta');
+  await page.getByRole('textbox', { name: 'Transcripción' }).fill(said.map(({ at, text }, i) => `${at}${i ? ' ' : '\n'}${text}`).join('\n'));
   await page.getByRole('button', { name: 'Agregar video' }).click();
   await saved(page, 'Video agregado');
 
@@ -79,6 +82,8 @@ test('alguien lee la guía, ve el video, termina y responde la encuesta', async 
   const watched = page.waitForRequest((r) => r.url().endsWith('/visit') && r.postDataJSON().done === true);
   await page.getByRole('button', { name: 'Ver el video' }).click();
   await watched;
+  // Lo que se escribió en el panel, frase por frase
+  await expect(page.getByRole('region', { name: 'Transcripción' }).getByRole('button')).toHaveText(said.map(({ at, text }) => `${at}${text}`));
   await expect(page.getByRole('region', { name: 'Encuesta' })).toHaveCount(0);
 
   // Se baja y después se hace clic, como una persona: en el mismo instante, el navegador todavía cree que ahí está el video

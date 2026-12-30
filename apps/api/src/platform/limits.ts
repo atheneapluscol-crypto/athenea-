@@ -7,7 +7,7 @@ type Counter = Pick<FastifyRateLimitStore, 'incr' | 'child'>;
 const Shared = load('@fastify/rate-limit/store/RedisStore.js') as new (keep: boolean, grow: boolean, redis: Redis) => Counter;
 const Own = load('@fastify/rate-limit/store/LocalStore.js') as new (keep: boolean, grow: boolean) => Counter;
 
-/** Entre todas las copias se lleva una sola cuenta, en Redis. Si no contesta, cada una sigue con la suya: probar códigos nunca queda sin freno. */
+/** Entre todas las copias se lleva una sola cuenta, en Redis. Si no contesta, cada una sigue con la suya, desde cero: probar códigos nunca queda sin freno, y el dueño puede entrar aunque Redis esté caído. */
 class Counting implements Counter {
   constructor(private readonly shared: Counter, private readonly own: Counter) {}
   incr(...[key, done, window, max]: Parameters<Counter['incr']>) {

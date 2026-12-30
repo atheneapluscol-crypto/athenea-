@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getQueueToken } from '@nestjs/bullmq';
-import type { Job, Queue } from 'bullmq';
+import { Worker, type Job, type Queue } from 'bullmq';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMPORT_QUEUE } from '../../src/modules/imports/imports.service.js';
 import { ImportsProcessor, ImportsService } from '../../src/modules/imports/index.js';
@@ -45,12 +45,15 @@ describe.each([['cortado', 'cut'], ['mudo', 'mute']] as const)('Redis %s', (_, f
     expect(tries).toEqual([...Array(10).fill(401), 429, 429]);
     redis.fix(); await back();
   });
-  it('lo confirmado que no alcanza a entrar a la cola al arrancar queda para reintentar', async () => {
+  it('lo confirmado que no alcanza a entrar a la cola sigue confirmado, y entra solo cuando se pueda', async () => {
     const { id } = await h.db.importJob.create({ data: { fileName: 'a.csv', status: 'QUEUED', payload: {}, summary: {}, errors: [], createdBy: randomUUID() } });
     redis[failure]();
     await h.app.get(ImportsService).resumePending();
-    expect((await h.db.importJob.findUniqueOrThrow({ where: { id } })).status).toBe('FAILED');
+    expect((await h.db.importJob.findUniqueOrThrow({ where: { id } })).status).toBe('QUEUED');
     redis.fix(); await back();
+    await h.app.get(ImportsService).resumePending();
+    const waiting = await h.app.get<Queue>(getQueueToken(IMPORT_QUEUE)).getWaiting();
+    expect(waiting.map((job) => job.data.id)).toContain(id);
   });
   it('una carga masiva no se queda colgada ni a medias: se avisa y queda lista para reintentar', async () => {
     const { cookie } = await h.admin();
@@ -62,6 +65,23 @@ describe.each([['cortado', 'cut'], ['mudo', 'mute']] as const)('Redis %s', (_, f
     redis.fix(); await back();
     expect((await h.call('POST', `/admin/imports/${job.id}/confirm`, { cookie })).status).toBe(202);
   });
+});
+
+it('cada cinco minutos se buscan las cargas confirmadas que nunca entraron a la cola', async () => {
+  const queue = h.app.get<Queue>(getQueueToken(IMPORT_QUEUE)), waiting = async () => (await queue.getWaiting()).map((job) => job.data.id);
+  // El proceso de tareas, con su reloj adelantado y sin tomar trabajo: así se ve lo que entra a la cola
+  const worker = new Worker(IMPORT_QUEUE, null, { connection: queue.opts.connection, autorun: false }), tasks = Object.defineProperty(new ImportsProcessor(h.app.get(ImportsService)), 'worker', { value: worker });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    await tasks.onApplicationBootstrap();
+    const { id } = await h.db.importJob.create({ data: { fileName: 'a.csv', status: 'QUEUED', payload: {}, summary: {}, errors: [], createdBy: randomUUID() } });
+    vi.advanceTimersByTime(5 * 60_000 - 1);
+    await new Promise((done) => setTimeout(done, 300));
+    expect(await waiting()).not.toContain(id);
+    vi.advanceTimersByTime(1);
+    for (let i = 0; i < 50 && !(await waiting()).includes(id); i++) await new Promise((done) => setTimeout(done, 100));
+    expect(await waiting()).toContain(id);
+  } finally { tasks.onModuleDestroy(); vi.useRealTimers(); await worker.close(); }
 });
 
 describe.each([['cortada', 'cut'], ['muda', 'mute']] as const)('base %s', (_, failure) => {

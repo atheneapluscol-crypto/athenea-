@@ -39,7 +39,7 @@ const READ: Partial<Record<HistoryKind, (db: Db, id: string) => Promise<Sheet | 
   },
   async lesson(db, id) {
     const l = await db.lesson.findUnique({ where: { id }, include: { course: { select: { title: true } } } });
-    return l && { subject: l.title, facts: [fact('Título', l.title), fact('Capacitación', l.course.title), fact('Resumen', l.summary), fact('Texto', l.body), fact('Video', l.videoId && 'Con video', l.videoId), fact('PDF', l.documentUrl && 'Con PDF', l.documentUrl), fact('Enlaces', many((l.resources as unknown[]).length, 'enlace', 'enlaces'), l.resources)] };
+    return l && { subject: l.title, facts: [fact('Título', l.title), fact('Capacitación', l.course.title), fact('Resumen', l.summary), fact('Texto', l.body), fact('Video', l.videoId && 'Con video', l.videoId), fact('Transcripción', l.transcript), fact('PDF', l.documentUrl && 'Con PDF', l.documentUrl), fact('Enlaces', many((l.resources as unknown[]).length, 'enlace', 'enlaces'), l.resources)] };
   },
   async live(db, id) {
     const s = await db.liveSession.findUnique({ where: { id } });

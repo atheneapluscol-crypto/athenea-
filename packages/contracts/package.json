@@ -19,6 +19,10 @@
     "./orden": {
       "types": "./dist/orden.d.ts",
       "default": "./dist/orden.js"
+    },
+    "./transcript": {
+      "types": "./dist/transcript.d.ts",
+      "default": "./dist/transcript.js"
     }
   },
   "scripts": {

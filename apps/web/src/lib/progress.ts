@@ -1,5 +1,5 @@
 import type { SurveyQuestion } from '@athenea/contracts';
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { api } from './api';
 
 /**
@@ -69,23 +69,33 @@ export const ready = (course: { id: string; lessons: { id: string }[]; survey: S
 
 /** Se da por visto con el 90 %: casi nadie se queda a la despedida. */
 const ENOUGH = 0.9;
-/** Lo que cuenta el reproductor de YouTube o el de Bunny: por dónde va, de cuánto. */
-export function playback(data: unknown): { at: number; total: number; ended: boolean } | null {
+/** Lo que cuenta el reproductor de YouTube o el de Bunny: por dónde va, de cuánto. `at` es null cuando no lo dice, que no es lo mismo que ir en 0. */
+export function playback(data: unknown): { at: number | null; total: number; ended: boolean } | null {
   let message: { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number }; value?: { seconds?: number; duration?: number } };
   try { message = (typeof data === 'string' ? JSON.parse(data) : data) as typeof message; } catch { return null; }
   if (!message || typeof message !== 'object') return null;
   const { info, value } = message;
-  if (info && typeof info === 'object') return { at: info.currentTime ?? 0, total: info.duration ?? 0, ended: info.playerState === 0 };
-  if (message.event === 'ended') return { at: 0, total: 0, ended: true };
-  return message.event === 'timeupdate' && value ? { at: value.seconds ?? 0, total: value.duration ?? 0, ended: false } : null;
+  if (info && typeof info === 'object') return { at: info.currentTime ?? null, total: info.duration ?? 0, ended: info.playerState === 0 };
+  if (message.event === 'ended') return { at: null, total: 0, ended: true };
+  return message.event === 'timeupdate' && value ? { at: value.seconds ?? null, total: value.duration ?? 0, ended: false } : null;
 }
 
-/** Oye al reproductor sin cargar nada más: los dos hablan por mensajes. Se saluda varias veces porque no avisa cuándo está listo. */
-export function usePlayback(frame: RefObject<HTMLIFrameElement | null>, on: boolean, tell: { watched?: () => void; ended?: () => void; total?: (seconds: number) => void }) {
-  const latest = useRef(tell);
+/** Lleva el video a un momento y lo deja andando. Cada reproductor atiende lo suyo y deja pasar lo del otro. */
+function seek(frame: HTMLIFrameElement | null, seconds: number) {
+  const youtube = { event: 'command', id: 'athenea', channel: 'widget' }, bunny = { context: 'player.js', version: '0.0.11' };
+  for (const message of [{ ...youtube, func: 'seekTo', args: [seconds, true] }, { ...youtube, func: 'playVideo', args: [] }, { ...bunny, method: 'setCurrentTime', value: seconds }, { ...bunny, method: 'play' }]) frame?.contentWindow?.postMessage(JSON.stringify(message), '*');
+}
+
+/** Oye al reproductor sin cargar nada más: los dos hablan por mensajes. Se saluda varias veces porque no avisa cuándo está listo. Devuelve cómo llevarlo a otro momento. */
+export function usePlayback(frame: RefObject<HTMLIFrameElement | null>, on: boolean, tell: { watched?: () => void; ended?: () => void; total?: (seconds: number) => void; at?: (seconds: number) => void }) {
+  const latest = useRef(tell), started = useRef(false);
+  // A qué momento se le pidió ir, mientras llega: hasta entonces, lo que cuente es de antes
+  const going = useRef<{ to: number; until: number } | null>(null);
   useEffect(() => { latest.current = tell; });
+  const go = useCallback((to: number) => { going.current = { to, until: started.current ? Date.now() + 2_000 : Infinity }; seek(frame.current, to); }, [frame]);
   useEffect(() => {
     if (!on) return;
+    started.current = false; going.current = null;
     let heard = false, last = 0, watched = 0, known = 0;
     const hello = () => {
       const to = frame.current?.contentWindow;
@@ -99,15 +109,23 @@ export function usePlayback(frame: RefObject<HTMLIFrameElement | null>, on: bool
       heard = true;
       if (now.total && now.total !== known) { known = now.total; latest.current.total?.(now.total); }
       // Solo suma lo que de verdad pasó en pantalla. Llegar al final siempre lo termina: si no, quien adelantó un poco quedaría atascado
-      const step = now.at - last;
+      const at = now.at ?? last, step = at - last;
       if (step > 0 && step < 3) watched += step;
-      if (now.at) last = now.at;
-      if (now.ended || (known && watched >= known * 0.5 && now.at >= known * ENOUGH)) latest.current.watched?.();
+      if (now.at !== null) {
+        // En 0 puede estar todavía cargando: anda desde que se mueve
+        const first = at > 0 && !started.current, { to = 0, until = 0 } = going.current ?? {};
+        last = at; started.current ||= first;
+        if (Date.now() >= until || (at > to - 0.5 && at < to + 3)) { going.current = null; latest.current.at?.(at); }
+        // Se le pidió cuando todavía cargaba, y no alcanzó a oír
+        else if (first) go(to);
+      }
+      if (now.ended || (known && watched >= known * 0.5 && at >= known * ENOUGH)) latest.current.watched?.();
       if (now.ended) latest.current.ended?.();
     };
     hello();
     const timer = setInterval(() => { if (heard) clearInterval(timer); else hello(); }, 500);
     window.addEventListener('message', hear);
     return () => { clearInterval(timer); window.removeEventListener('message', hear); };
-  }, [on, frame]);
+  }, [on, frame, go]);
+  return go;
 }

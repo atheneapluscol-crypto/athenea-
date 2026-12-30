@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OrderInput, Phone, ProductInput, SiteSettings } from '@athenea/contracts';
+import { LessonInput, OrderInput, Phone, ProductInput, SiteSettings, transcriptLines, transcriptText } from '@athenea/contracts';
 import { buildTree, collectIds, createsCycle, findNode, type FlatCategory } from '../../src/modules/catalog/tree.js';
 import { bunnyEmbedUrl } from '../../src/modules/media/signing.js';
 import { hashCode, matches } from '../../src/modules/identity/access-code.js';
@@ -96,4 +96,52 @@ it('las columnas del gráfico empiezan en días, lunes y primeros de mes, y se c
   expect([month!.previous.from, month!.previous.to].map((d) => d.toISOString())).toEqual(['2025-01-01T05:00:00.000Z', '2025-12-28T02:00:00.000Z']);
   // De noche en Colombia ya es otro día en UTC: 28 de febrero de 2029 con el 28 de 2028, que fue bisiesto, y el 29 con el 28
   expect(['2029-03-01T01:00:00Z', '2028-03-01T01:00:00Z'].map((at) => trendRange('MONTH', Date.parse(at)).previous.to.toISOString())).toEqual(['2028-02-29T01:00:00.000Z', '2027-03-01T01:00:00.000Z']);
+});
+
+describe('la transcripción de un video', () => {
+  const read = (...rows: string[]) => transcriptLines(rows.join('\n')).map(({ at, text }) => [at, text]);
+  it('se entiende escrita a mano, copiada de YouTube o de un archivo de subtítulos', () => {
+    const said = [[0, 'Hola a todos.'], [22, 'Entra al catálogo y busca.']];
+    expect(read('0:00 Hola a todos.', '0:22 Entra al catálogo', 'y busca.')).toEqual(said);
+    expect(read('0:00', 'Hola a todos.', '', '0:22', 'Entra al catálogo y busca.')).toEqual(said);
+    expect(read('1', '00:00:00,000 --> 00:00:02,500', 'Hola a todos.', '', '2', '00:00:22,000 --> 00:00:25,000', '<i>Entra al catálogo</i>', 'y busca.')).toEqual(said);
+    expect(read('WEBVTT', 'Kind: captions', '', '00:00.000 --> 00:02.500 align:start', 'Hola a todos.', '', '00:22.000 --> 00:25.000', 'Entra al catálogo y busca.')).toEqual(said);
+  });
+  it('no pierde ni confunde lo que se dice', () => {
+    expect(read('Bienvenidos', '0:05 Sigue')).toEqual([[0, 'Bienvenidos'], [5, 'Sigue']]);
+    expect(read('00:01.000 --> 00:02.000', '10:30 de la mañana', '50000')).toEqual([[1, '10:30 de la mañana 50000']]);
+    expect(read('1:02:03 Tarde', '0:09 Antes', '0:12')).toEqual([[9, 'Antes'], [3723, 'Tarde']]);
+    // Una flecha en lo que se dice no lo vuelve un archivo de subtítulos
+    expect(read('0:10 De A --> B', '0:20 Y sigue')).toEqual([[10, 'De A --> B'], [20, 'Y sigue']]);
+    expect([read(''), read('Sin ningún tiempo', '')]).toEqual([[], []]);
+  });
+  it('de un archivo de subtítulos solo queda lo que se dice', () => {
+    expect(read('WEBVTT', '', 'STYLE', '::cue { color: red }', '', 'entrada', '00:01.000 --> 00:02.000', 'Hola', '', 'NOTE revisar esto', '', 'cierre', '00:05.000 --> 00:07.000', ' ', '<v Ana>2 &lt; 3 &amp;&nbsp;5 &gt; 4</v>', '9', '00:09.000 --> 00:10.000', 'Chao')).toEqual([[1, 'Hola'], [5, '2 < 3 & 5 > 4'], [9, 'Chao']]);
+    expect(read('00:01.000 --> 00:02.000', '&iquest;Caf&#233; o ma&ntilde;an&#xE1;&#0;&#xD800;&#9999999; &eacute;l &otro;?')).toEqual([[1, '¿Café o mañaná él &otro;?']]);
+    expect(transcriptLines('WEBVTT\r\r00:00.000 --> 00:01.000\rHola\r')).toEqual([{ at: 0, text: 'Hola' }]);
+    // Y al volver a leerlo ya guardado, no se le quita nada
+    expect(read('0:05 2 < 3 & 5 > 4')).toEqual([[5, '2 < 3 & 5 > 4']]);
+  });
+  it('lo que empieza en el mismo segundo es una sola frase', () => {
+    expect(read('0:05 Uno', '0:09 Tres', '0:05 dos')).toEqual([[5, 'Uno dos'], [9, 'Tres']]);
+    expect(read('00:05.100 --> 00:05.400', 'Uno', '', '00:05.500 --> 00:07.000', 'dos')).toEqual([[5, 'Uno dos']]);
+  });
+  it('guardarla y volver a leerla da lo mismo', () => {
+    const lines = transcriptLines('0:07 Uno\n1:02:03 Dos\n24:00:00 Tres');
+    expect(transcriptText(lines)).toBe('0:07 Uno\n62:03 Dos\n1440:00 Tres');
+    expect(transcriptLines(transcriptText(lines))).toEqual(lines);
+  });
+  it('sin mandarla queda la que había; vacía la quita; sin tiempos no se acepta', () => {
+    const input = (body: object) => LessonInput.safeParse({ title: 'x', ...body });
+    const good = [{}, { transcript: null }, { transcript: '  ' }, { transcript: '0:01\nHola' }].map(input);
+    expect(good.map((r) => r.success)).toEqual([true, true, true, true]);
+    expect(good.map((r) => r.data?.transcript)).toEqual([undefined, null, null, '0:01 Hola']);
+    expect(input({ transcript: 'Hola' }).error?.issues[0]).toMatchObject({ path: ['transcript'], message: expect.stringContaining('0:22') });
+  });
+  it('una enorme y mal escrita no detiene la API', () => {
+    const start = performance.now();
+    const wide = ' '.repeat(90_000);
+    for (const raw of [`0:01${wide}\u2028a`, `0:01${wide}\u0085a`, `0:01${wide}--> x`, `0:01 --> 0:02\n5${wide}x\n0:03${wide}--> x`, `0:01 --> 0:02\n${'&#'.repeat(45_000)}`, `0:01 a\n${'b\n'.repeat(49_000)}`, `0:01 ${'<'.repeat(99_000)}`, ' '.repeat(99_999), `${'1'.repeat(99_000)}:`]) transcriptLines(raw);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

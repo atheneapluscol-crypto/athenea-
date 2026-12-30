@@ -39,11 +39,17 @@ test('en celular una categoría abre con sus productos, y su presentación va al
   }
 });
 
-test('un video se abre con un solo botón: en celular es su imagen, en computador va junto al título', async ({ page, isMobile }) => {
+/** La página del primer video publicado. */
+async function video(page: Page) {
   interface Course { slug: string; lessons: { id: string; kind: string }[] }
   const courses: Course[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
   const [found] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'video').map((l) => `/capacitaciones/${c.slug}/${l.id}`));
   test.skip(!found, 'no hay videos publicados');
+  return found!;
+}
+
+test('un video se abre con un solo botón: en celular es su imagen, en computador va junto al título', async ({ page, isMobile }) => {
+  const found = await video(page);
   await distribuidor(page);
   await page.goto(SITIO + found);
   const button = page.getByRole('button', { name: 'Ver el video' }), image = page.locator('.stage-video');
@@ -52,6 +58,63 @@ test('un video se abre con un solo botón: en celular es su imagen, en computado
   await button.click();
   await expect(image.locator('iframe')).toBeVisible();
   await expect(button).toHaveCount(0);
+});
+
+test('mientras se ve un video, lo que se dice va debajo: sigue sola la frase que suena y lleva a la que se toca', async ({ page }) => {
+  // Las frases son las que entrega la API: las de la demo, o las que se escribieron en el panel en `capacitaciones.spec.ts`
+  const found = await video(page), lesson = await page.request.get(`${SITIO}/api/training/lessons/${found.split('/').at(-1)}`), { transcript: said }: { transcript: { at: number; text: string }[] } = await lesson.json();
+  expect(said.length, 'frases del primer video').toBeGreaterThanOrEqual(40);
+  // Solo el reproductor es de mentira, porque no es de este proyecto. Habla como el de Bunny: mientras carga no oye; después avisa por dónde va, y obedece cuando le piden otro momento
+  const player = `<script>const tell = (seconds) => parent.postMessage(JSON.stringify({ context: 'player.js', event: 'timeupdate', value: { seconds, duration: 9999 } }), '*');
+    let playing = false; window.went = []; window.go = tell; window.start = () => { playing = true; tell(0.2); };
+    addEventListener('message', ({ data }) => { const m = JSON.parse(data); if (playing && m.method === 'setCurrentTime') { went.push(m.value); tell(m.value + 0.1); } });</script>`;
+  for (const host of ['iframe.mediadelivery.net', 'www.youtube-nocookie.com']) await page.route(`https://${host}/**`, (route) => route.fulfill({ contentType: 'text/html', body: player }));
+  await distribuidor(page);
+  await page.goto(SITIO + found);
+  await expect(page.getByRole('heading', { name: 'Transcripción' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver el video' }).click();
+  const box = page.getByRole('region', { name: 'Transcripción' }), now = box.locator('[aria-current]'), line = (i: number) => box.getByRole('listitem').nth(i).getByRole('button');
+  const inside = async <T,>(run: string) => (await (await page.locator('.stage-video iframe').elementHandle())!.contentFrame())!.evaluate(run) as Promise<T>;
+  const still = () => box.getByRole('list').evaluate((list) => new Promise<void>((done) => { let top = -1; const look = () => { if (list.scrollTop === top) done(); else { top = list.scrollTop; setTimeout(look, 150); } }; look(); }));
+  const sounds = async (i: number) => { await expect(line(i)).toHaveAttribute('aria-current', 'true'); await expect(now).toHaveCount(1); };
+  await expect(box.getByRole('listitem')).toHaveCount(said.length);
+  await expect(line(30)).toContainText(said[30]!.text);
+  // Tocada mientras el video carga, va a ese momento apenas arranca
+  await line(2).dispatchEvent('click');
+  await inside('start()');
+  await expect.poll(() => inside('went')).toEqual([said[2]!.at]);
+  await sounds(2);
+  // Los dos caben a la vez en la pantalla
+  await expect(page.locator('.stage-video iframe')).toBeInViewport({ ratio: 0.99 });
+  await expect(now).toBeInViewport({ ratio: 0.99 });
+  const y = await page.evaluate(() => scrollY);
+  await still();
+  await inside(`go(${said[30]!.at + 0.2})`);
+  await sounds(30);
+  await expect(now).toBeInViewport({ ratio: 0.99 });
+  // Se mueve la lista, no la página
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+  // Se toca lo que ya se ve quieto. Si no, el navegador de la prueba corre la página para alcanzar la frase, y el clic cae en el video
+  await still();
+  await line(31).click();
+  await sounds(31);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await sounds(32);
+  // Quien la mueve para leer otra parte no la pierde; al rato, si el video sigue, vuelve a la frase que suena. El rato son seis segundos de verdad
+  await box.getByRole('list').hover(); await page.mouse.wheel(0, -900);
+  await inside(`go(${said[33]!.at + 0.2})`);
+  await sounds(33);
+  await page.waitForTimeout(1000);
+  await expect(now).not.toBeInViewport();
+  await page.waitForTimeout(5500);
+  await expect(now).not.toBeInViewport();
+  await inside(`go(${said[33]!.at + 1})`);
+  await expect(now).toBeInViewport({ ratio: 0.99 });
+  // Con el teclado es una sola parada: desde cualquier frase, Tab sale de la lista
+  await line(33).focus(); await page.keyboard.press('ArrowUp');
+  await expect(line(32)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(box.locator(':focus')).toHaveCount(0);
 });
 
 test('toda sección se encuentra a la vista, sin desplegar nada, y la que aún no tiene productos abre y lo dice', async ({ page }) => {

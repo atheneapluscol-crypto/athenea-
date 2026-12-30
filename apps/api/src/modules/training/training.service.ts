@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { DEFAULT_SURVEY, type CourseCard, type CourseDetail, type CourseInput, type LessonContent, type LessonInput, type SurveyQuestion } from '@athenea/contracts';
+import { DEFAULT_SURVEY, transcriptLines, type CourseCard, type CourseDetail, type CourseInput, type LessonContent, type LessonInput, type SurveyQuestion } from '@athenea/contracts';
 import type { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
@@ -39,9 +39,9 @@ export class TrainingService {
   /** Abierta a todos, como el resto del sitio. El enlace del video vence, por eso se firma en cada visita. */
   async lesson(id: string): Promise<LessonContent> {
     const json = await this.cache.json('training', `lesson:${id}`, async () => {
-      const lesson = await this.db.lesson.findFirst({ where: { id, course: { published: true } }, select: { id: true, body: true, videoId: true, documentUrl: true, resources: true } });
+      const lesson = await this.db.lesson.findFirst({ where: { id, course: { published: true } }, select: { id: true, body: true, videoId: true, transcript: true, documentUrl: true, resources: true } });
       if (!lesson) throw new NotFoundException('Lección no encontrada');
-      return lesson;
+      return { ...lesson, transcript: transcriptLines(lesson.transcript ?? '') };
     });
     const { videoId, ...rest } = JSON.parse(json) as Omit<LessonContent, 'videoUrl'> & { videoId: string | null };
     return { ...rest, videoUrl: videoId ? this.media.playbackUrl(videoId) : null };

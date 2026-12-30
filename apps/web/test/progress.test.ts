@@ -29,9 +29,13 @@ describe('lo que ya se vio', () => {
 describe('por dónde va el video', () => {
   it('entiende a YouTube y a Bunny', () => {
     expect(playback('{"event":"infoDelivery","info":{"currentTime":12.5,"duration":60}}')).toEqual({ at: 12.5, total: 60, ended: false });
-    expect(playback('{"event":"infoDelivery","info":{"playerState":0}}')).toEqual({ at: 0, total: 0, ended: true });
+    expect(playback('{"event":"infoDelivery","info":{"playerState":0}}')).toEqual({ at: null, total: 0, ended: true });
     expect(playback('{"context":"player.js","event":"timeupdate","value":{"seconds":3,"duration":9}}')).toEqual({ at: 3, total: 9, ended: false });
-    expect(playback({ context: 'player.js', event: 'ended' })).toEqual({ at: 0, total: 0, ended: true });
+    expect(playback({ context: 'player.js', event: 'ended' })).toEqual({ at: null, total: 0, ended: true });
+  });
+  it('ir en el comienzo no es lo mismo que no decir por dónde va', () => {
+    expect([playback({ event: 'infoDelivery', info: { currentTime: 0 } })?.at, playback({ event: 'timeupdate', value: { seconds: 0, duration: 9 } })?.at]).toEqual([0, 0]);
+    expect([playback({ event: 'infoDelivery', info: { duration: 60 } })?.at, playback({ event: 'timeupdate', value: {} })?.at]).toEqual([null, null]);
   });
   it('ignora los mensajes de otros', () => { for (const other of ['hola', '5', 'null', null, undefined, {}, '{"event":"ready"}']) expect(playback(other)).toBeNull(); });
 });

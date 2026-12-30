@@ -43,7 +43,7 @@ export interface ImportJob {
 }
 export interface Lesson {
   id: string; title: string; summary: string | null; body: string | null; videoId: string | null; documentUrl: string | null; durationSeconds: number; resources: { title: string; url: string }[];
-  thumbUrl: string | null;
+  transcript: string | null; thumbUrl: string | null;
 }
 export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; initial: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }
 export interface Dashboard {
