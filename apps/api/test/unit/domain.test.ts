@@ -130,7 +130,10 @@ describe('la transcripción de un video', () => {
     const lines = transcriptLines('0:07 Uno\n1:02:03 Dos\n24:00:00 Tres');
     expect(transcriptText(lines)).toBe('0:07 Uno\n62:03 Dos\n1440:00 Tres');
     expect(transcriptLines(transcriptText(lines))).toEqual(lines);
-    for (const raw of ['0:75 Uno', '9999:99 Uno', '99:99:99 Uno', '9999:99 --> 9999:99\nUno']) { const odd = transcriptLines(raw); expect([odd.length, transcriptLines(transcriptText(odd))], raw).toEqual([1, odd]); }
+    for (const [raw, at] of [['0:75 Uno', 75], ['9999:99 Uno', 599_999], ['99:99:99 Uno', 362_439], ['9999:99 --> 9999:99\nUno', 599_999]] as const) {
+      const odd = transcriptLines(raw);
+      expect([odd, transcriptLines(transcriptText(odd))], raw).toEqual([[{ at, text: 'Uno' }], [{ at, text: 'Uno' }]]);
+    }
   });
   it('sin mandarla queda la que había; vacía la quita; sin tiempos no se acepta', () => {
     const input = (body: object) => LessonInput.safeParse({ title: 'x', ...body });

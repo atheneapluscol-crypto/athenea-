@@ -93,7 +93,8 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   expect(bad).toEqual([]);
   expect(calls.length).toBeGreaterThan(4_000);
   expect(seen.get(400)).toBeGreaterThan(2_000);
-}, 60_000);
+  // Son miles de peticiones: en un equipo ocupado tardan
+}, 180_000);
 
 it('ninguna dirección absurda tumba ninguna ruta', async () => {
   const { cookie } = await h.admin();

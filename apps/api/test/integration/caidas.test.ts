@@ -8,6 +8,8 @@ import { startApp, type Harness } from './harness.js';
 import { wire } from './wire.js';
 
 /** Postgres y Redis de verdad, a través de un cable que se corta o se queda mudo en plena faena. */
+// Cada una espera cortes de varios segundos, uno tras otro. Lo que debe tardar la API se mira en cada prueba
+vi.setConfig({ testTimeout: 60_000 });
 let h: Harness, pg: Awaited<ReturnType<typeof wire>>, redis: typeof pg;
 beforeAll(async () => {
   [pg, redis] = [await wire(process.env.DATABASE_URL!), await wire(process.env.REDIS_URL!)];

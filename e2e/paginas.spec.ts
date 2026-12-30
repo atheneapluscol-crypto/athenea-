@@ -63,10 +63,14 @@ test('un video se abre con un solo botón: en celular es su imagen, en computado
 test('un video tocado antes de que la página termine de cargar se abre igual', async ({ page }) => {
   await distribuidor(page);
   const found = await video(page);
-  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await new Promise((late) => setTimeout(late, 1500)); await route.continue(); });
+  // El código de la página no llega hasta después del toque
+  let arrive = () => {};
+  const tapped = new Promise<void>((done) => { arrive = done; });
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await tapped; await route.continue(); });
   await page.goto(SITIO + found, { waitUntil: 'commit' });
   await page.getByRole('button', { name: 'Ver el video' }).click();
   await expect(page.locator('.stage-video iframe')).toHaveCount(0);
+  arrive();
   await expect(page.locator('.stage-video iframe')).toBeVisible();
 });
 

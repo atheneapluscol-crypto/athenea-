@@ -92,10 +92,18 @@ it('quien guarda ve lo suyo enseguida, aunque todos estén mirando', async () =>
   const { product, category, admin } = await h.catalog();
   let on = true, looks = 0;
   const statuses = new Set<number>(), crowd = Promise.all(Array.from({ length: 20 }, async () => { while (on) { statuses.add((await h.call('GET', `/catalog/products/${product.slug}`)).status); looks++; } }));
+  // Si la base tarda más de un segundo, a propósito se entrega la última respuesta buena: en un equipo ahogado se mira otra vez
+  const look = async () => {
+    for (;;) {
+      const start = performance.now(), both = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]);
+      if (performance.now() - start < 990) return both;
+    }
+  };
   try {
     for (let i = 1; i <= 25; i++) {
-      await h.call('PUT', `/admin/catalog/products/${product.id}`, { ...admin, body: { name: `VERSION ${i}`, categoryId: category.id, variants: [{ label: 'x', price: i }] } });
-      const [one, list] = await Promise.all([h.call('GET', `/catalog/products/${product.slug}`), h.call('GET', '/catalog/products')]);
+      const saved = await h.call('PUT', `/admin/catalog/products/${product.id}`, { ...admin, body: { name: `VERSION ${i}`, categoryId: category.id, variants: [{ label: 'x', price: i }] } });
+      expect([saved.status, saved.body.name], JSON.stringify(saved.body)).toEqual([200, `VERSION ${i}`]);
+      const [one, list] = await look();
       expect([one.body.name, one.body.minPrice, list.body.items[0].name]).toEqual([`VERSION ${i}`, i, `VERSION ${i}`]);
     }
   } finally { on = false; await crowd; }

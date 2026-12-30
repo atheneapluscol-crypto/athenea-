@@ -1,5 +1,6 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Redis } from 'ioredis';
+import { vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { hashCode } from '../../src/modules/identity/index.js';
 import { CacheService, REDIS } from '../../src/platform/cache.service.js';
@@ -31,7 +32,8 @@ export async function startApp(trustedProxies: string[] = []) {
     app, db, redis, call, cookieOf,
     async reset() {
       // Con tablas casi vacías, borrar cuesta 1 ms y TRUNCATE 37
-      await db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql)));
+      // Limpiar no es lo que se prueba: si el equipo está ahogado y la conexión no llega a tiempo, se intenta otra vez
+      await vi.waitFor(() => db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql))), { timeout: 20_000, interval: 200 });
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };
