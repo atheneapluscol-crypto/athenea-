@@ -10,14 +10,14 @@ export const CAPACITACIONES = [
     description: 'Qué es ATHENEA+, qué puedes vender y cuándo te pagan. Al terminar, te registras y empiezas.',
     piezas: [
       {
-        title: 'Conoce ATHENEA+', summary: 'Quiénes somos, qué puedes vender y las dos formas de ganar.', video: '05', durationSeconds: 232,
+        title: 'Conoce ATHENEA+', summary: 'Quiénes somos, qué puedes vender y las dos formas de ganar.', video: '05', durationSeconds: 236,
         texto: `LO QUE DEBES RECORDAR
 - Afiliarte no cuesta nada: sin inscripción, sin matrícula y sin cuotas.
 - Puedes vender telecomunicaciones, servicios digitales, créditos, videojuegos, viajes y productos de la tienda.
 - En unas líneas cobras tú primero. En las demás te pagamos la comisión el viernes de la semana siguiente.`,
       },
       {
-        title: 'Cómo se vende en cada línea', summary: 'El paso a paso de cada venta, desde el primer mensaje del cliente hasta tu pago.', video: '01', guia: 'guia-del-distribuidor', durationSeconds: 361,
+        title: 'Cómo se vende en cada línea', summary: 'El paso a paso de cada venta, desde el primer mensaje del cliente hasta tu pago.', video: '01', guia: 'guia-del-distribuidor', durationSeconds: 352,
         texto: `LO QUE DEBES RECORDAR
 - Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.
 - En servicios digitales, videojuegos y ventas con pago adelantado te quedas con tu ganancia de una vez.
@@ -31,7 +31,15 @@ export const CAPACITACIONES = [
     description: 'De tu primera venta a manejar un cliente que duda. Míralos en orden: cada uno sigue donde termina el anterior.',
     piezas: [
       {
-        title: 'Cómo vender tu primera cuenta', summary: 'De la consulta al cierre por chat, en cinco pasos.', video: '02', durationSeconds: 197,
+        title: 'Cómo moverte por la página desde el celular', summary: 'El menú de abajo, cómo buscar y ordenar, y cómo consultar un producto por chat.', video: 'celular', durationSeconds: 102,
+        texto: `EN TU CELULAR
+- Abajo siempre tienes Inicio, Catálogo, Capacitaciones, Gestiones y Escríbenos.
+- En Catálogo escoges la línea y después la sección.
+- Si ya sabes el nombre, escríbelo en el buscador y ordena los resultados por precio.
+- En la ficha escoge la duración y la cantidad, y pulsa Consultar por chat. Con eso todavía no estás comprando.`,
+      },
+      {
+        title: 'Cómo vender tu primera cuenta', summary: 'De la consulta al cierre por chat, en cinco pasos.', video: '02', durationSeconds: 194,
         texto: `EN CADA VENTA
 - Confirma por chat que esté disponible.
 - Escoge bien la duración y la cantidad.
@@ -40,14 +48,14 @@ export const CAPACITACIONES = [
 - Acompáñalo con su garantía hasta el último día.`,
       },
       {
-        title: 'Entender lo que el cliente necesita', summary: 'Tres preguntas antes de cotizar, y el dato que se confirma en cada línea.', video: '03', durationSeconds: 283,
+        title: 'Entender lo que el cliente necesita', summary: 'Tres preguntas antes de cotizar, y el dato que se confirma en cada línea.', video: '03', durationSeconds: 282,
         texto: `LAS TRES PREGUNTAS
 - ¿Qué necesitas resolver hoy?
 - ¿Para cuándo y para quién lo necesitas?
 - ¿Cómo prefieres pagarlo o recibirlo?`,
       },
       {
-        title: 'Qué incluye cada cuenta', summary: 'Pantalla, cuenta completa, correo del cliente o código. Explicarlo evita los reclamos.', video: '04', durationSeconds: 248,
+        title: 'Qué incluye cada cuenta', summary: 'Pantalla, cuenta completa, correo del cliente o código. Explicarlo evita los reclamos.', video: '04', durationSeconds: 251,
         texto: `ANTES DE ENTREGAR
 - Lee la modalidad exacta en la ficha.
 - Explica qué incluye y qué no, antes de cobrar.

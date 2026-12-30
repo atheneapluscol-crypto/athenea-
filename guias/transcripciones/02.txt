@@ -1,47 +1,52 @@
-0:00 Bienvenido a tu segunda capacitación de ATHENEA+:
-0:04 cómo vender tu primera cuenta digital,
-0:06 de la consulta al cierre por WhatsApp, paso a paso.
-0:10 Hoy vas a ver el recorrido exacto dentro de nuestra plataforma,
-0:13 cómo calcular tu ganancia al instante y qué responder cuando un cliente tiene dudas para que cierres tu primera venta con total seguridad.
-0:22 Paso 1: entra al catálogo.
-0:24 En la página principal, pulsa el botón Ver catálogo.
-0:27 En la sección “¿Qué quieres vender?” elige Servicios digitales,
-0:29 donde encuentras plataformas de entretenimiento, música, inteligencia artificial, diseño y productividad.
-0:38 También puedes escribir directamente el nombre del servicio en el buscador del catálogo, por ejemplo, Prime Video o Netflix.
-0:44 Al encontrar el producto que busca tu cliente, haz clic sobre su tarjeta para abrir la ficha completa.
-0:50 Paso 2: configura la ficha del producto.
-0:53 Toma como ejemplo Amazon Prime Video, cuenta completa.
-0:56 En la parte superior ves el precio de referencia, la duración seleccionada y el estado disponible, en verde.
-1:03 Debajo eliges la duración exacta que quiere tu cliente: 30, 60, 90, 120, 180 o 365 días.
-1:12 Luego ajustas la cantidad con los botones menos y más.
-1:16 Fíjate en la nota debajo del botón.
-1:18 El mensaje sale con un código para ubicar tu consulta, así que todavía no estás comprando.
-1:23 Paso 3: consulta por chat.
-1:25 Pulsa el botón Consultar por chat y elige el canal de soporte disponible, como soporte principal o soporte secundario por WhatsApp.
-1:32 Se abrirá el chat con un mensaje listo y un código automático de tu consulta.
-1:36 Envíalo tal cual.
-1:38 Nuestro equipo te confirma disponibilidad y el precio base vigente en minutos.
-1:42 Recuerda confirmar siempre antes de cerrar el precio a tu cliente.
-1:46 Paso 4: fija tu precio y cierra la venta.
-1:49 En servicios digitales tú decides cuánto ganas.
-1:52 Hagamos un ejemplo ilustrativo con una cuenta de 30 días.
-1:55 Si el precio base interno es $9.000 y la vendes en $15.000, le cobras los $15.000 al cliente,
-2:01 te quedas con $6.000 de ganancia al instante y nos transfieres únicamente los $9.000.
-2:06 En máximo 5 minutos tras confirmar el pago, recibes el acceso para entregárselo a tu cliente.
-2:12 Recuerda que los valores son ilustrativos y siempre debes validar el precio vigente dentro de la plataforma.
-2:17 ¿Y qué hacer si tu cliente duda?
-2:18 Es muy común en tu primera venta.
-2:20 Si pregunta si es seguro o qué pasa si la cuenta falla, responde con calma en tres puntos claros.
-2:26 Primero, indica desde el inicio el precio final y la duración exacta: 30, 60 o 90 días.
-2:32 Segundo, explica que toda cuenta incluye garantía y soporte real durante todo el periodo adquirido.
-2:38 Tercero, recuerda nuestros horarios de atención: de lunes a viernes de 8 de la mañana a 10 de la noche,
-2:44 y sábados, domingos y festivos de 9 de la mañana a 10 de la noche.
-2:47 Antes de terminar, guarda esta lista rápida para cada venta.
-2:51 Primero, confirma disponibilidad por chat.
-2:53 Segundo, selecciona bien duración y cantidad.
-2:56 Tercero, define tu margen de ganancia.
-2:58 Cuarto, recibe el pago del cliente antes de solicitar el despacho.
-3:02 Y quinto, acompáñalo con su garantía hasta el final del periodo.
-3:06 Así de claro y rápido es cerrar tu primera cuenta.
-3:08 Mucho éxito en tu primera venta.
-3:10 ATHENEA+: conectamos, escuchamos, vendemos.
+0:00 Bienvenido a esta capacitación de ATHENEA+: cómo vender tu primera cuenta digital,
+0:05 de la consulta al cierre por chat, paso a paso.
+0:08 Hoy vas a ver el recorrido exacto dentro de nuestra plataforma,
+0:12 cómo calcular tu ganancia al instante y qué responder cuando un cliente tiene dudas, para que cierres tu primera venta con total seguridad.
+0:19 Paso 1:
+0:20 entra al catálogo.
+0:21 En la página principal, pulsa el botón Ver catálogo.
+0:24 En la sección “¿Qué quieres vender?”
+0:26 elige Servicios digitales, donde encuentras plataformas de entretenimiento, música, inteligencia artificial, diseño y productividad.
+0:35 También puedes escribir directamente el nombre del servicio en el buscador del catálogo,
+0:38 por ejemplo, Prime Video o Netflix.
+0:41 Al encontrar el producto que busca tu cliente, haz clic sobre su tarjeta para abrir la ficha completa.
+0:46 Paso 2:
+0:47 configura la ficha del producto.
+0:49 Toma como ejemplo Amazon Prime Video, cuenta completa.
+0:52 En la parte superior ves el precio de referencia, la duración seleccionada y el estado disponible, en verde.
+1:00 Debajo eliges la duración exacta que quiere tu cliente: 30, 60, 90, 120, 180 o 365 días.
+1:07 Luego ajustas la cantidad con los botones menos y más.
+1:11 Fíjate en la nota debajo del botón.
+1:13 El mensaje sale con un código para ubicar tu consulta, así que todavía no estás comprando.
+1:18 Paso 3:
+1:19 consulta por chat.
+1:20 Pulsa el botón Consultar por chat y elige la línea de soporte que prefieras: WhatsApp, Telegram o Discord.
+1:27 Se abrirá el chat con un mensaje listo y un código automático de tu consulta.
+1:31 Envíalo tal cual.
+1:33 Nuestro equipo te confirma disponibilidad y el precio base vigente en minutos.
+1:37 Recuerda confirmar siempre antes de cerrarle el precio a tu cliente.
+1:40 Paso 4:
+1:41 fija tu precio y cierra la venta.
+1:43 En servicios digitales tú decides cuánto ganas.
+1:47 Hagamos un ejemplo ilustrativo con una cuenta de 30 días.
+1:50 Si el precio base interno es $9.000 y la vendes en $15.000, le cobras los $15.000 al cliente,
+1:55 te quedas con $6.000 de ganancia al instante y nos transfieres únicamente los $9.000.
+2:00 En máximo 5 minutos tras confirmar el pago, recibes el acceso para entregárselo a tu cliente.
+2:05 Recuerda que los valores son ilustrativos y siempre debes validar el precio vigente dentro de la plataforma.
+2:11 ¿Y qué haces si tu cliente duda?
+2:13 Es muy común en tu primera venta.
+2:15 Si pregunta si es seguro o qué pasa si la cuenta falla, responde con calma en tres puntos claros.
+2:21 Primero, indica desde el inicio el precio final y la duración exacta: 30, 60 o 90 días.
+2:27 Segundo, explica que toda cuenta incluye garantía y soporte real durante todo el periodo adquirido.
+2:33 Tercero, recuerda nuestros horarios de atención:
+2:35 de lunes a viernes, de 8 de la mañana a 10 de la noche, y sábados, domingos y festivos de 9 de la mañana a 10 de la noche.
+2:43 Antes de terminar, guarda esta lista rápida para cada venta.
+2:46 Primero, confirma disponibilidad por chat.
+2:49 Segundo, selecciona bien duración y cantidad.
+2:52 Tercero, define tu margen de ganancia.
+2:55 Cuarto, recibe el pago del cliente antes de solicitar el despacho.
+2:58 Y quinto, acompáñalo con su garantía hasta el final del periodo.
+3:02 Así de claro y rápido es cerrar tu primera cuenta.
+3:05 Mucho éxito en tu primera venta.
+3:07 ATHENEA+:
+3:08 conectamos, escuchamos, vendemos.

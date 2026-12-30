@@ -10,7 +10,7 @@ import sys
 import numpy as np
 from faster_whisper import WhisperModel
 
-NOMBRES = 'ATHENEA+, distribuidor, Tigo, ETB, Movistar, Claro, Vanti, EPM, Davivienda, Netflix, Prime Video, Game Pass, libranza, comisión, dropshipping.'
+NOMBRES = 'ATHENEA+, distribuidor, Tigo, ETB, Movistar, Claro, Vanti, EPM, BBVA, Banco de Bogotá, Pichincha, AV Villas, Netflix, Prime Video, Game Pass, libranza, comisión, Tienda.'
 LARGA = 150
 
 sonido = subprocess.run(['ffmpeg', '-v', 'error', '-i', sys.argv[1], '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], stdout=subprocess.PIPE, check=True).stdout
