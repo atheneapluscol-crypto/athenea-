@@ -24,6 +24,21 @@ test('una categoría y un producto', async ({ page }) => {
   for (const path of [`/producto/${items[0].slug}`, `/categoria/${items[0].category.slug}`]) await sana(page, SITIO + path);
 });
 
+test('en celular una categoría abre con sus productos, y su presentación va al final', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'en computador hay espacio para las dos');
+  interface Node { slug: string; description: string | null; productCount: number; children: Node[] }
+  const all = (nodes: Node[]): Node[] => nodes.flatMap((c) => [c, ...all(c.children)]);
+  const told = all(await (await page.request.get(`${SITIO}/api/catalog/categories`)).json()).filter((c) => c.productCount && c.description && c.slug !== 'centro-de-gestiones' && !/^\s*[-•]/m.test(c.description));
+  test.skip(!told.length, 'ninguna categoría trae presentación');
+  for (const { slug } of told.slice(0, 4)) {
+    await page.goto(`${SITIO}/categoria/${slug}`);
+    const cards = page.locator('#contenido a[href^="/producto/"]:visible');
+    await expect(cards.first(), slug).toBeInViewport();
+    const text = page.locator('#contenido section p:visible').first(), last = await cards.last().boundingBox();
+    expect((await text.boundingBox())!.y, slug).toBeGreaterThan(last!.y);
+  }
+});
+
 test('toda sección se encuentra a la vista, sin desplegar nada, y la que aún no tiene productos abre y lo dice', async ({ page }) => {
   test.setTimeout(120_000);
   interface Node { slug: string; productCount: number; children: Node[] }

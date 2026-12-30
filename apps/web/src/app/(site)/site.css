@@ -1,11 +1,44 @@
-html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scroll-padding-top: calc(1.5rem + env(safe-area-inset-top, 0px)); }
 @media (width >= 64rem) { html:has(.site) { scroll-padding-top: 5.5rem; } }
-.site { --tabs: calc(3.5rem + 1px + env(safe-area-inset-bottom)); --text-sm: 0.875rem; --text-sm--line-height: 1.5; --text-base: 1rem; --text-base--line-height: 1.5; background: #fff; font-size: 1rem; line-height: 1.6; }
+.site { --top: env(safe-area-inset-top, 0px); --tabs: calc(3.5rem + 1px + env(safe-area-inset-bottom)); --text-sm: 0.875rem; --text-sm--line-height: 1.5; --text-base: 1rem; --text-base--line-height: 1.5; background: #fff; font-size: 1rem; line-height: 1.6; }
 .site ::selection { background: rgb(0 216 255 / 0.35); color: inherit; }
 .site :is(.bg-night, .hero, .bg-azure) :focus-visible { outline-color: var(--color-cyan); }
 
 /* La barra de abajo en celular: la única letra de 12, para que quepan los cinco nombres completos */
 .tab-bar { height: var(--tabs); padding-bottom: env(safe-area-inset-bottom); font-size: clamp(0.6875rem, 3.2vw, 0.75rem); line-height: 1; font-weight: 500; }
+
+/* Como una app. Instalada en un iPhone, la página pasa por debajo del reloj: una franja de noche lo deja leer siempre */
+.site::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 29; height: var(--top); background: var(--color-night); }
+.install { animation: screen-in-tab 300ms ease-out both; }
+.offline { transition: opacity 200ms, transform 300ms var(--ease-out); }
+.offline[data-on='false'] { opacity: 0; transform: translateY(1rem); }
+@media (hover: none) {
+  .site { -webkit-tap-highlight-color: transparent; }
+  /* Lo que se toca responde al dedo, no al soltarlo */
+  .site :is(.tab-bar a, .tab-bar button, .door, .card, .tile, button, a[class*='rounded-full']) { touch-action: manipulation; }
+  .site :is(.door, .card, .tile:not(.tile-soon)):active { scale: 0.98; transition: scale 120ms; }
+  .site .tab-bar :is(a, button):active > span { scale: 0.9; transition: scale 100ms; }
+}
+/* `data-app`: abierta desde su ícono (`lib/app.ts`) */
+[data-app] .site :is(nav, header, button, .tile, .door) { user-select: none; -webkit-touch-callout: none; }
+/* Una app tiene una sola barra arriba, y no lleva pie en cada pantalla: el de Inicio guarda lo que no está abajo */
+@media (width < 64rem) {
+  [data-app] .site:has(.back) { .site-header { display: none; } #contenido { padding-top: var(--top); } }
+  [data-app] .site:not(:has(.hero)) { > footer { display: none; } #contenido { padding-bottom: var(--tabs); } }
+}
+/* De una pantalla a otra, en celular (`template.tsx`): la barra de abajo y el encabezado se quedan quietos encima */
+@media (width < 64rem) { .tab-bar { view-transition-name: tabs; } .site-header { view-transition-name: header; } }
+::view-transition { pointer-events: none; }
+::view-transition-group(tabs), ::view-transition-group(header) { animation: none; z-index: 1; }
+::view-transition-old(tabs), ::view-transition-old(header) { display: none; }
+::view-transition-new(tabs), ::view-transition-new(header) { animation: none; }
+::view-transition-group(.screen), ::view-transition-group(.screen-tab) { animation: none; }
+::view-transition-old(.screen), ::view-transition-old(.screen-tab) { animation: screen-out 70ms ease-out both; }
+::view-transition-new(.screen) { animation: screen-in 220ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both; }
+::view-transition-new(.screen-tab) { animation: screen-in-tab 130ms ease-out 40ms both; }
+@keyframes screen-out { to { opacity: 0; } }
+@keyframes screen-in { from { opacity: 0; transform: translateX(2.5rem); } }
+@keyframes screen-in-tab { from { opacity: 0; } }
 
 /* Por dónde escribirnos: una hoja que sube en celular; en computador, un menú junto al botón (la posición la pone channels.tsx) */
 .channels { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 1.5rem 1.5rem 0 0; transform: translateY(100%); transition: transform 240ms var(--ease-out), opacity 140ms, display 240ms allow-discrete, overlay 240ms allow-discrete; }
@@ -35,16 +68,20 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 /* Líneas de negocio: la pieza se asoma un poco más al acercarse */
 .tile-glyph { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
 @media (hover: hover) { .tile:hover .tile-glyph { transform: translate(-7%, -7%) rotate(-3deg) scale(1.04); } }
-/* Lo que viene, por partes: el rayo se abre un poco y las tres trazadas se separan y se encienden, de la más pequeña a la más grande */
-.ahead-gem, .ahead-bolt { transform-box: fill-box; transform-origin: center; transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
-.ahead-lit { opacity: 0; transition: opacity 400ms; }
-.ahead-gem:nth-child(2), .ahead-gem:nth-child(2) .ahead-lit { transition-delay: 70ms; }
-.ahead-gem:nth-child(3), .ahead-gem:nth-child(3) .ahead-lit { transition-delay: 140ms; }
-@media (hover: hover) {
-  .tile:hover .ahead-gem { transform: translate(-5px, -5px) scale(1.12); }
-  .tile:hover .ahead-bolt { transform: translate(5px, -7px) rotate(6deg); }
-  .tile:hover .ahead-lit { opacity: 1; }
-}
+/* Y por partes (`figure.tsx`): cada una toma su lugar y se enciende en su turno */
+.part { transform-box: fill-box; transform-origin: center; transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--step) * 70ms); }
+.part-lit { opacity: 0; transition: opacity 400ms calc(var(--step) * 70ms); }
+@media (hover: hover) { :is(.tile, .door):hover { .part { transform: var(--to); } .part-lit { opacity: 1; } } }
+/* Con el dedo no hay cursor: se abren al subir por la pantalla */
+@supports (animation-timeline: view()) { @media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .tile { view-timeline: --tile; }
+  .tile :is(.tile-glyph, .part, .part-lit) { animation: tile-part linear both; animation-timeline: --tile; animation-range: cover calc(28% + var(--step, 0) * 4%) cover calc(46% + var(--step, 0) * 4%); }
+  .tile .tile-glyph { animation-name: tile-lean; }
+  .tile .part-lit { animation-name: tile-lit; }
+  @keyframes tile-lean { to { transform: translate(-7%, -7%) rotate(-3deg) scale(1.04); } }
+  @keyframes tile-part { to { transform: var(--to); } }
+  @keyframes tile-lit { to { opacity: 1; } }
+} }
 /* Lo que viene va como un plano: la cuadrícula y el contorno, sin fondo. */
 .tile-soon { background: linear-gradient(rgb(10 143 234 / 0.09) 1px, transparent 1px), linear-gradient(90deg, rgb(10 143 234 / 0.09) 1px, transparent 1px); background-size: 32px 32px; box-shadow: inset 0 0 0 1.5px rgb(10 143 234 / 0.32); }
 .tile-night { background-image: radial-gradient(34rem 22rem at 88% 100%, rgb(0 110 230 / 0.34), transparent 70%), linear-gradient(rgb(90 175 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(90 175 255 / 0.05) 1px, transparent 1px); background-size: auto, 64px 64px, 64px 64px; }
@@ -104,7 +141,7 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 }
 
 /* La guía a pantalla completa. La portada del abanico crece hasta ser la primera página. */
-.reader { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; }
+.reader { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--top) 0 0; border: 0; }
 .reader[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 body:has(.reader[open]) { overflow: hidden; }
 .reader-pages, .reader-rail { overscroll-behavior: contain; scrollbar-color: rgb(255 255 255 / 0.28) transparent; }
@@ -204,4 +241,4 @@ body:has(.reader[open]) { overflow: hidden; }
 .faq summary svg { transition: rotate 280ms var(--ease-out); }
 .faq details[open] > summary svg { rotate: 45deg; }
 .faq-more[open] > summary { display: none; }
-@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .ahead-gem, .ahead-bolt, .ahead-lit, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels:is([open], :popover-open) { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html:has(.site) { scroll-behavior: auto; } .tile-glyph, .part, .part-lit, .offline, .fan-leaf, .ask-bar, .learn-figure, .say, .sale-pick, .sale-text, .channels, .channels:is([open], :popover-open) { transition: none; } .price, .sort-menu, .on-air, .receipt, .survey, .survey-step, .sale[data-step] .sale-typing i { animation: none; } }

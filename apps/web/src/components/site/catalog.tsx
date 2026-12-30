@@ -7,13 +7,15 @@ import { breakable, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { listingUrl, type Sort, SORTS } from '@/lib/listing-url';
 import { avifSet, picture } from '@/lib/picture';
+import { readText } from '@/lib/product';
 import { getCategories, getProducts, getSite, sellable } from '@/lib/public-api';
 import { Back } from './back';
 import { Card, CARD_PHOTO, SHELF } from './card';
 import { Contact } from './channels';
-import { Glyph } from './glyphs';
+import { Figure } from './figure';
+import { Glyph, pieceOf } from './glyphs';
 import type { Coming } from './lines';
-import { Arrow, headline, NoPhoto, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
+import { Arrow, headline, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
 import { Prose } from './prose';
 import { Rail } from './rail';
 import { SortMenu } from './sort-menu';
@@ -66,11 +68,11 @@ const Doors = ({ nodes }: { nodes: CategoryNode[] }) => (
       const door = (
         <>
           {/* Se recorta por arriba: ahí las imágenes repiten el logo de la página */}
-          <span className="relative block aspect-[5/4] overflow-hidden rounded-2xl bg-night lg:aspect-[4/3]">{c.imageUrl && c.productCount ? <Photo src={c.imageUrl} alt="" {...DOOR_PHOTO} eager={i < 12} className="object-[50%_88%]" /> : <NoPhoto category={c.name} />}</span>
+          <span className="relative block aspect-[5/4] overflow-hidden rounded-2xl bg-night lg:aspect-[4/3]">{c.imageUrl && c.productCount ? <Photo src={c.imageUrl} alt="" {...DOOR_PHOTO} eager={i < 12} className="object-[50%_88%]" /> : <span className="tile-night absolute inset-0 grid place-items-center bg-night"><Figure piece={pieceOf(c.name)} className="w-1/2" /></span>}</span>
           <span className="mt-1.5 block text-sm leading-tight font-medium text-ink group-hover:text-brand lg:mt-2.5 lg:text-base lg:leading-snug">{breakable(sentenceCase(c.name))}</span>
         </>
       );
-      return <li key={c.id}><Link href={`/categoria/${c.slug}`} className="group block rounded-2xl max-lg:text-center">{door}<span className="tnum block text-sm text-muted max-lg:hidden">{c.productCount ? plural(c.productCount, 'producto', 'productos') : 'Muy pronto'}</span></Link></li>;
+      return <li key={c.id}><Link href={`/categoria/${c.slug}`} className="door group block rounded-2xl max-lg:text-center">{door}<span className="tnum block text-sm text-muted max-lg:hidden">{c.productCount ? plural(c.productCount, 'producto', 'productos') : 'Muy pronto'}</span></Link></li>;
     })}
   </ul>
 );
@@ -111,6 +113,8 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   for (const p of result.items.slice(0, doors ? 4 : IN_SIGHT)) ahead(p.imageUrl, CARD_PHOTO, hint);
 
   const title = category ? sentenceCase(category.name) : 'Catálogo', about = entry ? category?.description : null;
+  // En celular se entra directo a los productos y la presentación va al final. Unas condiciones, que vienen en lista, sí van primero
+  const terms = !doors && about ? readText(about).some((p) => p.blocks.some((b) => b.type !== 'text')) : false;
   const lines = sellable(tree, tools.length > 0);
   // Las secciones de donde se está; en una que no tiene, sus hermanas
   const family = inside.length ? category : parent;
@@ -127,7 +131,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
       <Wrap className={`pt-4 lg:pt-10 ${doors ? 'max-lg:hidden' : ''}`}>
         {path.length > 2 ? <Trail items={path.slice(0, -1).map((c) => ({ href: `/categoria/${c.slug}`, label: sentenceCase(c.name) }))} look="light" className="mb-3 max-lg:hidden" /> : null}
         <div className="flex flex-col gap-x-12 gap-y-5 md:flex-row md:items-start md:justify-between">
-          <div className={`min-w-0 ${index ? 'max-lg:sr-only' : about ? '' : 'max-lg:hidden'}`}>
+          <div className={`min-w-0 ${index ? 'max-lg:sr-only' : terms ? '' : 'max-lg:hidden'}`}>
             <h1 className={`${headline(title, 48, 'text-ink')} ${index ? '' : 'max-lg:hidden'}`}>{title}</h1>
             {about ? <Prose text={about} className="lg:mt-5" /> : null}
             {index && soon ? <p className="mt-3 text-lead text-text max-lg:hidden">Próximamente: {soon.title}.</p> : null}
@@ -170,7 +174,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
               {page < pages ? <Link href={listingUrl({ ...here, page: page + 1 })} rel="next" className={siteButton('outline', 'max-sm:px-4')}>Siguiente<IconArrowRight size={20} aria-hidden /></Link> : <span className="w-28" />}
             </nav>
           ) : null}
-          {doors && about ? <Prose text={about} className="pt-10 lg:hidden" /> : null}
+          {about && !terms ? <Prose text={about} className="pt-10 lg:hidden" /> : null}
         </div>
       </Wrap>
     </>

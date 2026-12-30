@@ -22,7 +22,7 @@ export function Back({ href, to, title, look = 'light', children }: { href: stri
     if (from && q) setTarget({ href: `/buscar${from.search}`, to: `Resultados de “${q}”` });
   }, [title]);
   return (
-    <div className={`sticky top-0 z-20 border-b lg:hidden ${LOOKS[look]}`}>
+    <div className={`back sticky top-(--top) z-20 border-b lg:hidden ${LOOKS[look]}`}>
       <div className="relative mx-auto flex h-16 max-w-[78rem] items-center gap-3.5 px-5 md:px-10">
         <IconArrowLeft size={24} aria-hidden className="shrink-0" />
         <div className="min-w-0 flex-1">
