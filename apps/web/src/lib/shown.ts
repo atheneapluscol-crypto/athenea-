@@ -14,34 +14,30 @@ export function inTurn<T>(what: string, run: () => Promise<T>): Promise<T> {
 export const waiting = (what: string) => lines.has(what);
 
 type Step = (data: unknown) => unknown;
-/** Lo último que se sabe guardado, los cambios que aún no, y cómo se ve todo junto. */
-const plans = new WeakMap<QueryClient, Map<string, { kept: unknown; steps: Step[]; seen: unknown }>>();
+/** Lo último que llegó del servidor, los cambios hechos desde que empezó la fila, y cómo se ve todo junto. */
+interface Plan { kept: unknown; steps: Step[]; seen: unknown }
+const plans = new WeakMap<QueryClient, Map<string, Plan>>();
 
 /**
  * Se ve hecho enseguida y se guarda detrás. Si el servidor no pudo, lo dice y se deshace ese cambio, no los demás.
- * `save` recibe lo guardado con este cambio encima: así, lo que otro cambio no logró guardar no se cuela en el siguiente.
+ * `save` recibe lo último que llegó del servidor con los cambios de la fila hasta este, sin los que fallaron. Un cambio puede
+ * aplicarse sobre una lista que ya lo trae: por eso `change` dice cómo queda, no cuánto se mueve.
  */
 export async function saveShown<T>(client: QueryClient, key: string, change: (data: T) => T, save: (data: T) => Promise<unknown>): Promise<boolean> {
   await client.cancelQueries({ queryKey: [key] });
-  const all = plans.get(client) ?? new Map<string, { kept: unknown; steps: Step[]; seen: unknown }>(), now = () => client.getQueryData([key]), step: Step = (data) => data && change(data as T);
+  const all = plans.get(client) ?? new Map<string, Plan>(), now = () => client.getQueryData([key]), step: Step = (data) => data && change(data as T);
   plans.set(client, all);
-  const mine = all.get(key) ?? { kept: now(), steps: [], seen: now() };
-  all.set(key, mine);
-  // Si llegó una lista nueva, desde ahí se sigue, con lo que aún se está guardando encima: pudo salir antes de que eso llegara
-  if (mine.seen !== now()) mine.kept = now();
-  const show = () => { client.setQueryData([key], mine.steps.reduce((data, next) => next(data), mine.kept)); mine.seen = now(); };
-  mine.steps.push(step); show();
-  try {
-    await inTurn(key, () => save(step(mine.kept) as T));
-    mine.kept = step(mine.kept); mine.steps.splice(mine.steps.indexOf(step), 1);
-    return true;
-  } catch (error) {
-    toast.error((error as Error).message);
-    mine.steps.splice(mine.steps.indexOf(step), 1);
-    // Si después llegó otra lista, esa manda
-    if (now() === mine.seen) show();
-    return false;
-  }
+  const plan = all.get(key) ?? { kept: now(), steps: [], seen: now() };
+  all.set(key, plan);
+  /** La lista también se pregunta sola cada tanto: si llegó otra, los cambios van sobre esa. */
+  const upTo = (steps: Step[]) => { if (plan.seen !== now()) plan.kept = plan.seen = now(); return steps.reduce((data, next) => next(data), plan.kept); };
+  const show = () => { client.setQueryData([key], upTo(plan.steps)); plan.seen = now(); };
+  plan.steps.push(step); show();
+  let ok = true;
+  try { await inTurn(key, () => save(upTo(plan.steps.slice(0, plan.steps.indexOf(step) + 1)) as T)); }
+  catch (error) { ok = false; toast.error((error as Error).message); plan.steps.splice(plan.steps.indexOf(step), 1); }
+  show();
   // Con otro cambio en la fila, lo que hay en el servidor todavía es lo de antes: se pregunta al terminar el último
-  finally { if (!waiting(key)) { all.delete(key); void client.invalidateQueries({ queryKey: [key] }); } }
+  if (!waiting(key)) { all.delete(key); void client.invalidateQueries({ queryKey: [key] }); }
+  return ok;
 }

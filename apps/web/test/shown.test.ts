@@ -58,6 +58,12 @@ it('si a mitad de un guardado llega la lista de antes, el siguiente cambio no de
   client.setQueryData(['x'], [...'abc']); const second = put(flip); await vi.waitFor(() => expect(shown()).toBe('cab')); free();
   expect([await first, await second, kept]).toEqual([true, true, 'cab']);
 });
+it('un cambio que espera su turno sale sobre la lista que llegó mientras esperaba', async () => {
+  let free = () => undefined as void; gate = new Promise((r) => { free = r; });
+  const { client, shown, put } = await open(), first = put(flip), second = put((list) => list.map((x) => (x === 'b' ? 'B' : x))); await vi.waitFor(() => expect(got).toHaveLength(1));
+  client.setQueryData(['x'], [...'abcd']); free();
+  expect([await first, await second, ...got, shown()]).toEqual([true, true, 'cba', 'dcBa', 'dcBa']);
+});
 it('lo que llegó mientras tanto se respeta', async () => {
   const { client, shown, put } = await open(); refuse = [true]; deaf = true; let free = () => undefined as void; gate = new Promise((r) => { free = r; });
   const saving = put(flip); await vi.waitFor(() => expect(got).toHaveLength(1));

@@ -8,7 +8,7 @@ import { toast, type ExternalToast } from 'sonner';
 import { VIEWS, byTime, daysOf, isDay, rangeTitle, sessionItem, startOf, stepDay, taskItem, type Item, type Slot, type View } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { useUnsavedGuard, without } from '@/lib/hooks';
-import { saveShown } from '@/lib/shown';
+import { inTurn, saveShown } from '@/lib/shown';
 import { addDays, countdown, dayKey, longDate, monthOf, toField, upcoming } from '@/lib/live';
 import { useTaste } from '@/lib/taste';
 import { LeaveDialog, useSubmitKey } from '../leave';
@@ -134,7 +134,7 @@ export function Planner() {
   const putLink = async (item: Item, url: string) => {
     if (!LiveSessionInput.shape.joinUrl.safeParse(url).success) { toast.error(linkError); return false; }
     const ok = await store(item, { joinUrl: url });
-    if (ok) say('Enlace guardado', item.kind === 'session' && later(item.session, sessions).some((s) => !s.joinUrl) ? { action: { label: 'Usarlo en las que siguen', onClick: () => void api(`/admin/training/live/${item.key}`, { method: 'PUT', body: { ...latest(item), joinUrl: url, following: true } }).then(() => client.invalidateQueries({ queryKey: ['live'] }), (cause: Error) => toast.error(cause.message)) } } : undefined);
+    if (ok) say('Enlace guardado', item.kind === 'session' && later(item.session, sessions).some((s) => !s.joinUrl) ? { action: { label: 'Usarlo en las que siguen', onClick: () => void inTurn('live', () => api(`/admin/training/live/${item.key}`, { method: 'PUT', body: { ...latest(item), joinUrl: url, following: true } })).then(() => client.invalidateQueries({ queryKey: ['live'] }), (cause: Error) => toast.error(cause.message)) } } : undefined);
     return ok;
   };
   const outside = (target: Element) => { if (target.closest('[data-item], [data-row]')) return; dismissed.current = performance.now(); setPeek(undefined); };

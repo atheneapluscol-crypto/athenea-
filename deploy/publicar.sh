@@ -31,7 +31,7 @@ back() {
   for image in api web; do docker image inspect "athenea-$image:anterior" >/dev/null 2>&1 && docker tag "athenea-$image:anterior" "athenea-$image"; done
   # `--no-deps`: las migraciones no se devuelven. Por eso cada una debe servirle también a la versión de antes
   for s in postgres redis api1 api2 worker web1 web2 web3; do
-    docker compose up -d --no-deps --wait $s || say "Tampoco arrancó $s con la versión anterior: hay que mirar"
+    docker compose up -d --no-deps --wait "$s" || say "Tampoco arrancó $s con la versión anterior: hay que mirar"
     case $s in api?|web?) sleep 6;; esac # la misma pausa que al publicar
   done
   [ -z "$before" ] || reload || say 'nginx sigue con la configuración nueva: hay que mirar'
