@@ -88,12 +88,14 @@ reviews:
     custom_checks:
       - name: Rutas protegidas
         mode: error
+        uses_linked_issues: false
         instructions: >-
           Falla si el cambio agrega o abre una ruta de la API con `@Access('public')` que no tenga tope por minuto o no valide
           su entrada, si un dato del panel se devuelve en una ruta pública, o si una ruta del panel queda alcanzable desde el
           dominio público en nginx.
       - name: Sin claves ni datos de personas
         mode: error
+        uses_linked_issues: false
         instructions: >-
           Falla si el cambio deja en el repositorio una clave, un código de acceso real, un dominio interno, un archivo .env con
           valores, un respaldo de la base o el nombre, teléfono o correo de una persona que no estuviera ya publicado en la página.
