@@ -7,12 +7,12 @@ const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 const VERSION = (process.env.BUILD_STAMP ??= Date.now().toString(36));
 
 /**
- * El código sale solo de este dominio, y lo que piden las páginas por detrás también va solo a él. YouTube: el título de un video, en el panel.
+ * El código sale solo de este dominio. Lo que se pide por detrás puede venir de otro: el PDF de una guía puesta por enlace, o el título de un video.
  * Lo escrito en la página se permite porque las páginas ya vienen hechas: una clave distinta por visita obligaría a armarlas cada vez.
  */
 const DEV = process.env.NODE_ENV === 'development';
 const POLICY = [
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV ? " 'unsafe-eval'" : ''}`, "worker-src 'self' blob:", `connect-src 'self' https://www.youtube.com${DEV ? ' ws:' : ''}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV ? " 'unsafe-eval'" : ''}`, "worker-src 'self' blob:", `connect-src 'self' https:${DEV ? ' ws:' : ''}`,
   "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'",
 ].join('; ');
 
