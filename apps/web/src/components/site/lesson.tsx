@@ -67,15 +67,17 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   // YouTube responde una imagen diminuta cuando no guardó la portada grande
   const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
   const play = () => { mark(lesson.id); morph(() => setPlaying(true)); };
+  // Lo tocaron antes de que la página despertara (`EARLY`)
+  useEffect(() => { if (document.querySelector('[data-play="tocado"]')) play(); }, []);
   const wrong = playing && failed, read = playing && Boolean(url) && lines.length > 0;
   // Con transcripción el video sube hasta arriba: así caben los dos en la pantalla. De una vez, dentro del cambio de pantalla: deslizándose,
   // el navegador a veces lo dejaba a medias cuando la lista también se movía
   useLayoutEffect(() => { if (playing) box.current?.scrollIntoView({ block: read ? 'start' : 'nearest', behavior: 'instant' }); }, [playing, read]);
   return (
-    <Stage {...useAbout(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" onClick={play} className={siteButton('cyan', 'group mt-7 max-lg:hidden')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
+    <Stage {...useAbout(course, lesson)} meta={lessonMeta(lesson)} wide={playing} action={playing ? null : <button type="button" data-play="" onClick={play} className={siteButton('cyan', 'group mt-7 max-lg:hidden')}><IconPlayerPlayFilled size={20} aria-hidden />Ver el video</button>}>
       <div ref={box} className="stage-video">
         {playing && url ? <iframe ref={frame} src={autoplay(url)} title={lesson.title} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="block aspect-video w-full bg-night-up" /> : (
-          <div onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
+          <div data-play={playing ? undefined : ''} onClick={playing ? undefined : play} className={playing ? '' : 'group cursor-pointer'}>
             <Screen>
               {wrong ? <span role="alert" className="absolute inset-0 grid place-content-center justify-items-center p-6 text-center"><span>No pudimos abrir este video.</span><button type="button" onClick={() => { setFailed(false); setAttempt(attempt + 1); }} className={siteButton('white', 'mt-4')}>Intentar de nuevo</button></span> : (
                 <>

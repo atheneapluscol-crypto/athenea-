@@ -60,6 +60,16 @@ test('un video se abre con un solo botón: en celular es su imagen, en computado
   await expect(button).toHaveCount(0);
 });
 
+test('un video tocado antes de que la página termine de cargar se abre igual', async ({ page }) => {
+  await distribuidor(page);
+  const found = await video(page);
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await new Promise((late) => setTimeout(late, 1500)); await route.continue(); });
+  await page.goto(SITIO + found, { waitUntil: 'commit' });
+  await page.getByRole('button', { name: 'Ver el video' }).click();
+  await expect(page.locator('.stage-video iframe')).toHaveCount(0);
+  await expect(page.locator('.stage-video iframe')).toBeVisible();
+});
+
 test('mientras se ve un video, lo que se dice va debajo: sigue sola la frase que suena y lleva a la que se toca', async ({ page }) => {
   // Las frases son las que entrega la API: las de la demo, o las que se escribieron en el panel en `capacitaciones.spec.ts`
   const found = await video(page), lesson = await page.request.get(`${SITIO}/api/training/lessons/${found.split('/').at(-1)}`), { transcript: said }: { transcript: { at: number; text: string }[] } = await lesson.json();

@@ -1,3 +1,5 @@
+/** 9999:59. Lo que pase de ahí no se podría volver a leer, y ningún video dura tanto. */
+const LONGEST = 599_999;
 /** Una frase de lo que se dice en un video, y el segundo en que empieza. */
 export interface TranscriptLine { at: number; text: string }
 
@@ -27,7 +29,7 @@ export function transcriptLines(raw: string): TranscriptLine[] {
   let any = false, open = false;
   rows.forEach((row, i) => {
     const time = (file ? CUE : TIMED).exec(row);
-    if (time) { any = open = true; found.push({ at: Number(time[1] ?? 0) * 3600 + Number(time[2]) * 60 + Number(time[3]), said: [time[4] ?? ''] }); return; }
+    if (time) { any = open = true; found.push({ at: Math.min(LONGEST, Number(time[1] ?? 0) * 3600 + Number(time[2]) * 60 + Number(time[3])), said: [time[4] ?? ''] }); return; }
     if (file) {
       // Un renglón vacío cierra cada subtítulo: de ahí al siguiente solo hay números, nombres y notas, que no se dicen
       if (!row && found.at(-1)?.said.some(Boolean)) open = false;

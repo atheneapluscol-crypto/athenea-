@@ -32,9 +32,9 @@ await pedir('POST', '/auth/login', { code: CODIGO });
 try {
   const hay = await pedir('GET', '/admin/training/courses');
   if (solo) for (const [video, id] of Object.entries(videos).sort()) {
-    const pieza = hay.flatMap((c) => c.lessons).find((l) => l.videoId === id), transcript = dicho(video);
+    // Se lee otra vez en cada una: si alguien está editando en el panel, se conserva lo suyo
+    const pieza = (await pedir('GET', '/admin/training/courses')).flatMap((c) => c.lessons).find((l) => l.videoId === id), transcript = dicho(video);
     if (!pieza || !transcript) { console.log(`Video ${video}:`, pieza ? 'sin transcripción' : 'no está en el panel'); continue; }
-    // Todo lo demás se devuelve como estaba
     const { title, summary, body, videoId, documentUrl, durationSeconds, resources } = pieza;
     await pedir('PUT', `/admin/training/lessons/${pieza.id}`, { title, summary, body, videoId, documentUrl, durationSeconds, resources, transcript });
     console.log(title, `${transcript.trim().split('\n').length} frases`);

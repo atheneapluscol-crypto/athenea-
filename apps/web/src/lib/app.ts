@@ -3,9 +3,10 @@ export interface InstallPrompt extends Event { prompt: () => Promise<{ outcome: 
 declare global { interface Window { instalar?: InstallPrompt | null } }
 /**
  * Va en la página y corre antes de que se vea. Marca `data-app` si está abierta desde su ícono y no en una pestaña, para que
- * salga de una vez como app; y guarda el aviso de instalar, que a veces llega antes de que la página despierte.
+ * salga de una vez como app; y guarda lo que a veces llega antes de que la página despierte: el aviso de instalar, y el toque en un video
+ * (`data-play`), que con internet lento se perdía.
  */
-export const EARLY = "if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.documentElement.dataset.app='';addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.instalar=e;dispatchEvent(new Event('instalable'))})";
+export const EARLY = "if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.documentElement.dataset.app='';addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.instalar=e;dispatchEvent(new Event('instalable'))});addEventListener('click',function(e){var b=e.target.closest('[data-play]');if(b)b.dataset.play='tocado'},true)";
 export const isApp = () => 'app' in document.documentElement.dataset;
 /** iPhone y iPad no avisan: ahí se agrega a mano. El iPad dice ser un Mac, pero un Mac no tiene pantalla táctil. */
 export const isApple = (agent: string, touches: number) => /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && touches > 1);
