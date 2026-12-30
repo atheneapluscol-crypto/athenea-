@@ -72,7 +72,7 @@ export function parseTable(table: unknown[][]): ParsedImport {
 
     if (!name || name.length > 200) fail('nombre', name ? 'Máximo 200 caracteres' : 'Obligatorio');
     if (!/^[A-Za-z0-9._-]{1,80}$/.test(sku)) fail('sku', 'Solo letras, números, punto y guion (máximo 80)');
-    if (!categoryPath.length || categoryPath.length > 4 || categoryPath.some((c) => c.length > 120 || !normalize(c))) fail('categoria', 'Escribe la categoría, por ejemplo: SERVICIOS DIGITALES > STREAMING');
+    if (!categoryPath.length || categoryPath.length > 10 || categoryPath.some((c) => c.length > 120 || !normalize(c))) fail('categoria', 'Escribe la categoría, por ejemplo: SERVICIOS DIGITALES > STREAMING');
     if (price === undefined) fail('precio', `No se entiende "${str('precio').slice(0, 30)}". Usa pesos enteros, por ejemplo 8000`);
     if (label.length > 160) fail('variante', 'Máximo 160 caracteres');
     if (str('descripcion').length > 10_000) fail('descripcion', 'Máximo 10.000 caracteres');

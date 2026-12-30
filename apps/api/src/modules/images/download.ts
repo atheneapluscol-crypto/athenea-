@@ -33,12 +33,13 @@ export async function download(source: string, allowPrivate = false, hops = 0): 
     }, (res) => {
       const { statusCode = 0, headers } = res;
       if (statusCode >= 300 && statusCode < 400 && headers.location) {
-        res.resume();
+        // Se corta: quien responde sin terminar nunca seguiría gastando red
+        res.destroy();
         // Lo que se lanza aquí adentro no lo recibe nadie: tumbaría el proceso
         if (URL.canParse(headers.location, url)) resolve(new URL(headers.location, url).href); else reject(new Error('El enlace lleva a una dirección que no sirve'));
         return;
       }
-      if (statusCode !== 200) { res.resume(); reject(new Error(`El sitio de la imagen respondió ${statusCode}`)); return; }
+      if (statusCode !== 200) { res.destroy(); reject(new Error(`El sitio de la imagen respondió ${statusCode}`)); return; }
       const chunks: Buffer[] = []; let size = 0;
       res.on('data', (chunk: Buffer) => { size += chunk.length; if (size > MAX_BYTES) request.destroy(new Error('La imagen pesa más de 15 MB')); else chunks.push(chunk); });
       res.on('end', () => resolve(Buffer.concat(chunks)));

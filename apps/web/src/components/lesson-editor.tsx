@@ -7,8 +7,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { useDraft } from '@/lib/draft';
 import { plural } from '@/lib/format';
-import { useSave, useUnsavedGuard, without } from '@/lib/hooks';
+import { useAlive, useSave, useUnsavedGuard, without } from '@/lib/hooks';
 import { usePlayback } from '@/lib/progress';
 import { autoplay, lessonPath, parseVideo, videoLink } from '@/lib/training';
 import type { Course, Lesson } from '@/lib/types';
@@ -29,18 +30,16 @@ const PAGE_MINUTES = 1.5, WORDS_MINUTE = 200;
 export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?: Lesson; kind: LessonKind }) {
   const router = useRouter(), isVideo = kind === 'video', word = WORD[kind], back = `/panel/capacitaciones/${course.id}`;
   const seen = useStats().data?.courses[course.id]?.lessons[lesson?.id ?? ''];
-  const [saved, setSaved] = useState(() => from(lesson));
-  const [form, setForm] = useState(saved);
+  const { saved, form, setForm, settle, dirty } = useDraft(() => from(lesson));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState<string>();
   const [deleting, setDeleting] = useState(false);
   // Los minutos se calculan solos mientras nadie los escriba; en algo ya guardado, solo si se cambia el archivo
   const [auto, setAuto] = useState(!lesson);
   const [pages, setPages] = useState(0);
-  // Al descartar, la transcripción empieza de nuevo: si estaba abriendo un archivo, ya no lo trae. Mientras lo abre no se guarda, para no dejarlo por fuera
+  // Al descartar, lo que recibe archivos empieza de nuevo: si estaba subiendo uno, ya no lo trae. Mientras sube no se guarda, para no dejarlo por fuera
   const [round, setRound] = useState(0);
-  const [opening, setOpening] = useState(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const [busy, setBusy] = useState<Record<string, boolean>>({}), opening = Object.values(busy).some(Boolean), wait = (what: string) => (on: boolean) => setBusy((b) => ({ ...b, [what]: on }));
   useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => { setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); };
@@ -50,12 +49,11 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
     if (isVideo || !auto) return;
     const minutes = Math.round(pages * PAGE_MINUTES + form.body.split(/\s+/).filter(Boolean).length / WORDS_MINUTE);
     setForm((f) => ({ ...f, minutes: pages || f.body.trim() ? String(Math.max(1, minutes)) : '' }));
-  }, [isVideo, auto, pages, form.body]);
+  }, [isVideo, auto, pages, form.body, setForm]);
 
   const save = useSave(({ body }: { body: object; was: Form; sent: Form; to?: string }) => api<Lesson>(lesson ? `/admin/training/lessons/${lesson.id}` : `/admin/training/courses/${course.id}/lessons`, { method: lesson ? 'PUT' : 'POST', body }), {
     done: lesson ? 'Cambios guardados' : isVideo ? 'Video agregado' : 'Guía agregada', refresh: ['courses', 'training-stats'],
-    // Lo que se haya cambiado mientras guardaba sigue ahí, sin guardar
-    onSuccess: (_, { was, sent, to }) => { setSaved(sent); setForm((f) => (f === was ? sent : f)); if (to || !lesson) router.push(to ?? back); },
+    onSuccess: (_, { was, sent, to }) => { settle(was, sent); if (to || !lesson) router.push(to ?? back); },
   });
   const remove = useSave(() => api(`/admin/training/lessons/${lesson?.id}`, { method: 'DELETE' }), { done: isVideo ? 'Video eliminado' : 'Guía eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace(back) });
   const submit = (to?: string) => {
@@ -82,10 +80,10 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
     if (!id || id === videoId) return;
     setAuto(true); setErrors((e) => without(e, { videoId: id }));
     // El título que ya tiene en YouTube es un buen comienzo
-    if (id.length === 11) fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoLink(id))}`).then((r) => (r.ok ? r.json() : null)).then((data: { title?: string } | null) => { if (data?.title) setForm((f) => (f.title.trim() ? f : { ...f, title: data.title!.slice(0, 160) })); }).catch(() => undefined);
+    if (id.length === 11) fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoLink(id))}`).then((r) => (r.ok ? r.json() : null)).then((data: { title?: string } | null) => { if (data?.title) setForm((f) => (f.title.trim() || parseVideo(f.video) !== id ? f : { ...f, title: data.title!.slice(0, 160) })); }).catch(() => undefined);
   };
   return (
-    <article className="@container min-w-0">
+    <article inert={save.isPending && (!lesson || Boolean(save.variables.to))} className="@container min-w-0">
       <h1 className="sr-only">{saved.title || (isVideo ? 'Nuevo video' : 'Nueva guía')}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href={back} aria-label={`Volver a ${course.title}`} className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
@@ -97,7 +95,7 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
       <div className="space-y-9">
         <div className="grid gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
           {isVideo ? <VideoSource value={form.video} id={videoId} error={errors.videoId} onChange={setVideo} onLength={(seconds) => { if (auto) patch({ minutes: String(Math.max(1, Math.round(seconds / 60))) }); }} />
-            : <DocumentSource value={form.documentUrl} error={errors.documentUrl} onChange={(documentUrl) => { patch({ documentUrl }); setAuto(true); setErrors({}); if (!documentUrl) setPages(0); }} onPages={setPages} onName={(name) => setForm((f) => (f.title.trim() ? f : { ...f, title: name }))} />}
+            : <DocumentSource key={round} value={form.documentUrl} error={errors.documentUrl} onBusy={wait('pdf')} onChange={(documentUrl) => { patch({ documentUrl }); setAuto(true); setErrors({}); if (documentUrl !== form.documentUrl) setPages(0); }} onPages={setPages} onName={(name) => setForm((f) => (f.title.trim() ? f : { ...f, title: name }))} />}
           <div className="min-w-0 space-y-4">
             <Field label={isVideo ? 'Título del video' : 'Título de la guía'} error={errors.title}>{(p) => <Textarea {...p} rows={1} maxLength={160} value={form.title} onChange={(e) => patch({ title: e.target.value.replace(/\n/g, ' ') })} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} className="field-sizing-content min-h-0! resize-none! py-2! text-lg! leading-snug font-semibold" />}</Field>
             <Field label="Resumen" error={errors.summary}>{(p) => <Textarea {...p} rows={2} maxLength={1000} value={form.summary} onChange={(e) => patch({ summary: e.target.value })} placeholder="En una frase, para qué sirve" className="field-sizing-content min-h-16!" />}</Field>
@@ -106,18 +104,18 @@ export function LessonEditor({ course, lesson, kind }: { course: Course; lesson?
         </div>
 
         <Written label={isVideo ? 'Notas del video' : 'Guía escrita'} hint={isVideo ? 'Se leen debajo del video. Opcional.' : 'Sirve sola o junto al PDF.'} value={form.body} steps={!isVideo && !form.documentUrl.trim()} onChange={(body) => patch({ body, ...(errors.documentUrl ? { documentUrl: form.documentUrl } : {}) })} />
-        {isVideo ? <Spoken key={round} value={form.transcript} error={errors.transcript} onChange={(transcript) => patch({ transcript })} onOpening={setOpening} /> : null}
-        <Materials value={form.resources} error={errors.resources} onChange={(resources) => patch({ resources })} />
+        {isVideo ? <Spoken key={round} value={form.transcript} error={errors.transcript} onChange={(transcript) => patch({ transcript })} onOpening={wait('subtítulos')} /> : null}
+        <Materials key={`material-${round}`} onBusy={wait('material')} value={form.resources} error={errors.resources} onChange={(resources) => patch({ resources })} />
         {lesson ? <div className="border-t border-line pt-5"><Button variant="ghost" className="-ml-3 hover:text-bad" onClick={() => setDeleting(true)}><IconTrash size={16} aria-hidden />Eliminar {word}</Button></div> : null}
       </div>
 
       <div className="sticky bottom-0 z-20 mt-8 flex items-center gap-2 border-t border-line bg-sheet py-3 max-xl:-mx-5 max-xl:px-5 sm:max-xl:-mx-8 sm:max-xl:px-8">
         <p className="mr-auto" role="status">{dirty ? <span className="text-ink">Cambios sin guardar</span> : lesson ? <span className="text-muted">Todo guardado</span> : null}</p>
-        {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); setOpening(false); setRound(round + 1); }}>Descartar</Button> : null}
+        {dirty && lesson ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); setAuto(false); setBusy({}); setRound(round + 1); }}>Descartar</Button> : null}
         <Button variant="primary" loading={save.isPending || opening} disabled={Boolean(lesson) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{lesson ? 'Guardar cambios' : `Agregar ${word}`}</Button>
       </div>
       <LeaveDialog to={leaving} name={saved.title || (isVideo ? 'Este video' : 'Esta guía')} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
-      <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>También se borra cuánta gente {isVideo ? 'lo vio' : 'la leyó'}. No se puede recuperar.</Confirm>
+      <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>También se borra cuánta gente {isVideo ? 'lo vio' : 'la leyó'}. No se puede recuperar.</Confirm>
     </article>
   );
 }
@@ -145,17 +143,19 @@ function VideoSource({ value, id, error, onChange, onLength }: { value: string; 
 const nameOf = (file: File) => { const text = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim(); return text.charAt(0).toUpperCase() + text.slice(1, 160); };
 
 /** El PDF: se suelta o se elige, y sus primeras hojas quedan a la vista. */
-function DocumentSource({ value, error, onChange, onPages, onName }: { value: string; error?: string; onChange: (url: string) => void; onPages: (count: number) => void; onName: (name: string) => void }) {
-  const file = useRef<HTMLInputElement>(null);
+function DocumentSource({ value, error, onBusy, onChange, onPages, onName }: { value: string; error?: string; onBusy: (busy: boolean) => void; onChange: (url: string) => void; onPages: (count: number) => void; onName: (name: string) => void }) {
+  const file = useRef<HTMLInputElement>(null), alive = useAlive();
   const [problem, setProblem] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const [over, setOver] = useState(false);
   const [link, setLink] = useState<string>();
   const upload = async (chosen?: File) => {
-    if (!chosen) return;
-    setUploading(true); setProblem(undefined);
-    try { onChange(await uploadFile(chosen, 'Usa un PDF de máximo 10 MB')); onName(nameOf(chosen)); } catch (cause) { setProblem((cause as Error).message); }
-    setUploading(false);
+    if (!chosen || uploading) return;
+    setUploading(true); onBusy(true); setProblem(undefined);
+    const url = await uploadFile(chosen, 'Usa un PDF de máximo 10 MB').catch((cause: Error) => { setProblem(cause.message); });
+    if (!alive.current) return;
+    if (url) { onChange(url); onName(nameOf(chosen)); }
+    setUploading(false); onBusy(false);
     if (file.current) file.current.value = '';
   };
   const useLink = () => { const url = HttpUrl.safeParse(link?.trim()); if (!url.success) return setProblem('Pega un enlace completo, que empiece por https://'); setProblem(undefined); setLink(undefined); onChange(url.data); };
@@ -250,17 +250,25 @@ function Spoken({ value, error, onChange, onOpening }: { value: string; error?: 
 }
 
 const MAX = 20;
-function Materials({ value, error, onChange }: { value: Form['resources']; error?: string; onChange: (value: Form['resources']) => void }) {
-  const file = useRef<HTMLInputElement>(null);
+function Materials({ value, error, onBusy, onChange }: { value: Form['resources']; error?: string; onBusy: (busy: boolean) => void; onChange: (value: Form['resources']) => void }) {
+  const file = useRef<HTMLInputElement>(null), alive = useAlive();
   const [problem, setProblem] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const latest = useRef(value);
   useEffect(() => { latest.current = value; });
   const upload = async (files: File[]) => {
-    if (!files.length) return;
-    setUploading(true); setProblem(undefined);
-    try { for (const f of files.slice(0, MAX - value.length)) { const url = await uploadFile(f, 'Usa PDF o imágenes de máximo 10 MB'); onChange([...latest.current, { title: nameOf(f).replace(/\.\w{3,4}$/, ''), url }]); } } catch (cause) { setProblem((cause as Error).message); }
-    setUploading(false);
+    if (!files.length || uploading) return;
+    setUploading(true); onBusy(true); setProblem(undefined);
+    try {
+      for (const f of files) {
+        if (latest.current.length >= MAX) { setProblem(`Caben ${MAX} materiales en total`); break; }
+        const url = await uploadFile(f, 'Usa PDF o imágenes de máximo 10 MB');
+        if (!alive.current) return;
+        onChange([...latest.current, { title: nameOf(f).replace(/\.\w{3,4}$/, ''), url }].slice(0, MAX));
+      }
+    } catch (cause) { setProblem((cause as Error).message); }
+    if (!alive.current) return;
+    setUploading(false); onBusy(false);
     if (file.current) file.current.value = '';
   };
   const set = (i: number, change: object) => onChange(value.map((r, n) => (n === i ? { ...r, ...change } : r)));

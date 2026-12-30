@@ -73,6 +73,9 @@ describe('pendientes', () => {
     // También si llegan a la vez
     expect((await Promise.all([add(), add(), add()])).toSorted()).toEqual([201, 409, 409]);
     expect(await add({ done: true })).toBe(201);
+    // Volver a abrir uno hecho también ocupa lugar; cambiar uno que ya estaba abierto, no
+    const change = async (was: boolean) => { const { id } = await h.db.task.findFirstOrThrow({ where: { done: was } }); return (await h.call('PUT', `/admin/tasks/${id}`, { cookie, body: { title: 'y', day: '2099-01-08', done: false } })).status; };
+    expect([await change(true), await change(false)]).toEqual([409, 200]);
   });
 });
 

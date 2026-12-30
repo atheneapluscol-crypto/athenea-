@@ -38,12 +38,12 @@ export function SurveyBand({ course }: { course: CourseDetail }) {
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<Answers>({});
   const [state, setState] = useState<'idle' | 'sending' | 'done' | { error: string }>('idle');
-  const first = useRef(true), title = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true), title = useRef<HTMLHeadingElement>(null), done = state === 'done';
   useEffect(() => { if (asks) setShown(true); }, [asks]);
-  useEffect(() => { if (first.current) { first.current = false; return; } title.current?.focus({ preventScroll: true }); }, [at, state === 'done']);
+  useEffect(() => { if (first.current) { first.current = false; return; } title.current?.focus({ preventScroll: true }); }, [at, done]);
   if (!shown) return null;
 
-  const { survey } = course, q = survey[at]!, last = at === survey.length - 1, value = answers[q.id];
+  const { survey } = course, q = survey[at]!, last = at === survey.length - 1, value = answers[q.id], skippable = value !== undefined || (q.kind !== 'scale' && q.kind !== 'choice');
   const answer = (v: string | number) => { setAnswers((a) => ({ ...a, [q.id]: v })); if (!last) setTimeout(() => setAt((n) => (n === at ? at + 1 : n)), q.kind === 'scale' ? 420 : 260); };
   const some = Object.values(answers).some((v) => typeof v === 'number' || v.trim());
   async function send() {
@@ -64,8 +64,8 @@ export function SurveyBand({ course }: { course: CourseDetail }) {
               {q.kind === 'scale' ? <Scale label={q.text} value={value as number | undefined} onPick={answer} />
                 : q.kind === 'choice' ? <div role="radiogroup" aria-label={q.text} className="flex flex-wrap gap-3">{q.options.map((o) => <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => answer(o)} className={`${siteButton('outline')} h-auto! min-h-12 bg-white py-2.5 text-left whitespace-normal! aria-checked:border-ink aria-checked:bg-ink aria-checked:text-white`}>{o}</button>)}</div>
                   : <textarea aria-label={q.text} rows={3} maxLength={500} value={(value as string | undefined) ?? ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder="Escríbelo aquí, o déjalo en blanco" className="block w-full resize-y rounded-xl border border-line-strong bg-white px-4 py-3 text-base text-ink transition-colors duration-150 hover:border-ink/45" />}
-              {at || last || value !== undefined ? <div className="mt-6 flex items-center gap-3">
-                {last ? <button type="button" disabled={!some || state === 'sending'} onClick={() => void send()} className={siteButton('ink')}>{state === 'sending' ? 'Enviando…' : 'Enviar'}</button> : value !== undefined ? <button type="button" onClick={() => setAt(at + 1)} className={siteButton('ink', 'group')}>Siguiente<Arrow /></button> : null}
+              {at || last || skippable ? <div className="mt-6 flex items-center gap-3">
+                {last ? <button type="button" disabled={!some || state === 'sending'} onClick={() => void send()} className={siteButton('ink')}>{state === 'sending' ? 'Enviando…' : 'Enviar'}</button> : skippable ? <button type="button" onClick={() => setAt(at + 1)} className={siteButton('ink', 'group')}>Siguiente<Arrow /></button> : null}
                 {at ? <button type="button" onClick={() => setAt(at - 1)} aria-label="Pregunta anterior" title="Pregunta anterior" className="first:-ml-3.5 grid size-12 place-items-center rounded-full text-ink transition-colors duration-200 hover:bg-white"><IconArrowLeft size={20} aria-hidden /></button> : null}
               </div> : null}
               {typeof state === 'object' ? <p role="alert" className="mt-3 text-sm text-bad">{state.error}</p> : null}

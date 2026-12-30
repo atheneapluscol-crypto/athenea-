@@ -24,6 +24,7 @@ export function HoursView({ days, today, now, shown, loading, narrow, onOpen, on
     const seen = px(lo) >= el.scrollTop && px(hi) <= el.scrollTop + room, to = Math.round((px(hi - lo) > room - 60 ? px(lo) - 40 : px((lo + hi) / 2) - room / 2) / HOUR) * HOUR - 12;
     if (first.current) el.scrollTop = to; else if (!seen && span.length) el.scrollTo({ top: to, behavior: 'smooth' });
     if (!loading) first.current = false;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` ya dice cuándo: al pasar de semana y al terminar de cargar
   }, [key]);
 
   // Lo que se está escribiendo siempre queda a la vista, aunque se le cambie la hora desde la ficha

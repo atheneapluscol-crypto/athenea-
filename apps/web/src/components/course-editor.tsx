@@ -7,6 +7,7 @@ import { useLayoutEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useDrag } from '@/lib/arrange';
+import { useDraft } from '@/lib/draft';
 import { count, plural } from '@/lib/format';
 import { useSave, useUnsavedGuard, without } from '@/lib/hooks';
 import { courseHome } from '@/lib/training';
@@ -22,21 +23,20 @@ interface Form { title: string; description: string; coverUrl: string | null; pu
 export function CourseEditor({ course }: { course: Course }) {
   const router = useRouter();
   const all = useCourses().data ?? [], stats = useStats().data?.courses[course.id] ?? NONE;
-  const [saved, setSaved] = useState<Form>({ title: course.title, description: course.description ?? '', coverUrl: course.coverUrl, published: course.published, initial: course.initial });
-  const [form, setForm] = useState(saved);
+  const { saved, form, setForm, settle, dirty } = useDraft<Form>({ title: course.title, description: course.description ?? '', coverUrl: course.coverUrl, published: course.published, initial: course.initial });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState<string>();
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const [uploading, setUploading] = useState(false);
   useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => { setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); };
   const path = `/admin/training/courses/${course.id}`;
 
-  const save = useSave(({ sent }: { sent: Form; to?: string }) => api(path, { method: 'PUT', body: { ...sent, slug: course.slug } }), { done: 'Cambios guardados', refresh: ['courses', 'training-stats'], onSuccess: (_, { sent, to }) => { setSaved(sent); setForm(sent); if (to) router.push(to); } });
+  const save = useSave(({ sent }: { sent: Form; to?: string }) => api(path, { method: 'PUT', body: { ...sent, slug: course.slug } }), { done: 'Cambios guardados', refresh: ['courses', 'training-stats'], onSuccess: (_, { sent, to }) => { settle(sent, sent); if (to) router.push(to); } });
   const remove = useSave(() => api(path, { method: 'DELETE' }), { done: 'Capacitación eliminada', refresh: ['courses', 'training-stats'], onSuccess: () => router.replace('/panel/capacitaciones') });
   const submit = (to?: string) => {
-    if (save.isPending) return;
+    if (save.isPending || uploading) return;
     const result = CourseInput.safeParse(form), found: Record<string, string> = {};
     if (!form.title.trim()) found.title = 'Escribe el título';
     else if (!result.success) for (const issue of result.error.issues) found[issue.path.join('.')] ??= issue.message;
@@ -51,7 +51,7 @@ export function CourseEditor({ course }: { course: Course }) {
   const other = all.find((c) => c.initial && c.id !== course.id), why = away(course), at = all.findIndex((c) => c.id === course.id), move = useCourseOrder(all);
   const step = (by: -1 | 1, label: string, Icon: typeof IconChevronLeft) => <Button variant="ghost" size="icon" aria-label={label} title={label} disabled={!all[at + by]} onClick={() => void move(course.id, by < 0 ? all[at - 1]!.id : all[at + 2]?.id ?? null)}><Icon size={18} /></Button>;
   return (
-    <article className="@container min-w-0">
+    <article inert={save.isPending && Boolean(save.variables.to)} className="@container min-w-0">
       <h1 className="sr-only">{saved.title}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href="/panel/capacitaciones" aria-label="Volver a las capacitaciones" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
@@ -61,7 +61,7 @@ export function CourseEditor({ course }: { course: Course }) {
 
       <div className="space-y-10">
         <div className="grid gap-x-8 gap-y-5 @2xl:grid-cols-[17rem_minmax(0,1fr)]">
-          <div className="@max-2xl:max-w-68"><Photos wide max={1} missing="Ponle una portada" alt="Portada de la capacitación" value={form.coverUrl ? [form.coverUrl] : []} onChange={(update) => setForm((f) => ({ ...f, coverUrl: update(f.coverUrl ? [f.coverUrl] : [])[0] ?? null }))} />{form.coverUrl ? null : <p className="text-xs text-muted">Mientras tanto sale una figura de ATHENEA+.</p>}</div>
+          <div className="@max-2xl:max-w-68"><Photos wide max={1} onBusy={setUploading} missing="Ponle una portada" alt="Portada de la capacitación" value={form.coverUrl ? [form.coverUrl] : []} onChange={(update) => setForm((f) => ({ ...f, coverUrl: update(f.coverUrl ? [f.coverUrl] : [])[0] ?? null }))} />{form.coverUrl ? null : <p className="text-xs text-muted">Mientras tanto sale una figura de ATHENEA+.</p>}</div>
           <div className="min-w-0 space-y-4">
             <Field label="Título" error={errors.title}>{(p) => <Textarea {...p} rows={1} value={form.title} maxLength={160} onChange={(e) => patch({ title: e.target.value.replace(/\n/g, ' ') })} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} className="field-sizing-content min-h-0! resize-none! py-2! text-lg! leading-snug font-semibold" />}</Field>
             <Field label="Qué se aprende" error={errors.description}>{(p) => <Textarea {...p} maxLength={5000} value={form.description} onChange={(e) => patch({ description: e.target.value })} placeholder="De la consulta al cierre por WhatsApp, paso a paso." className="field-sizing-content max-h-72 min-h-16!" />}</Field>
@@ -82,10 +82,10 @@ export function CourseEditor({ course }: { course: Course }) {
       <div className="sticky bottom-0 z-20 mt-8 flex items-center gap-2 border-t border-line bg-sheet py-3 max-xl:-mx-5 max-xl:px-5 sm:max-xl:-mx-8 sm:max-xl:px-8">
         <p className="mr-auto" role="status">{dirty ? <span className="text-ink">Cambios sin guardar</span> : <span className="text-muted">Todo guardado</span>}</p>
         {dirty ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
-        <Button variant="primary" loading={save.isPending} disabled={!dirty} title="Ctrl + Enter" onClick={() => submit()}>Guardar cambios</Button>
+        <Button variant="primary" loading={save.isPending || uploading} disabled={!dirty} title="Ctrl + Enter" onClick={() => submit()}>Guardar cambios</Button>
       </div>
       <LeaveDialog to={leaving} name={saved.title} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
-      <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>Se borran {course.lessons.length ? `${plural(course.lessons.length, 'video o guía', 'videos y guías')}, ` : ''}sus cifras y las respuestas de la encuesta. No se puede recuperar. Si solo quieres que no se vea, quítala de la página.</Confirm>
+      <Confirm open={deleting} title={`¿Eliminar ${saved.title}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Se borran {course.lessons.length ? `${plural(course.lessons.length, 'video o guía', 'videos y guías')}, ` : ''}sus cifras y las respuestas de la encuesta. No se puede recuperar. Si solo quieres que no se vea, quítala de la página.</Confirm>
     </article>
   );
 }

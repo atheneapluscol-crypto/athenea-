@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { ago, count, plural } from '@/lib/format';
-import { Button, cx } from './ui';
+import { Button, Failed, cx } from './ui';
 
 type Tally = Results['questions'][string];
 const FEW = 3, EMPTY: Tally = { counts: {}, texts: [], written: 0 };
@@ -13,13 +13,14 @@ const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a,
 
 /** Lo que han respondido al terminar. Las preguntas son las mismas en todas las capacitaciones y no se cambian aquí. */
 export function SurveyResults({ course, survey, finished }: { course: string; survey: SurveyQuestion[]; finished: number }) {
-  const { data } = useQuery({ queryKey: ['training-stats', 'survey', course], queryFn: () => api<Results>(`/admin/training/courses/${course}/survey`), refetchInterval: 60_000 });
+  const { data, error, refetch } = useQuery({ queryKey: ['training-stats', 'survey', course], queryFn: () => api<Results>(`/admin/training/courses/${course}/survey`), refetchInterval: 60_000 });
   const total = data?.total ?? 0;
   if (!survey.length) return null;
   return (
     <section aria-labelledby="encuesta">
       <h2 id="encuesta" className="text-base">Qué opinan al terminar</h2>
-      <p className="tnum mt-0.5 text-muted">{total ? `${plural(total, 'persona ha respondido', 'personas han respondido')}${finished >= total ? `, de ${count(finished)} que terminaron` : ''}. Es anónimo.` : 'A quien termina se le hacen unas preguntas cortas, sin pedirle el nombre. Todavía nadie responde.'}</p>
+      <p className="tnum mt-0.5 text-muted">{total ? `${plural(total, 'persona ha respondido', 'personas han respondido')}${finished >= total ? `, de ${count(finished)} que terminaron` : ''}. Es anónimo.` : 'A quien termina se le hacen unas preguntas cortas, sin pedirle el nombre. ' + (data ? 'Todavía nadie responde.' : '')}</p>
+      {error && !data ? <Failed error={error} retry={() => void refetch()} /> : null}
       {total ? (
         <ol className="mt-4">
           {survey.map((q) => {

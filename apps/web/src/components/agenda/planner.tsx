@@ -5,9 +5,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast, type ExternalToast } from 'sonner';
-import { VIEWS, byTime, daysOf, isDay, rangeTitle, sessionItem, startOf, stepDay, taskItem, toMinutes, toTime, type Item, type Slot, type View } from '@/lib/agenda';
+import { VIEWS, byTime, daysOf, isDay, rangeTitle, sessionItem, startOf, stepDay, taskItem, type Item, type Slot, type View } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { useUnsavedGuard, without } from '@/lib/hooks';
+import { saveShown } from '@/lib/shown';
 import { addDays, countdown, dayKey, longDate, monthOf, toField, upcoming } from '@/lib/live';
 import { useTaste } from '@/lib/taste';
 import { LeaveDialog, useSubmitKey } from '../leave';
@@ -16,7 +17,7 @@ import { useMedia, useNow } from './drag';
 import { fromItem, lastLink, later, wrote, type Draft, type Errors, type Form } from './form';
 import { HoursView } from './hours';
 import { MonthView } from './month';
-import { MiniMonth, Segments, dayName, lengthName, slotName, stateOf, type Shown } from './parts';
+import { MiniMonth, Segments, dayName, lengthName, slotName, type Shown } from './parts';
 import { PeekCard } from './peek';
 import { QuickCard } from './quick';
 import { Sheet } from './sheet';
@@ -49,10 +50,11 @@ export function Planner() {
     window.history.replaceState(null, '', `${pathname}${next.size ? `?${next}` : ''}`);
   };
   const seen = (d: string) => { if (!days.includes(d) || (view === 'mes' && monthOf(d) !== monthOf(day))) go({ dia: d }); };
-  const ask = (then: () => void) => (dirty ? hold(then) : then());
+  // Mientras guarda no se cambia nada: la tarjeta está por cerrarse y se llevaría lo escrito
+  const ask = (then: () => void) => { if (!saving) (dirty ? hold : (go: () => void) => go())(then); };
   const close = () => { setDraft(undefined); setPeek(undefined); setErrors({}); };
   const open = (saved: Form, rest: Omit<Draft, 'saved'>) => { setPeek(undefined); setDraft({ ...rest, saved }); setForm(saved); setErrors({}); seen(saved.day); };
-  const patch = (change: Partial<Form>) => { setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); if (change.day) seen(change.day); };
+  const patch = (change: Partial<Form>) => { if (saving) return; setForm((f) => ({ ...f, ...change })); setErrors((e) => without(e, change)); if (change.day) seen(change.day); };
 
   /** La hora, la duración y quien la dicta suelen repetirse de una a otra. */
   const usual = useMemo(() => { const last = [...sessions].sort((a, b) => b.id.localeCompare(a.id))[0]; return last ? { time: toField(last.startsAt).slice(11), minutes: last.minutes, host: last.host ?? '' } : { time: '19:00', minutes: 60, host: '' }; }, [sessions]);
@@ -69,12 +71,13 @@ export function Planner() {
   const again = (item: Item) => ask(() => open({ ...fromItem(item), done: false, day: [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n)).find((d) => new Date(d).getUTCDay() === new Date(item.day).getUTCDay())! }, { full: true, at: item.time }));
   const look = (key: string, from: 'item' | 'row') => { if (key === draft?.id) return; ask(() => { setDraft(undefined); setPeek({ key, from }); }); };
 
+  const latest = (item: Item) => (item.kind === 'session' ? client.getQueryData<AdminLiveSession[]>(['live'])?.find((s) => s.id === item.key) ?? item.session : client.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === item.key) ?? item.task);
   /** Se ve hecho enseguida; si el servidor no pudo, vuelve a como estaba. */
   const store = async (item: Item, change: Partial<AdminLiveSession> & Partial<Task>): Promise<boolean> => {
-    const [key, path, row] = item.kind === 'session' ? ['live', '/admin/training/live', item.session] : ['tasks', '/admin/tasks', item.task], { id, ...body } = { ...row, ...change } as { id: string };
-    await client.cancelQueries({ queryKey: [key] });
-    client.setQueryData<{ id: string }[]>([key], (list) => list?.map((x) => (x.id === id ? { ...x, ...change } : x)));
-    try { await api(`${path}/${id}`, { method: 'PUT', body }); return true; } catch (cause) { toast.error((cause as Error).message); return false; } finally { void client.invalidateQueries({ queryKey: [key] }); }
+    const [key, path] = item.kind === 'session' ? ['live', '/admin/training/live'] : ['tasks', '/admin/tasks'];
+    // Se parte de como está ahora, no de como estaba al ofrecer "Deshacer": entre una cosa y otra pudo cambiar el título
+    const { id, ...body } = { ...latest(item), ...change } as { id: string };
+    return saveShown<{ id: string }[]>(client, key, (list) => list.map((x) => (x.id === id ? { ...x, ...change } : x)), () => api(`${path}/${id}`, { method: 'PUT', body }));
   };
   const asChange = (kind: Item['kind'], slot: Slot) => (kind === 'session' ? { startsAt: new Date(startOf(slot)).toISOString(), minutes: slot.minutes } : { day: slot.day, time: slot.time });
   const reslot = async (key: string, slot: Slot) => {
@@ -117,18 +120,19 @@ export function Planner() {
   const remove = (item: Item) => {
     const run = async (following: boolean) => {
       const task = item.kind === 'task';
+      setSaving(true);
       try {
         await api(`${task ? '/admin/tasks' : '/admin/training/live'}/${item.key}${following ? '?following=true' : ''}`, { method: 'DELETE' });
         close(); void client.invalidateQueries({ queryKey: [task ? 'tasks' : 'live'] });
         say(task ? 'Pendiente eliminado' : following ? 'Sesiones eliminadas' : 'Sesión eliminada', task ? { action: { label: 'Deshacer', onClick: () => void api('/admin/tasks', { method: 'POST', body: item.task }).then(() => client.invalidateQueries({ queryKey: ['tasks'] }), (cause: Error) => toast.error(cause.message)) } } : undefined);
-      } catch (cause) { toast.error((cause as Error).message); }
+      } catch (cause) { toast.error((cause as Error).message); } finally { setSaving(false); }
     };
     if (item.kind === 'task') void run(false); else setScope({ title: `¿Eliminar ${item.title}?`, act: 'Eliminar', danger: true, count: later(item.session, sessions).length, run: (all) => void run(all) });
   };
   const putLink = async (item: Item, url: string) => {
     if (!LiveSessionInput.shape.joinUrl.safeParse(url).success) { toast.error(linkError); return false; }
     const ok = await store(item, { joinUrl: url });
-    if (ok) say('Enlace guardado', item.kind === 'session' && later(item.session, sessions).some((s) => !s.joinUrl) ? { action: { label: 'Usarlo en las que siguen', onClick: () => void api(`/admin/training/live/${item.key}`, { method: 'PUT', body: { ...item.session, joinUrl: url, following: true } }).then(() => client.invalidateQueries({ queryKey: ['live'] }), (cause: Error) => toast.error(cause.message)) } } : undefined);
+    if (ok) say('Enlace guardado', item.kind === 'session' && later(item.session, sessions).some((s) => !s.joinUrl) ? { action: { label: 'Usarlo en las que siguen', onClick: () => void api(`/admin/training/live/${item.key}`, { method: 'PUT', body: { ...latest(item), joinUrl: url, following: true } }).then(() => client.invalidateQueries({ queryKey: ['live'] }), (cause: Error) => toast.error(cause.message)) } } : undefined);
     return ok;
   };
   const outside = (target: Element) => { if (target.closest('[data-item], [data-row]')) return; dismissed.current = performance.now(); setPeek(undefined); };
@@ -180,7 +184,7 @@ export function Planner() {
           </div>
         )}
       </div>
-      {draft && !(draft.full && form.kind === 'session') ? <QuickCard key={draft.id ?? 'nueva'} draft={draft} form={form} errors={errors} today={today} usual={link} clash={clash} saving={saving} patch={patch} onKind={kind} onMore={() => setDraft({ ...draft, full: true })} onSave={() => submit()} onClose={() => ask(close)} onOutside={(target) => { if (dirty || target.closest('[data-item="draft"], [aria-label="Calendario"], header')) return; close(); }} /> : null}
+      {draft && !(draft.full && form.kind === 'session') ? <QuickCard key={draft.id ?? 'nueva'} draft={draft} form={form} errors={errors} today={today} usual={link} clash={clash} saving={saving} patch={patch} onKind={kind} onMore={() => setDraft({ ...draft, full: true })} onSave={() => submit()} onClose={() => ask(close)} onOutside={(target) => { if (dirty || saving || target.closest('[data-item="draft"], [aria-label="Calendario"], header')) return; close(); }} /> : null}
       {at && !draft ? <PeekCard key={at.key} item={at} from={peek.from} now={now} today={today} usual={link} following={at.kind === 'session' ? later(at.session, sessions).length : 0} onLink={(url) => putLink(at, url)} onToggle={() => { void toggle(at); setPeek(undefined); }} onEdit={() => edit(at)} onAgain={() => again(at)} onDelete={() => remove(at)} onOutside={outside} onClose={() => { document.querySelector<HTMLElement>(`[data-${peek.from}="${at.key}"] button:not([role=checkbox])`)?.focus(); setPeek(undefined); }} /> : null}
       <LeaveDialog to={leaving ? 'salir' : undefined} name={form.title.trim() || (form.kind === 'task' ? 'El pendiente' : 'La sesión')} onStay={() => setLeaving(undefined)} onDiscard={() => { const then = leaving; setLeaving(undefined); close(); then?.(); }} onSave={() => { const then = leaving; setLeaving(undefined); submit(then); }} />
       <Dialog open={Boolean(scope)} title={scope?.title ?? ''} onClose={() => setScope(undefined)} actions={scope ? <>

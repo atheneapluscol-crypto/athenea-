@@ -38,6 +38,7 @@ const PRISMA_ERRORS: Record<string, [number, string]> = {
   P2003: [409, 'El registro está en uso o la referencia no existe'],
   P2025: [404, 'No encontrado'],
   P2024: [503, 'Servicio ocupado, intenta de nuevo'],
+  P2028: [503, 'Servicio ocupado, intenta de nuevo'],
 };
 
 /** Una sola forma de error. Los detalles internos van al log, nunca al cliente. */
@@ -52,6 +53,8 @@ export class ErrorFilter implements ExceptionFilter {
     }
     const e = error as { code?: string; statusCode?: number; message?: string };
     const known = e.code ? PRISMA_ERRORS[e.code] : undefined;
+    // Que no alcance la base también hay que saberlo
+    if (known?.[0] === 503) this.log.error(e.message);
     if (known) return reply.status(known[0]).send({ statusCode: known[0], message: known[1] });
     if (e.statusCode && e.statusCode >= 400 && e.statusCode < 500) {
       return reply.status(e.statusCode).send({ statusCode: e.statusCode, message: e.message });

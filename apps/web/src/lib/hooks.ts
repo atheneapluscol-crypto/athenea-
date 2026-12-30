@@ -42,6 +42,14 @@ export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: (
 /** Los avisos que quedan después de tocar esos campos: lo que se corrige deja de estar en rojo enseguida. */
 export const without = (errors: Record<string, string>, touched: object) => (Object.keys(touched).some((key) => key in errors) ? Object.fromEntries(Object.entries(errors).filter(([key]) => !(key in touched))) : errors);
 
+/** Si la pieza sigue en pantalla cuando termina lo que estaba esperando. */
+export function useAlive() {
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  return alive;
+}
+
+const LOSE = 'Tienes cambios sin guardar. ¿Salir y perderlos?';
 /** Con `onLeave`, la pantalla pregunta a su manera a dónde se iba; sin él, pregunta el navegador. */
 export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void) {
   const leave = useRef(onLeave);
@@ -52,10 +60,18 @@ export function useUnsavedGuard(dirty: boolean, onLeave?: (href: string) => void
     // Los enlaces internos no recargan la página, así que se preguntan aparte
     const click = (e: MouseEvent) => {
       const link = (e.target as Element).closest('a[href]');
-      if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !e.ctrlKey && !e.metaKey && (leave.current || !window.confirm('Tienes cambios sin guardar. ¿Salir y perderlos?'))) { e.preventDefault(); e.stopPropagation(); leave.current?.(link.getAttribute('href')!); }
+      if (link && !link.hasAttribute('download') && link.getAttribute('target') !== '_blank' && !e.ctrlKey && !e.metaKey && (leave.current || !window.confirm(LOSE))) { e.preventDefault(); e.stopPropagation(); leave.current?.(link.getAttribute('href')!); }
+    };
+    // Atrás y adelante tampoco recargan. El navegador solo deja detenerlos una vez por cada toque, así que nadie queda atrapado
+    const travel = (e: NavigateEvent) => {
+      if (e.navigationType !== 'traverse' || !e.cancelable) return;
+      const { pathname, search, hash } = new URL(e.destination.url);
+      if (pathname === window.location.pathname || (!leave.current && window.confirm(LOSE))) return;
+      e.preventDefault(); leave.current?.(pathname + search + hash);
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', click, true);
-    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', click, true); };
+    window.navigation?.addEventListener('navigate', travel);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', click, true); window.navigation?.removeEventListener('navigate', travel); };
   }, [dirty]);
 }

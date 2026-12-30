@@ -29,7 +29,7 @@ export function SortMenu({ value, category, q }: { value: Sort; category?: strin
 
   const pick = (sort: Sort) => {
     close();
-    if (sort === value) return;
+    if (sort === shown) return;
     start(() => { setShown(sort); router.push(to(sort), { scroll: false }); });
   };
   const keys = (e: KeyboardEvent) => {

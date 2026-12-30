@@ -23,7 +23,8 @@ export async function prepareImage(original: Buffer): Promise<PreparedImage> {
   const extension = EXTENSIONS[format ?? ''];
   if (!extension || !w || !h) throw new Error('No es una imagen que se pueda mostrar');
   const [width, height] = orientation >= 5 ? [h, w] : [w, h];
-  const { dominant } = await open().resize(64, 64, { fit: 'inside' }).flatten({ background: '#fff' }).toColourspace('srgb').stats();
+  // `stats` mira la imagen de entrada, no lo que se le pidió hacer: primero se deja hecha la pequeña
+  const { dominant } = await sharp(await open().resize(64, 64, { fit: 'inside' }).flatten({ background: '#fff' }).toColourspace('srgb').png().toBuffer()).stats();
   const color = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('');
   const hash = createHash('sha256').update(original).digest('hex').slice(0, 16);
   const key = `img/${hash}-${width}x${height}-${color}`;

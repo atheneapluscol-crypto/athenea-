@@ -15,6 +15,7 @@ describe('textos del sitio', () => {
     expect(sentenceCase('DISEÑO')).toBe('Diseño');
     expect(sentenceCase('ILUMINACION')).toBe('Iluminación');
     expect(sentenceCase('MUSICA')).toBe('Música');
+    expect(sentenceCase('MACOS Y IPHONE')).toBe('macOS y iPhone');
     expect(sentenceCase('Juegos de PlayStation')).toBe('Juegos de PlayStation');
     expect(sentenceCase('PASO 2. SOLICITA LA COTIZACION')).toBe('Paso 2. Solicita la cotización');
     expect(sentenceCase('TARJETAS DEL BANCO DE BOGOTÁ')).toBe('Tarjetas del Banco de Bogotá');

@@ -56,3 +56,10 @@ function mergeVariants(base: Variant[], mine: Variant[], theirs: Variant[]): { l
   });
   return { list, clashes };
 }
+
+/** Lo escrito mientras se guardaba, puesto sobre lo guardado: allá cada opción de precio recibe un nombre interno nuevo. */
+export function rebase<T extends Sheet>(sent: T, written: T, stored: T): T {
+  const named = new Map(sent.variants.map((v, i) => [v.key, stored.variants[i]?.key ?? v.key]));
+  const as = (form: T): T => ({ ...form, variants: form.variants.map((v) => ({ ...v, key: named.get(v.key) ?? v.key })) });
+  return merge(as(sent), as(written), stored).form;
+}

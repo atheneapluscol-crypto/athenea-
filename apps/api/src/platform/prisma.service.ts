@@ -19,6 +19,8 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
         // Las conexiones no se cierran por falta de uso: abrir otra le costaría 25 ms a la primera visita después de un rato quieto
         keepAlive: true, idleTimeoutMillis: 0,
       }),
+      // Guardar aguanta un pico: por defecto se rendía a los 2 s de esperar conexión, antes que una simple lectura
+      transactionOptions: { maxWait: 5_000, timeout: 2 * config.DATABASE_TIMEOUT_MS },
     });
   }
   async onModuleDestroy() { await this.$disconnect(); }

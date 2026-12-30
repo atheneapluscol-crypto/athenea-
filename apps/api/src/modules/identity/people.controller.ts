@@ -1,8 +1,8 @@
 import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Post, Res } from '@nestjs/common';
-import { PersonInput, type Person } from '@athenea/contracts';
+import { PersonInput, type Person, type SessionUser } from '@athenea/contracts';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
-import { Access, uuid, zod } from '../../platform/http.js';
+import { Access, CurrentUser, uuid, zod } from '../../platform/http.js';
 import { LiveBus } from '../../platform/live-bus.js';
 import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { addPerson, giveCode } from './access-code.js';
@@ -19,7 +19,11 @@ const asPerson = ({ photoAt, createdAt, ...row }: Row): Person => ({ ...row, pho
 export class PeopleController {
   constructor(private readonly db: PrismaService, private readonly live: LiveBus) {}
 
-  @Get() async list() { return (await this.db.user.findMany({ select: COLUMNS, orderBy: [{ role: 'asc' }, { createdAt: 'asc' }] })).map(asPerson); }
+  /** Cómo empieza cada código solo le sirve a quien los da. */
+  @Get() async list(@CurrentUser() { role }: SessionUser) {
+    const people = await this.db.user.findMany({ select: COLUMNS, orderBy: [{ role: 'asc' }, { createdAt: 'asc' }] });
+    return people.map((p) => asPerson(role === 'MEMBER' ? { ...p, codeStart: null } : p));
+  }
 
   @Get(':id/photo')
   async photo(@Param('id', uuid) id: string, @Res({ passthrough: true }) res: FastifyReply) {

@@ -15,9 +15,9 @@ const EMPTY = { name: '', phone: '', city: '', note: '' };
 function check(me: { name: string; phone: string }, form: typeof EMPTY, consent: boolean): Errors {
   const errors: Errors = {}, phone = PHONE_ERROR;
   if (!me.name.trim()) errors.referrerName = 'Escribe tu nombre';
-  if (phoneDigits(me.phone).length < 10) errors.referrerPhone = phone;
+  if (phoneDigits(me.phone).length !== 10) errors.referrerPhone = phone;
   if (!form.name.trim()) errors.name = 'Escribe su nombre';
-  if (phoneDigits(form.phone).length < 10) errors.phone = phone;
+  if (phoneDigits(form.phone).length !== 10) errors.phone = phone;
   else if (phoneDigits(form.phone) === phoneDigits(me.phone)) errors.phone = 'Es el mismo número que el tuyo';
   if (!consent) errors.consent = 'Confirma que esa persona está de acuerdo';
   return errors;

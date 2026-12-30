@@ -168,6 +168,10 @@ export class CatalogWriteService {
   /** Quien llama abre la transacción y, tras confirmarla, llama a published(). */
   async applyBulk(tx: Tx, products: BulkProduct[], columns: BulkColumns) {
     await takeTurn(tx);
+    // Hasta que se vuelvan a contar, la base cree que las tablas miden lo de antes, y en un catálogo que crece de golpe buscaría de uno en uno:
+    // 18 s en lo que toma 20 ms. Se cuentan cada vez que se duplica lo guardado, y al final para los que siguen
+    const count = () => tx.$executeRaw`ANALYZE categories, products, variants`;
+    let next = 0;
     const categoryIds = await this.ensureCategories(tx, products.map((p) => p.categoryPath));
     for (let i = 0; i < products.length; i += CHUNK) {
       const chunk = products.slice(i, i + CHUNK);
@@ -190,9 +194,11 @@ export class CatalogWriteService {
           image_urls = CASE WHEN ${columns.imageUrls} THEN EXCLUDED.image_urls ELSE p.image_urls END,
           status = CASE WHEN ${columns.status} THEN EXCLUDED.status ELSE p.status END
         RETURNING id, sku`;
+      if (i >= next) { await count(); next = 2 * i + CHUNK; }
       const idBySku = new Map(saved.map((r) => [r.sku, r.id]));
       await this.setVariants(tx, [...idBySku.values()], chunk.flatMap((p) => p.variants.map((v, position) => ({ ...v, position, product_id: idBySku.get(p.sku)! }))));
     }
+    await count();
   }
 
   published(tags?: string[]) { return this.cache.invalidate('catalog', tags); }
@@ -238,13 +244,18 @@ export class CatalogWriteService {
   /** Todo el catálogo, una fila por variante, de a pocos miles de productos y en texto: ni la base ni este proceso cargan con todo a la vez. */
   async *exportRows(): AsyncGenerator<string> {
     const labels = Object.fromEntries(pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).labels);
-    for (let at = 0; ; at += EXPORT_CHUNK) {
-      const [page] = await this.db.$queryRaw<{ rows: string | null }[]>`
-        SELECT json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status, p.form_url)
+    // Cada tanda sigue desde el último de la anterior: contando filas, borrar uno mientras tanto dejaría otro por fuera
+    let last = { position: -1, id: '00000000-0000-0000-0000-000000000000' };
+    for (;;) {
+      const [page] = await this.db.$queryRaw<{ rows: string | null; position: number | null; id: string }[]>`
+        WITH page AS (SELECT * FROM products WHERE (position, id) > (${last.position}, ${last.id}::uuid) ORDER BY position, id LIMIT ${EXPORT_CHUNK}),
+          last AS (SELECT position, id FROM page ORDER BY position DESC, id DESC LIMIT 1)
+        SELECT (SELECT position FROM last) AS position, (SELECT id FROM last) AS id, json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status, p.form_url)
                         ORDER BY p.position, p.id, v.position)::text AS rows
-        FROM (SELECT * FROM products ORDER BY position, id LIMIT ${EXPORT_CHUNK} OFFSET ${at}) p JOIN variants v ON v.product_id = p.id`;
-      if (!page?.rows) return;
-      yield page.rows;
+        FROM page p JOIN variants v ON v.product_id = p.id`;
+      if (page?.position == null) return;
+      if (page.rows) yield page.rows;
+      last = { position: page.position, id: page.id };
     }
   }
 

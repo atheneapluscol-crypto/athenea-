@@ -7,7 +7,8 @@ export function Share({ title }: { title: string }) {
   const [done, setDone] = useState<string>();
   const share = async () => {
     const url = window.location.origin + window.location.pathname;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title, url }).catch(() => undefined); return; }
+    // Si el menú del celular falla se copia el enlace. Cerrarlo sin elegir a nadie no es un fallo
+    if (navigator.share && matchMedia('(pointer: coarse)').matches && await navigator.share({ title, url }).then(() => true, (error: Error) => error.name === 'AbortError')) return;
     const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
     setDone(copied ? 'Enlace copiado' : 'Copia el enlace de la barra');
     setTimeout(() => setDone(undefined), 2200);

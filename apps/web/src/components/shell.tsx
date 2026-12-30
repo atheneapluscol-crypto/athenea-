@@ -7,7 +7,7 @@ import type { Section, SessionUser } from '@athenea/contracts';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 import { count } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
@@ -79,7 +79,14 @@ function Nav({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void 
 function Account({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
-  const leave = async () => { setLeaving(true); sessionStorage.removeItem(OPENED); await api('/auth/logout', { method: 'POST' }).catch(() => undefined); router.replace('/panel/entrar'); };
+  const leave = async () => {
+    setLeaving(true);
+    try { await api('/auth/logout', { method: 'POST' }); } catch (cause) {
+      // Decir que salió sin haber salido dejaría el panel abierto para el siguiente que use este equipo
+      if (!(cause instanceof ApiError && cause.status === 401)) { setLeaving(false); toast.error('No se pudo cerrar la sesión. Revisa el internet e intenta de nuevo.'); return; }
+    }
+    sessionStorage.removeItem(OPENED); router.replace('/panel/entrar');
+  };
   return (
     <div className="flex items-center gap-1 rounded-xl border border-line bg-sheet p-1.5">
       <Link href="/panel/perfil" onClick={onNavigate} title="Tu perfil" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors duration-150 hover:bg-ink/5">

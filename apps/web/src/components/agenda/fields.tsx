@@ -13,7 +13,7 @@ const HOURS = Array.from({ length: 32 }, (_, i) => `${String(6 + Math.floor(i / 
 /** La hora se elige o se escribe como se dice: "7:15 pm". Un pendiente también puede ser de todo el día. */
 export function TimeField({ form, patch, id }: { form: Form; patch: Patch; id?: string }) {
   const [wrong, setWrong] = useState(false), task = form.kind === 'task';
-  const set = (text: string) => { if (text === ALL_DAY) { setWrong(false); return patch({ time: null }); } const time = /^\d\d:\d\d$/.test(text) ? text : parseTime(text); setWrong(!time); if (time) patch({ time }); };
+  const set = (text: string) => { if (text === ALL_DAY) { setWrong(false); return patch({ time: null }); } const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : parseTime(text); setWrong(!time); if (time) patch({ time }); };
   return (
     <div className="min-w-0">
       <Picker id={id} label="Hora" custom invalid={wrong} value={form.time ?? ALL_DAY} options={[...(task ? [{ value: ALL_DAY, label: 'Todo el día' }] : []), ...[...new Set([...HOURS, ...(form.time ? [form.time] : [])])].sort().map((h) => ({ value: h, label: timeName(h) }))]} onChange={set} />

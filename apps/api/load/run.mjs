@@ -36,7 +36,7 @@ await db.query(`INSERT INTO products (id, sku, slug, name, description, image_ur
   SELECT gen_random_uuid(), 'P'||i, 'producto-'||i, 'PRODUCTO '||i, repeat('descripcion ', 40), ARRAY['https://a.co/'||i], (SELECT id FROM categories WHERE slug = 'cat-'||(1+i%48)), i*100, i*300, 3,
   (ARRAY['netflix pantalla','disney premium','game pass','musica youtube','licencia office'])[1+i%5]||' '||i, i, now() FROM generate_series(1,50000) i`);
 await db.query(`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), p.id, n||' DIAS', p.min_price*n, n FROM products p, generate_series(1,3) n`);
-const user = (await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now()) RETURNING id`, [await hash('CARGA2345678', { memoryCost: 19456, timeCost: 2, parallelism: 1 })])).rows[0].id;
+await db.query(`INSERT INTO users (id, email, name, password_hash, updated_at) VALUES (gen_random_uuid(), 'carga@test.co', 'Carga', $1, now())`, [await hash('CARGA2345678', { memoryCost: 19456, timeCost: 2, parallelism: 1 })]);
 // Un par de años de consultas: el panel debe abrir igual de rápido que el primer día
 await db.query(`INSERT INTO orders (id, code, idempotency_key, total, created_at)
   SELECT gen_random_uuid(), 'V'||lpad(i::text, 7, '0'), gen_random_uuid(), 1000, now() - i * interval '7 minutes' FROM generate_series(1,100000) i`);

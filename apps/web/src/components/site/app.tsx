@@ -23,9 +23,8 @@ export function AppShell() {
   // Instalada, lo que se visita queda para cuando no haya internet
   useEffect(() => {
     if (!('serviceWorker' in navigator) || !isApp() || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const pages = first.current ? ALWAYS : [path + location.search];
-    first.current = false;
-    const wait = setTimeout(() => void navigator.serviceWorker.ready.then((sw) => sw.active?.postMessage({ keep: pages })), 2500);
+    const pages = [...(first.current ? ALWAYS : []), path + location.search];
+    const wait = setTimeout(() => { first.current = false; void navigator.serviceWorker.ready.then((sw) => sw.active?.postMessage({ keep: pages })); }, 2500);
     return () => clearTimeout(wait);
   }, [path]);
   return <p role="status" data-on={!online} className="offline pointer-events-none fixed inset-x-0 bottom-(--tabs) z-20 mx-auto mb-3 flex w-fit items-center gap-2 rounded-full bg-ink py-2.5 pr-5 pl-4 text-sm font-medium text-white">{online ? null : <><IconWifiOff size={20} aria-hidden className="text-cyan" />Sin internet: ves lo último guardado</>}</p>;
@@ -48,9 +47,9 @@ export function Install() {
   const install = async () => {
     if (how === 'steps') { show(sheet.current!); return; }
     // El aviso sirve una sola vez; si la persona dice que no, el navegador da otro más adelante
-    const { outcome } = await window.instalar!.prompt();
-    window.instalar = null;
-    if (outcome === 'accepted') setHow(undefined);
+    const once = window.instalar;
+    window.instalar = null; setHow(undefined);
+    await once?.prompt();
   };
   const close = () => hide(sheet.current!);
   return (

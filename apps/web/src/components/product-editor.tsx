@@ -3,14 +3,15 @@ import { ProductInput } from '@athenea/contracts';
 import { IconArchive, IconArrowLeft, IconCheck, IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { ApiError, api } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
+import { useDraft } from '@/lib/draft';
 import { ago, count } from '@/lib/format';
 import { useCategories, useSave, useUnsavedGuard } from '@/lib/hooks';
-import { merge, type Clash } from '@/lib/merge';
+import { merge, rebase, type Clash } from '@/lib/merge';
 import { productName } from '@/lib/product';
 import { neighbours, useProductHref, useProductList } from '@/lib/product-list';
 import { useMe } from '@/lib/taste';
@@ -41,8 +42,10 @@ export function ProductEditor({ id }: { id?: string }) {
   // Se empieza a editar con lo último guardado. Lo que otro guarde después se suma en el editor, sin borrar lo que se lleva escrito
   const [product, setProduct] = useState<ProductFull>();
   if (!product && data && (isFetchedAfterMount || !isStale)) setProduct(data);
+  // Desde una categoría se crea ya dentro de ella: hay que saber cuál es antes de empezar
+  const categories = useCategories(), inside = useSearchParams().get('categoria');
   if (error && !product) return <Failed error={error} retry={() => void refetch()} />;
-  if (id && !product) return <div role="status" aria-label="Cargando" className="space-y-6"><Skeleton className="h-7 w-32" /><div className="grid gap-8 sm:grid-cols-[14rem_1fr]"><Skeleton className="aspect-square w-full" /><div className="space-y-4"><Skeleton className="h-9 w-3/4" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div></div></div>;
+  if (id ? !product : inside && categories.isPending) return <div role="status" aria-label="Cargando" className="space-y-6"><Skeleton className="h-7 w-32" /><div className="grid gap-8 sm:grid-cols-[14rem_1fr]"><Skeleton className="aspect-square w-full" /><div className="space-y-4"><Skeleton className="h-9 w-3/4" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div></div></div>;
   return <Editor product={product} latest={data} gone={error instanceof ApiError && error.status === 404} />;
 }
 
@@ -52,10 +55,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   const categories = useCategories();
   const href = useProductHref();
   const { items, total, filters } = useProductList();
-  // Desde una categoría se crea ya dentro de ella
-  const [initial] = useState(() => (product ? toForm(product) : { ...EMPTY, categoryId: categories.data?.find((c) => c.slug === filters.category)?.id ?? '' }));
-  const [saved, setSaved] = useState(initial);
-  const [form, setForm] = useState(initial);
+  const { saved, setSaved, form, setForm, settle, dirty } = useDraft<Form>(() => (product ? toForm(product) : { ...EMPTY, categoryId: categories.data?.find((c) => c.slug === filters.category)?.id ?? '' }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState<string>();
@@ -65,7 +65,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   /** De cuándo es lo que se está editando. */
   const [seen, setSeen] = useState(product?.updatedAt);
   const me = useMe().data, there = useThere(`/panel/productos/${id}`, me?.id), taken = useTaken(me?.id);
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const [uploading, setUploading] = useState(false);
   useUnsavedGuard(dirty, setLeaving);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
@@ -80,7 +80,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   const advance = () => router.push(next ? href(next.id) : href());
 
   const save = useSave(
-    async ({ form: sent, reviewed }: { form: Form; to?: string; reviewed?: boolean }) => {
+    async ({ form: sent, reviewed }: { was: Form; form: Form; to?: string; reviewed?: boolean }) => {
       try { return await api<ProductFull>(id ? `/admin/catalog/products/${id}` : '/admin/catalog/products', { method: id ? 'PUT' : 'POST', body: toBody(sent, { seen, reviewed }) }); }
       catch (cause) {
         // Otro guardó un instante antes: lo suyo se trae, se suma a lo escrito y se vuelve a guardar a sabiendas
@@ -88,9 +88,11 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
         throw cause;
       }
     },
-    { refresh: REFRESH, onSuccess: (stored, { form: sent, to }) => {
+    { refresh: REFRESH, onSuccess: (stored, { was, form: sent, to }) => {
       client.setQueryData(['product', stored.id], stored);
-      const kept = toForm(stored); setSaved(kept); setForm(kept); setSeen(stored.updatedAt); setRound((n) => n + 1);
+      const kept = toForm(stored);
+      if (settle(was, kept, (written) => rebase(sent, { ...written, status: sent.status }, kept))) setRound((n) => n + 1);
+      setSeen(stored.updatedAt);
       toast.success(sent.status === 'ARCHIVED' && saved.status !== 'ARCHIVED' ? 'Producto archivado' : sent.status === 'ACTIVE' && saved.status !== 'ACTIVE' ? 'Producto publicado' : 'Cambios guardados');
       if (to) router.push(to);
       else if (queue && sent.status !== 'DRAFT') advance();
@@ -114,10 +116,10 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   }
   const by = latest?.updatedBy, told = useRef(seen);
   useEffect(() => { if (seen === told.current) return; told.current = seen; if (by && by !== me?.name) toast.info(`${first(by)} guardó cambios en este producto`, { id: 'otro', description: 'Ya los estás viendo.' }); }, [seen, by, me?.name]);
-  const settle = (clash: Clash, take: boolean) => { if (take) setForm(clash.take); setClashes((all) => all.filter((c) => c !== clash)); };
+  const decide = (clash: Clash, take: boolean) => { if (take) setForm(clash.take); setClashes((all) => all.filter((c) => c !== clash)); };
 
   const submit = useCallback((status: PStatus = form.status, to?: string, reviewed?: boolean) => {
-    if (save.isPending) return;
+    if (save.isPending || uploading) return;
     if (clashes.length) { toast.error('Elige primero con cuál versión quedarte'); document.getElementById('decidir')?.scrollIntoView({ block: 'center' }); return; }
     const sent = { ...form, status };
     const result = ProductInput.safeParse(toBody(sent));
@@ -134,13 +136,16 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
-    save.mutate({ form: sent, to, reviewed });
-  }, [form, save, clashes]);
+    save.mutate({ was: form, form: sent, to, reviewed });
+  }, [form, save, clashes, uploading]);
 
   const main = draft ? 'ACTIVE' as const : form.status, reviewing = queue && filters.issue === 'no_review', reviewed = latest?.reviewedAt ? latest : undefined;
   // Publicar un borrador es darlo por revisado. En la cola de revisión, seguir también
   const go = () => { if (reviewing && !draft && !dirty && !clashes.length) review.mutate(true); else submit(main, undefined, draft || reviewing || undefined); };
   useSubmitKey(() => { if (!leaving && !deleting && !gone) go(); });
+
+  // Cuando al guardar se pasa a otra parte, lo que se escribiera en ese instante se perdería: no se deja
+  const goes = save.isPending && (!id || Boolean(save.variables.to) || (queue && save.variables.form.status !== 'DRAFT'));
 
   const read = productName(form.name);
   const priced = form.variants.filter((v) => v.price !== null).length;
@@ -156,7 +161,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
     : <span aria-hidden className="grid size-9 place-items-center text-line-strong"><Icon size={18} /></span>);
 
   return (
-    <article className="@container min-w-0">
+    <article inert={goes} className="@container min-w-0">
       <h1 className="sr-only">{saved.name || 'Nuevo producto'}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href={href()} scroll={false} aria-label="Volver al catálogo" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
@@ -170,10 +175,10 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
       </div>
 
       {gone ? <p role="alert" className="mb-6 rounded-xl bg-bad-wash px-4 py-3 text-bad">Alguien eliminó este producto mientras lo tenías abierto. Ya no se puede guardar.</p> : null}
-      {clashes.length ? <Decide clashes={clashes} who={by ? first(by) : 'La otra persona'} onSettle={settle} /> : null}
+      {clashes.length ? <Decide clashes={clashes} who={by ? first(by) : 'La otra persona'} onSettle={decide} /> : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 @xl:grid-cols-[13.5rem_minmax(0,1fr)] @3xl:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="@xl:sticky @xl:top-6 @xl:self-start"><Photos value={form.imageUrls} onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))} /></div>
+        <div className="@xl:sticky @xl:top-6 @xl:self-start"><Photos onBusy={setUploading} value={form.imageUrls} onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))} /></div>
         <div className="space-y-8">
           <div>
             <Field label="Nombre" error={errors.name} hint={read.full && read.full !== form.name.trim() ? <>En la página se lee <span className="font-medium text-ink">{read.title}</span>{read.detail ? `, ${read.detail}` : ''}</> : undefined}>
@@ -205,11 +210,11 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
         {queue && next ? <Link href={href(next.id)} className={buttonClass({ variant: 'ghost' })}>Saltar</Link> : null}
         {draft ? <Button disabled={!dirty && Boolean(id)} onClick={() => submit('DRAFT')}><span>Guardar<span className="max-sm:hidden"> borrador</span></span></Button> : null}
         {saved.status === 'ARCHIVED' ? <Button onClick={() => submit('ACTIVE')}>Volver a publicar</Button> : null}
-        <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending || (reviewing && review.isPending)} disabled={gone || (!draft && !dirty && !reviewing)} title="Ctrl + Enter" onClick={go}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : reviewing ? (next ? 'Revisado y seguir' : 'Marcar revisado') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
+        <Button variant="primary" className="max-sm:ml-auto" loading={save.isPending || uploading || (reviewing && review.isPending)} disabled={gone || (!draft && !dirty && !reviewing)} title="Ctrl + Enter" onClick={go}>{draft ? (queue && next ? 'Publicar y seguir' : 'Publicar') : reviewing ? (next ? 'Revisado y seguir' : 'Marcar revisado') : queue && next ? 'Guardar y seguir' : 'Guardar cambios'}</Button>
       </div>
 
       <LeaveDialog to={leaving} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
-      <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
+      <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
   );
 }

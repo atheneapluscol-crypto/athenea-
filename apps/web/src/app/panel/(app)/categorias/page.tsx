@@ -50,7 +50,7 @@ export default function Categories() {
                   </span>
                   <IconGripVertical size={18} aria-hidden className="absolute top-0 -left-5 text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 max-md:hidden" />
                 </Link>
-                <Covers parent={line} children={all.filter((c) => c.parentId === line.id)} states={states} all={all} move={move} />
+                <Covers parent={line} inside={all.filter((c) => c.parentId === line.id)} states={states} all={all} move={move} />
               </li>
             );
           })}

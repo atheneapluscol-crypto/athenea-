@@ -79,7 +79,7 @@ export default function Products() {
         <More list={list} />
         {list.isFetchingNextPage ? <p role="status" className="py-6 text-center text-muted">Cargando más…</p> : null}
       </div>
-      {picking ? <Bulk ids={[...selected]} shown={items.length} total={total} all={() => setSelected(new Set(items.map((p) => p.id)))} none={() => setSelected(new Set())} done={stop} /> : null}
+      {picking ? <Bulk ids={items.flatMap((p) => (selected.has(p.id) ? [p.id] : []))} shown={items.length} total={total} all={() => setSelected(new Set(items.map((p) => p.id)))} none={() => setSelected(new Set())} done={stop} /> : null}
     </>
   );
 }

@@ -52,7 +52,7 @@ function Month({ sessions, now, chosen, choose }: { sessions: LiveSession[]; now
               const day = monthGrid(month)[week * 7 + i], on = day ? byDay.get(day) : undefined, number = day && Number(day.slice(8));
               return (
                 <td key={i} className="p-0.5">
-                  {on ? <button type="button" aria-pressed={day === chosenDay} aria-label={`${longDate(on[0]!.startsAt)}: ${on.map((s) => s.title).join(' y ')}`} onClick={() => choose((on.find((s) => s.id !== chosen.id) ?? on[0]!).id)} className="mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full bg-azure font-medium text-white transition-colors duration-200 hover:bg-ink aria-pressed:bg-ink aria-pressed:shadow-[0_0_0_2px_var(--color-ice),0_0_0_4px_var(--color-brand)]">{number}</button>
+                  {on ? <button type="button" aria-pressed={day === chosenDay} aria-label={`${longDate(on[0]!.startsAt)}: ${on.map((s) => s.title).join(' y ')}`} onClick={() => choose(on[(on.findIndex((s) => s.id === chosen.id) + 1) % on.length]!.id)} className="mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full bg-azure font-medium text-white transition-colors duration-200 hover:bg-ink aria-pressed:bg-ink aria-pressed:shadow-[0_0_0_2px_var(--color-ice),0_0_0_4px_var(--color-brand)]">{number}</button>
                     : <span aria-current={day === today ? 'date' : undefined} className={`mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full ${day === today ? 'border border-ink/45 text-ink' : day && day < today ? 'text-muted' : 'text-text'}`}>{number}</span>}
                 </td>
               );

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import { api } from './api';
+import { saveShown } from './shown';
 
 /** La lista con `id` justo antes de `before`; null es al final. */
 export function place(ids: string[], id: string, before: string | null): string[] {
@@ -13,13 +14,7 @@ export const inOrder = <T extends { id: string }>(items: T[], ids: string[]): T[
 /** Ordena al instante, lo guarda y ofrece devolverlo. */
 export function useReorder<T>(key: string, path: string, ids: string[], apply: (data: T, ids: string[]) => T) {
   const client = useQueryClient();
-  const send = async (next: string[]) => {
-    await client.cancelQueries({ queryKey: [key] });
-    client.setQueryData<T>([key], (data) => data && apply(data, next));
-    try { await api(path, { method: 'PUT', body: { ids: next } }); return true; }
-    catch (error) { toast.error((error as Error).message); return false; }
-    finally { void client.invalidateQueries({ queryKey: [key] }); }
-  };
+  const send = (next: string[]) => saveShown<T>(client, key, (data) => apply(data, next), () => api(path, { method: 'PUT', body: { ids: next } }));
   return async (id: string, before: string | null) => {
     const next = place(ids, id, before);
     if (id !== before && next.join() !== ids.join() && await send(next)) toast.success('Orden guardado', { action: { label: 'Deshacer', onClick: () => void send(ids) } });

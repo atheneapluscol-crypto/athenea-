@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "promise", "unicorn", "nextjs", "vitest", "jsx-a11y", "node"],
+  "categories": { "correctness": "error" },
+  "options": { "reportUnusedDisableDirectives": "error" },
+  "rules": {
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_$", "ignoreRestSiblings": true }],
+    "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
+    "eslint/no-eval": "error",
+    "eslint/no-implied-eval": "error",
+    "eslint/no-new-func": "error",
+    "eslint/no-debugger": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "import/no-cycle": "error",
+    "react/jsx-no-target-blank": ["error", { "allowReferrer": true }],
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+
+    // Decisiones del proyecto. El código que recibe un valor del navegador lo pone en un efecto: antes de abrirse la página no se conoce
+    "react/set-state-in-effect": "off", "react/purity": "off", "react/immutability": "off", "react/preserve-manual-memoization": "off", "react/exhaustive-effect-dependencies": "off",
+    // Las fotos ya vienen preparadas en varios tamaños
+    "nextjs/no-img-element": "off",
+    // Emojis y tildes sueltas, escritos así a propósito
+    "eslint/no-misleading-character-class": "off",
+    // Tocar por fuera cierra un cuadro, y Escape o su botón también: el fondo no es un control. Los roles armados con props no los alcanza a ver
+    "jsx-a11y/no-noninteractive-element-interactions": "off", "jsx-a11y/click-events-have-key-events": "off", "jsx-a11y/no-static-element-interactions": "off", "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+    "jsx-a11y/role-has-required-aria-props": "off", "jsx-a11y/role-supports-aria-props": "off", "jsx-a11y/interactive-supports-focus": "off", "jsx-a11y/heading-has-content": "off",
+    "jsx-a11y/prefer-tag-over-role": "off", "jsx-a11y/no-autofocus": "off", "jsx-a11y/no-noninteractive-tabindex": "off",
+    "vitest/no-conditional-expect": "off", "vitest/require-mock-type-parameters": "off", "vitest/require-to-throw-message": "off", "promise/no-callback-in-promise": "off", "react/no-children-prop": "error"
+  },
+  "ignorePatterns": ["**/dist", "**/.next", "**/generated", "**/public", "e2e/_*.mjs", ".claude"]
+}

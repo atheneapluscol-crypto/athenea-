@@ -15,6 +15,7 @@
     "infra:down": "docker compose down",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
+    "lint": "oxlint",
     "test": "turbo run test",
     "dev": "turbo run dev",
     "publicar": "sh deploy/subir.sh",
@@ -23,6 +24,7 @@
     "guias:capturas": "node guias/capturas.mjs"
   },
   "devDependencies": {
+    "oxlint": "^1.100.0",
     "turbo": "^2.11.17",
     "typescript": "^7.1.2"
   },

@@ -77,6 +77,11 @@ describe('una respuesta guardada', () => {
     await new Promise((r) => setTimeout(r, 20));
     await c.invalidate('catalog'); slow.open('viejo'); await reading;
     expect(await c.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
+    // Tampoco sin Redis, donde no hay versión que las distinga
+    const off = { get: broken, set: broken, incr: broken, zadd: broken, zrangebyscore: broken } as unknown as ConstructorParameters<typeof CacheService>[0], alone = new CacheService(off), late = gate(), old = alone.json('catalog', 'k', late.wait);
+    await new Promise((r) => setTimeout(r, 20));
+    await alone.invalidate('catalog'); late.open('viejo'); await old;
+    expect(await alone.json('catalog', 'k', async () => 'nuevo')).toBe('"nuevo"');
   });
   it('no guarda errores', async () => {
     const c = cache();

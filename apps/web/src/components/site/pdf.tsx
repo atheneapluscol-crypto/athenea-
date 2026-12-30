@@ -111,7 +111,7 @@ function Page({ guide, number, root, seed, zoom, seen }: { guide: Guide; number:
     <li ref={item} className="reader-page relative">
       <Leaf guide={guide} number={number} root={root} seed={seed} zoom={zoom} onRead={setRead} />
       {/* La hoja es un dibujo: sus enlaces van encima. Llevan a su página en la misma pestaña, y volver atrás regresa a esta hoja */}
-      {links.map(({ url, ...box }) => <Link key={`${url}${box.top}`} href={url.replace(OURS, '') || '/'} onClick={() => history.replaceState(null, '', `#hoja-${number}`)} aria-label={`Abrir ${url.replace(/^https?:\/\//, '')}`} style={box} className="absolute rounded-lg transition-colors duration-200 hover:bg-brand/10" />)}
+      {links.map(({ url, ...box }) => <Link key={`${url}${box.top}`} href={url.replace(OURS, '').replace(/^(?=[?#]|$)/, '/')} onClick={() => history.replaceState(null, '', `#hoja-${number}`)} aria-label={`Abrir ${url.replace(/^https?:\/\//, '')}`} style={box} className="absolute rounded-lg transition-colors duration-200 hover:bg-brand/10" />)}
       <p className="sr-only">Página {number}. {text}</p>
     </li>
   );

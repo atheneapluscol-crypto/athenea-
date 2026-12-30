@@ -42,7 +42,7 @@ export function usePointerDrag<G>(drag: Drag<G>) {
     const timer = touch ? setTimeout(begin, HOLD) : undefined;
     const end = () => {
       clearTimeout(timer); cancelAnimationFrame(frame); active.current = false; delete document.documentElement.dataset.dragging; stop.current = undefined;
-      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onCancel); window.removeEventListener('keydown', onKey, true); window.removeEventListener('contextmenu', onMenu);
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onLost); window.removeEventListener('keydown', onKey, true); window.removeEventListener('contextmenu', onMenu);
     };
     const onMove = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return;
@@ -60,10 +60,12 @@ export function usePointerDrag<G>(drag: Drag<G>) {
       latest.current.onDrop(grip);
     };
     const onCancel = () => { const was = active.current; end(); if (was) latest.current.onCancel(); };
+    // Otro dedo que se levanta no suelta lo que lleva este
+    const onLost = (c: PointerEvent) => { if (c.pointerId === e.pointerId) onCancel(); };
     const onKey = (k: KeyboardEvent) => { if (k.key === 'Escape' && active.current) { k.preventDefault(); k.stopPropagation(); onCancel(); swallowClick(true); } };
     const onMenu = (m: Event) => { if (touch) m.preventDefault(); };
     stop.current = onCancel;
-    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onCancel); window.addEventListener('keydown', onKey, true); window.addEventListener('contextmenu', onMenu);
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onLost); window.addEventListener('keydown', onKey, true); window.addEventListener('contextmenu', onMenu);
   }, []);
 }
 /** Al soltar, el navegador manda además un clic: ese no cuenta. */

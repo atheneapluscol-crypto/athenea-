@@ -11,7 +11,7 @@ base=$(git rev-parse origin/main) commit=$(git rev-parse HEAD); said=$kept/$base
 [ -n "$(git diff --name-only "$base" "$commit")" ] || { echo 'No hay cambios guardados por revisar'; exit 0; }
 command -v coderabbit > /dev/null || { echo 'Falta CodeRabbit en este equipo: ver "Revisión de cada cambio" en el README'; exit 1; }
 if [ ! -f "$said" ]; then
-  code=0; coderabbit review --committed --base-commit "$base" --gate major > "$said.a-medias" 2>&1 9>&- || code=$?
+  code=0; timeout 45m coderabbit review --committed --base-commit "$base" --gate major > "$said.a-medias" 2>&1 9>&- || code=$?
   # Si terminó pero dejó algo sin poder confirmar sale con 1: también se guarda, para leerlo y decidir sin gastar otra
   [ $code = 0 ] || [ $code = 2 ] || { [ $code = 1 ] && grep -q '^Review completed$' "$said.a-medias"; } || { cat "$said.a-medias"; exit 1; }
   [ "$(git rev-parse HEAD)" = "$commit" ] || { echo 'Se guardó otro cambio mientras revisaba: vuelve a pedirla'; exit 1; }

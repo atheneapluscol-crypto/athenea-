@@ -60,7 +60,7 @@ export function useChangeTaste() {
     queue = queue.then(async () => {
       if (latest !== next) return;
       try { await api('/auth/preferences', { method: 'PUT', body: next }); }
-      catch (error) { toast.error((error as Error).message); void client.invalidateQueries({ queryKey: ['me'] }); }
+      catch (error) { toast.error((error as Error).message); if (latest === next) void client.invalidateQueries({ queryKey: ['me'] }); }
     });
   };
 }

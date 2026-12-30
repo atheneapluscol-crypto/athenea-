@@ -27,6 +27,9 @@ describe('personas', () => {
   it('quien ayuda trabaja en todo, pero no crea, ni cambia códigos, ni quita a nadie', async () => {
     const ana = (await add('Ana')).body, luis = (await add('Luis')).body.person.id, { cookie } = await enter(ana.code);
     expect((await h.call('GET', '/admin/catalog/products', { cookie })).status).toBe(200);
+    // Ni ve cómo empieza el código de los demás
+    const starts = async (as: string) => (await h.call('GET', '/admin/people', { cookie: as })).body.map((p: { codeStart: string | null }) => Boolean(p.codeStart));
+    expect([await starts(cookie), await starts(owner)]).toEqual([[false, false, false], [true, true, true]]);
     expect((await h.call('POST', '/admin/catalog/categories', { cookie, body: { name: 'NUEVA' } })).status).toBe(201);
     expect([(await add('Otro', cookie)).status, (await h.call('POST', `/admin/people/${luis}/code`, { cookie })).status, (await h.call('DELETE', `/admin/people/${luis}`, { cookie })).status]).toEqual([403, 403, 403]);
     expect(await h.db.user.count()).toBe(3);

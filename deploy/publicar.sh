@@ -30,7 +30,10 @@ back() {
   [ -z "$before" ] || git reset -q --keep "$before" || say 'Los archivos quedaron en la versión nueva'
   for image in api web; do docker image inspect "athenea-$image:anterior" >/dev/null 2>&1 && docker tag "athenea-$image:anterior" "athenea-$image"; done
   # `--no-deps`: las migraciones no se devuelven. Por eso cada una debe servirle también a la versión de antes
-  for s in postgres redis api1 api2 worker web1 web2 web3; do docker compose up -d --no-deps --wait $s; done || say 'Tampoco arrancó la anterior: hay que mirar'
+  for s in postgres redis api1 api2 worker web1 web2 web3; do
+    docker compose up -d --no-deps --wait $s || say "Tampoco arrancó $s con la versión anterior: hay que mirar"
+    case $s in api?|web?) sleep 6;; esac # la misma pausa que al publicar
+  done
   [ -z "$before" ] || reload || say 'nginx sigue con la configuración nueva: hay que mirar'
   exit 1
 }
@@ -39,7 +42,11 @@ trap back EXIT
 say "Publicando $version"
 docker compose build --quiet api1
 docker compose up -d --wait postgres redis
-docker compose exec -T postgres pg_dump -U athenea -Fc athenea > respaldos/en-camino && mv respaldos/en-camino "respaldos/antes-de-$version.dump"
+# En dos pasos: unidos con `&&`, un respaldo que falla no detendría lo que sigue, que es cambiar la base
+docker compose exec -T postgres pg_dump -U athenea -Fc athenea > respaldos/en-camino
+mv respaldos/en-camino "respaldos/antes-de-$version.dump"
+# Quedan los últimos 30, y todos los de menos de dos meses: los de cada día van aparte
+ls -t respaldos/antes-de-*.dump | tail -n +31 | xargs -r -I {} find {} -mtime +60 -delete
 docker compose run --rm --no-deps migrate > "$tmp/migrar" 2>&1 || { cat "$tmp/migrar"; exit 1; }
 say 'Base al día'
 swap api1 api2 worker
@@ -63,7 +70,8 @@ for s in api1 api2 worker web1 web2 web3; do
   runs=$(docker compose exec -T "$s" printenv COMMIT || true); [ "$runs" = "$COMMIT" ] || { say "$s sigue en ${runs:-otra versión}"; exit 1; }
 done
 trap 'rm -rf "$tmp"' EXIT
-docker image prune -f >/dev/null
+# Limpiar no puede dar por fallida una versión que ya está en línea
+docker image prune -f >/dev/null || true
 # Lo que Docker guarda para compilar más rápido crece con cada versión: con tope, o un día llena el disco
 docker builder prune -f --max-used-space 6gb >/dev/null 2>&1 || true
 say "$(sh velocidad.sh || true)"

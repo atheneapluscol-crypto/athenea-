@@ -42,7 +42,7 @@ export class WarmerService implements OnApplicationBootstrap, OnModuleDestroy {
   /** Una vuelta entera, o nada si a mitad de camino cambió la versión o el catálogo: lo recorrido ya no sirve. */
   async round(state: string): Promise<number | undefined> {
     let pages = 0;
-    for await (const path of this.paths()) {
+    for await (const _ of this.paths()) {
       if (this.stop.signal.aborted || (++pages % 200 === 0 && await this.state() !== state)) return undefined;
     }
     return pages;

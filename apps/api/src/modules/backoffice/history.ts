@@ -70,7 +70,7 @@ const ROUTES = ([
 
 /** De un texto largo, el pedazo donde empieza a ser distinto. */
 function excerpt(text: string, at: number) {
-  const flat = text.replace(/\s/g, ' '), start = flat.length > LONGEST && at > 40 ? at - 30 : 0, cut = [...flat.slice(start, start + LONGEST)].join('').toWellFormed();
+  const flat = text.replace(/\s/g, ' '), start = flat.length > LONGEST && at > 40 ? at - 30 : 0, cut = flat.slice(start, start + LONGEST).toWellFormed();
   return `${start ? '…' : ''}${cut}${start + LONGEST < flat.length ? '…' : ''}`;
 }
 export function compare(before: Fact[], after: Fact[]): HistoryChange[] {

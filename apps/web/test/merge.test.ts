@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { merge, type Sheet } from '../src/lib/merge';
+import { merge, rebase, type Sheet } from '../src/lib/merge';
 import type { Variant } from '../src/lib/variants';
 
 const option = (key: string, label: string, price: number | null = 10_000, available = true): Variant => ({ key, raw: label, label, price, available });
@@ -57,4 +57,13 @@ describe('dos personas en las opciones', () => {
     expect(clashes).toEqual([]);
     expect(form.variants.map((v) => v.key)).toEqual(['v1', 'v2', 'v3']);
   });
+});
+
+it('lo que se escribe mientras se guarda queda sobre lo guardado, sin repetir las opciones de precio', () => {
+  const sent = change({ name: 'Netflix', variants: [option('nueva-1', '30 días'), option('nueva-2', '60 días')] });
+  const written = { ...sent, description: 'Escrita mientras tanto', variants: [option('nueva-1', '30 días', 12_000), option('nueva-2', '60 días'), option('nueva-3', '90 días')] };
+  const stored = { ...sent, sku: 'P1', variants: [option('v1', '30 días'), option('v2', '60 días')] };
+  const form = rebase(sent, written, stored);
+  expect(form).toMatchObject({ name: 'Netflix', sku: 'P1', description: 'Escrita mientras tanto' });
+  expect(form.variants.map((v) => [v.key, v.price])).toEqual([['v1', 12_000], ['v2', 10_000], ['nueva-3', 10_000]]);
 });

@@ -180,6 +180,8 @@ sh deploy/puertas.sh https://atheneaplus.com https://el-del-panel
 
 ## Pruebas
 
+`npm run lint` (oxlint, reglas en `.oxlintrc.json`) avisa de descuidos en el código: variables sin usar, efectos incompletos, módulos en círculo. Publicar también lo corre.
+
 `npm test` en la raíz corre todo. Dentro de `apps/api`:
 
 | Comando | Qué hace |

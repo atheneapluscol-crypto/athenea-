@@ -2,7 +2,7 @@
 import type { SessionUser } from '@athenea/contracts';
 import { IconCamera } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { initials } from '@/components/avatar';
 import { CodeInput } from '@/components/login';
@@ -36,7 +36,8 @@ function Sheet({ user }: { user: SessionUser }) {
 
 /** El carné: cambia mientras se escribe. */
 function Card({ user, name }: { user: SessionUser; name: string }) {
-  const client = useQueryClient(), file = useRef<HTMLInputElement>(null);
+  const client = useQueryClient(), file = useRef<HTMLInputElement>(null), turn = useRef(0);
+  useEffect(() => () => { turn.current++; }, []);
   const [image, setImage] = useState<HTMLImageElement>(), [over, setOver] = useState(false);
   const save = useMutation({
     mutationFn: (jpg: string | null) => (jpg === null ? api<SessionUser>('/auth/photo', { method: 'DELETE' }) : api<SessionUser>('/auth/photo', { method: 'PUT', body: { image: jpg } })),
@@ -47,8 +48,12 @@ function Card({ user, name }: { user: SessionUser; name: string }) {
   const pick = async (chosen?: File) => {
     if (file.current) file.current.value = '';
     if (!chosen) return;
-    const next = new Image(); next.src = URL.createObjectURL(chosen);
-    try { await next.decode(); setImage(next); } catch { URL.revokeObjectURL(next.src); toast.error('Esa imagen no abre. Prueba con una JPG o PNG.'); }
+    const next = new Image(), mine = ++turn.current; next.src = URL.createObjectURL(chosen);
+    const opens = await next.decode().then(() => true, () => false);
+    // Si mientras abría se eligió otra, o se salió de aquí, esta ya no va
+    if (opens && mine === turn.current) return setImage(next);
+    URL.revokeObjectURL(next.src);
+    if (!opens && mine === turn.current) toast.error('Esa imagen no abre. Prueba con una JPG o PNG.');
   };
   return (
     <div className="self-start max-lg:flex max-lg:flex-wrap max-lg:items-end max-lg:gap-5 lg:sticky lg:top-8">
@@ -69,7 +74,7 @@ function Card({ user, name }: { user: SessionUser; name: string }) {
   );
 }
 
-function Details({ user, name, onName }: { user: SessionUser; name: string; onName: (v: string) => void }) {
+function Details({ user, name, onName }: { user: SessionUser; name: string; onName: Dispatch<SetStateAction<string>> }) {
   const client = useQueryClient(), [error, setError] = useState<string>(), [saving, setSaving] = useState(false);
   const dirty = name.trim() !== user.name;
   useUnsavedGuard(dirty);
@@ -81,7 +86,7 @@ function Details({ user, name, onName }: { user: SessionUser; name: string; onNa
     try {
       const me = await api<SessionUser>('/auth/profile', { method: 'PUT', body: { name } });
       client.setQueryData<SessionUser>(['me'], (old) => old && { ...old, name: me.name });
-      onName(me.name); toast.success('Perfil guardado');
+      onName((now) => (now === name ? me.name : now)); toast.success('Perfil guardado');
     } catch (cause) { toast.error((cause as Error).message); }
     setSaving(false);
   };

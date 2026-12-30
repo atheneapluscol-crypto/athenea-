@@ -5,6 +5,8 @@ set -eu
 cd "$(dirname "$0")"
 new=${1:?Falta la dirección de la página}; panel=${2:?Falta la del panel}; old=$(sed -n 's/^SITE_URL=//p' .env)
 case "$new $panel " in *[!a-z0-9:/.\ -]*|*'/ '*) echo 'Las direcciones van en minúscula y sin barra final'; exit 1;; esac
+# El mismo turno de `publicar.sh`: las dos cosas apagan y encienden lo mismo
+exec 9> /var/lock/athenea-publicar; flock 9
 echo "$old -> $new"
 docker compose exec -T postgres pg_dump -U athenea -Fc athenea > "respaldos/antes-de-la-direccion-$(date +%F-%H%M%S).dump"
 # Que nadie escriba la dirección anterior mientras se cambia. La página sigue: nginx entrega lo que tiene guardado

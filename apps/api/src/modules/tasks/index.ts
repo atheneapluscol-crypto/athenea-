@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable,
 import { TaskInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
-import { PrismaService } from '../../platform/prisma.service.js';
+import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 
 const DAY_MS = 86_400_000, DONE_DAYS = 120, LIMIT = 500;
 const select = { id: true, title: true, day: true, time: true, done: true };
@@ -22,14 +22,18 @@ export class TasksService {
   }
   /** Con un tope: los que pasaran de ahí no saldrían en la lista, y quedarían olvidados. */
   create(data: z.output<typeof TaskInput>) {
+    return this.withRoom(data.done, (tx) => tx.task.create({ data, select }));
+  }
+  /** Volver a dejar pendiente uno ya hecho también ocupa lugar. */
+  update(id: string, data: z.output<typeof TaskInput>) { return this.withRoom(data.done, (tx) => tx.task.update({ where: { id }, data, select }), id); }
+  private withRoom<T>(done: boolean, run: (tx: Tx) => Promise<T>, id?: string): Promise<T> {
     return this.db.$transaction(async (tx) => {
       // De a una: dos a la vez pasarían el tope
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(4203)`;
-      if (!data.done && await tx.task.count({ where: { done: false } }) >= LIMIT) throw new ConflictException(`Ya hay ${LIMIT} pendientes. Marca como hechos los que terminaste`);
-      return tx.task.create({ data, select });
+      if (!done && await tx.task.count({ where: { done: false, id: { not: id } } }) >= LIMIT) throw new ConflictException(`Ya hay ${LIMIT} pendientes. Marca como hechos los que terminaste`);
+      return run(tx);
     });
   }
-  update(id: string, data: z.output<typeof TaskInput>) { return this.db.task.update({ where: { id }, data, select }); }
   async remove(id: string) { await this.db.task.delete({ where: { id } }); }
 }
 

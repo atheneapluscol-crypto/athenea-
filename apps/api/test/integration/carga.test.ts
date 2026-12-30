@@ -2,11 +2,13 @@ import { NestFactory } from '@nestjs/core';
 import { readSheet } from 'read-excel-file/node';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkerModule } from '../../src/app.module.js';
+import { CatalogWriteService } from '../../src/modules/catalog/catalog-write.service.js';
 import { ImportsService } from '../../src/modules/imports/index.js';
 import { startApp, type Harness } from './harness.js';
 
 let h: Harness;
-beforeAll(async () => { h = await startApp(); });
+// Con la paciencia del proceso de tareas, que es quien aplica las cargas
+beforeAll(async () => { process.env.DATABASE_TIMEOUT_MS = '60000'; h = await startApp(); });
 afterAll(() => h.app.close());
 beforeEach(() => h.reset());
 
@@ -70,6 +72,18 @@ describe('carga masiva', () => {
     await apply(body.id);
     expect(await snapshot()).toEqual(before);
   });
+  it('borrar un producto mientras se exporta no deja otro por fuera', async () => {
+    const { category } = await h.catalog(), name = (i: number) => `P${String(i).padStart(4, '0')}`;
+    await h.db.product.deleteMany();
+    await h.db.product.createMany({ data: Array.from({ length: 5_003 }, (_, i) => ({ sku: name(i), slug: name(i), name: name(i), searchText: name(i), categoryId: category.id, position: i })) });
+    await h.db.$executeRaw`INSERT INTO variants (id, product_id, label, price, position) SELECT gen_random_uuid(), id, 'Único', 1000, 0 FROM products`;
+    const seen: string[] = [];
+    for await (const rows of h.app.get(CatalogWriteService).exportRows()) {
+      seen.push(...(JSON.parse(rows) as string[][]).map((row) => row[0]!));
+      if (seen.length === 5_000) await h.db.product.deleteMany({ where: { sku: { in: [name(0), name(1)] } } });
+    }
+    expect(seen).toEqual(Array.from({ length: 5_003 }, (_, i) => name(i)));
+  });
   it('la plantilla que descarga el dueño es válida', async () => {
     const admin = await h.admin();
     const file = await h.call('GET', '/admin/imports/template', { cookie: admin.cookie });
@@ -86,14 +100,21 @@ describe('carga masiva', () => {
   it('un catálogo de 12.000 productos y 36.000 filas entra, sale en Excel y vuelve a entrar igual, sin hacer esperar a nadie', async () => {
     const admin = await h.admin();
     const rows = Array.from({ length: 12_000 }, (_, i) => ['30 DIAS', '60 DIAS', '90 DIAS'].map((v, n) => `P${i};PRODUCTO ${i};LINEA ${i % 9} > SECCION ${i % 60};${v};${1000 * (n + 1)};Texto`)).flat();
+    // Como después de vaciar un catálogo: la base tiene anotado que no queda nada, y con eso decide por dónde buscar
+    const { id } = await h.db.category.create({ data: { slug: 'x', name: 'X' } });
+    await h.db.$executeRaw`INSERT INTO products (id, sku, slug, name, category_id, search_text, updated_at) SELECT gen_random_uuid(), 'v'||i, 'v'||i, 'v', ${id}::uuid, 'v', now() FROM generate_series(1, 3000) i`;
+    await h.db.$executeRaw`INSERT INTO variants (id, product_id, label, position) SELECT gen_random_uuid(), id, 'x', 0 FROM products`;
+    await h.db.product.deleteMany(); await h.db.category.deleteMany();
+    await h.db.$executeRaw`ANALYZE products, variants`;
     let worst = 0, busy = true;
     const visits = (async () => { while (busy) { const t = performance.now(); await h.call('GET', '/health/live'); worst = Math.max(worst, performance.now() - t); await new Promise((r) => setTimeout(r, 5)); } })();
-    const { body } = await upload(HEAD + rows.join('\n'), admin.cookie);
-    expect(body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 12_000 } });
-    await h.db.importJob.update({ where: { id: body.id }, data: { status: 'QUEUED' } }); await apply(body.id);
-    const file = await h.call('GET', '/admin/imports/export', { cookie: admin.cookie });
-    expect((await h.upload('/admin/imports', admin.cookie, 'p.xlsx', file.raw)).body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 0, updated: 12_000, newCategories: [] } });
-    busy = false; await visits;
+    try {
+      const { body } = await upload(HEAD + rows.join('\n'), admin.cookie);
+      expect(body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 12_000 } });
+      await h.db.importJob.update({ where: { id: body.id }, data: { status: 'QUEUED' } }); await apply(body.id);
+      const file = await h.call('GET', '/admin/imports/export', { cookie: admin.cookie });
+      expect((await h.upload('/admin/imports', admin.cookie, 'p.xlsx', file.raw)).body).toMatchObject({ status: 'READY', summary: { rows: 36_000, products: 12_000, created: 0, updated: 12_000, newCategories: [] } });
+    } finally { busy = false; await visits; }
     expect(worst).toBeLessThan(1_000);
   }, 60_000);
   it('el proceso de tareas retoma al arrancar lo que quedó a medias', async () => {

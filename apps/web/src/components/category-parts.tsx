@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
+import { saveShown } from '@/lib/shown';
 import { applyOrder, placeAt, type OnPage } from '@/lib/tree';
 import type { Category } from '@/lib/types';
 import { Thumb, cx } from './ui';
@@ -17,20 +18,22 @@ export const WHY: Record<OnPage, string | null> = { shown: null, hidden: 'Oculta
 export function useCategoryOrder(categories: Category[]) {
   const client = useQueryClient();
   const send = async (parentId: string | null, ids: string[]) => {
-    await client.cancelQueries({ queryKey: ['categories'] });
-    client.setQueryData<Category[]>(['categories'], (all) => all && applyOrder(all, parentId, ids));
-    try { await api('/admin/catalog/categories/order', { method: 'PUT', body: { parentId, ids } }); return true; }
-    catch (error) { toast.error((error as Error).message); return false; }
-    finally { void client.invalidateQueries({ queryKey: ['categories'] }); void client.invalidateQueries({ queryKey: ['products'] }); }
+    const ok = await saveShown<Category[]>(client, 'categories', (all) => applyOrder(all, parentId, ids), () => api('/admin/catalog/categories/order', { method: 'PUT', body: { parentId, ids } }));
+    void client.invalidateQueries({ queryKey: ['products'] });
+    return ok;
   };
   return async (id: string, parentId: string | null, before: string | null) => {
     const moved = categories.find((c) => c.id === id);
-    if (!moved) return;
+    if (!moved || id === before) return;
     const was = categories.filter((c) => c.parentId === moved.parentId).map((c) => c.id), ids = placeAt(categories, parentId, id, before);
     if (moved.parentId === parentId && ids.join() === was.join()) return;
     if (!(await send(parentId, ids))) return;
     const to = categories.find((c) => c.id === parentId);
-    toast.success(moved.parentId === parentId ? 'Orden guardado' : `${sentenceCase(moved.name)} ahora está en ${to ? sentenceCase(to.name) : 'la primera fila'}`, { action: { label: 'Deshacer', onClick: () => void send(moved.parentId, was) } });
+    toast.success(moved.parentId === parentId ? 'Orden guardado' : `${sentenceCase(moved.name)} ahora está en ${to ? sentenceCase(to.name) : 'la primera fila'}`, { action: { label: 'Deshacer', onClick: () => {
+      // Lo que se haya mudado después se queda donde quedó
+      const now = new Map((client.getQueryData<Category[]>(['categories']) ?? categories).map((c) => [c.id, c.parentId]));
+      void send(moved.parentId, was.filter((x) => x === id || now.get(x) === moved.parentId));
+    } } });
   };
 }
 export type Move = ReturnType<typeof useCategoryOrder>;
@@ -44,7 +47,7 @@ export const carries = (e: DragEvent, kind: 'line' | 'inside') => e.dataTransfer
 export const dropped = (e: DragEvent, kind: 'line' | 'inside') => e.dataTransfer.getData(`${KIND}-${kind}`);
 
 /** Las categorías de adentro, como portadas. Se arrastran para ordenarlas, también hacia otra línea. */
-export function Covers({ parent, children, states, all, move }: { parent: Category; children: Category[]; states: Map<string, { state: OnPage; published: number }>; all: Category[]; move: Move }) {
+export function Covers({ parent, inside, states, all, move }: { parent: Category; inside: Category[]; states: Map<string, { state: OnPage; published: number }>; all: Category[]; move: Move }) {
   // Antes de cuál caería lo que se arrastra: null es al final
   const [before, setBefore] = useState<string | null>();
   const over = (e: DragEvent) => {
@@ -52,13 +55,13 @@ export function Covers({ parent, children, states, all, move }: { parent: Catego
     e.preventDefault(); e.stopPropagation();
     const at = (e.target as Element).closest<HTMLElement>('[data-id]');
     if (!at) return setBefore(null);
-    const box = at.getBoundingClientRect(), i = children.findIndex((c) => c.id === at.dataset.id);
-    setBefore(e.clientX < box.left + box.width / 2 ? children[i]!.id : children[i + 1]?.id ?? null);
+    const box = at.getBoundingClientRect(), i = inside.findIndex((c) => c.id === at.dataset.id);
+    setBefore(e.clientX < box.left + box.width / 2 ? inside[i]!.id : inside[i + 1]?.id ?? null);
   };
   return (
     <ul className="grid min-h-full content-start grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-x-3 gap-y-4" onDragOver={over} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setBefore(undefined); }}
       onDrop={(e) => { const id = dropped(e, 'inside'); if (id) { e.preventDefault(); e.stopPropagation(); if (id !== before) void move(id, parent.id, before ?? null); } setBefore(undefined); }}>
-      {children.map((c) => {
+      {inside.map((c) => {
         const { state, published } = states.get(c.id)!, why = WHY[state], within = all.filter((x) => x.parentId === c.id).length;
         return (
           <li key={c.id} data-id={c.id} className={cx('relative min-w-0', before === c.id && MARK)}>
@@ -73,8 +76,8 @@ export function Covers({ parent, children, states, all, move }: { parent: Catego
           </li>
         );
       })}
-      <li className={cx('relative min-w-0', children.length ? before === null && MARK : 'col-span-full')}>
-        <Link href={`/panel/categorias/nueva?dentro=${parent.id}`} aria-label={`Agregar categoría en ${sentenceCase(parent.name)}`} className={cx('flex items-center justify-center gap-1 rounded-xl border border-dashed text-muted transition-colors duration-150 hover:border-brand hover:text-brand', children.length ? 'aspect-square flex-col' : 'h-10 w-fit px-3.5', before === null && !children.length ? 'border-brand bg-brand-wash' : 'border-ink/20')}><IconPlus size={children.length ? 20 : 16} aria-hidden />{children.length ? 'Agregar' : 'Agregar categoría'}</Link>
+      <li className={cx('relative min-w-0', inside.length ? before === null && MARK : 'col-span-full')}>
+        <Link href={`/panel/categorias/nueva?dentro=${parent.id}`} aria-label={`Agregar categoría en ${sentenceCase(parent.name)}`} className={cx('flex items-center justify-center gap-1 rounded-xl border border-dashed text-muted transition-colors duration-150 hover:border-brand hover:text-brand', inside.length ? 'aspect-square flex-col' : 'h-10 w-fit px-3.5', before === null && !inside.length ? 'border-brand bg-brand-wash' : 'border-ink/20')}><IconPlus size={inside.length ? 20 : 16} aria-hidden />{inside.length ? 'Agregar' : 'Agregar categoría'}</Link>
       </li>
     </ul>
   );

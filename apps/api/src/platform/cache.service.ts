@@ -43,6 +43,8 @@ export class CacheService {
   /** En orden de uso: la primera es la que hace más tiempo nadie pide. */
   private readonly memory = new Map<string, Entry>();
   private bytes = 0;
+  /** Cuántas veces ha cambiado cada espacio en esta copia: lo que se empezó a leer antes de un cambio no se guarda después de él. */
+  private readonly turns = new Map<CacheSpace, number>();
   private readonly versions = new Map<CacheSpace, { value: Promise<string | undefined>; at: number }>();
   constructor(
     @Inject(REDIS) private readonly redis: Store,
@@ -51,17 +53,17 @@ export class CacheService {
   ) {}
 
   async json(space: CacheSpace, key: string, load: () => Promise<unknown>, { ttlSeconds = 60, local = false, patienceMs = 0 }: Options = {}): Promise<string> {
-    const known = await this.version(space);
+    const known = await this.version(space), turn = this.turns.get(space);
     const version = known ?? 'sin-redis', id = `${space}:${key}`;
     const kept = this.memory.get(id);
     if (kept) { this.memory.delete(id); this.memory.set(id, kept); }
     if (kept && kept.version === version && kept.until > Date.now()) return kept.body;
-    const fresh = this.once(`${version}:${id}`, async () => {
+    const fresh = this.once(`${version}:${turn}:${id}`, async () => {
       const shared = !local && known !== undefined, fullKey = `c:${this.build}:${space}:${version}:${key}`;
       const hit = shared ? await this.redis.get(fullKey).catch(() => null) : null;
       const body = hit ?? JSON.stringify(await load());
       if (shared && hit === null) await this.redis.set(fullKey, body, 'EX', ttlSeconds).catch(() => undefined);
-      this.keep(id, { body, version, until: Date.now() + ttlSeconds * 1000 });
+      if (this.turns.get(space) === turn) this.keep(id, { body, version, until: Date.now() + ttlSeconds * 1000 });
       return body;
     });
     // Sin Redis no se sabe si otra copia cambió algo: ahí el vencimiento sí obliga a preguntar
@@ -72,6 +74,7 @@ export class CacheService {
   async invalidate(space: CacheSpace, tags: string[] = [space]): Promise<void> {
     // Si Redis no responde, el TTL de 60 s acota lo desactualizado en las otras copias; en esta se olvida ya
     const value = await this.redis.incr(`v:${space}`).then(String, () => undefined);
+    this.turns.set(space, (this.turns.get(space) ?? 0) + 1);
     for (const [id, entry] of this.memory) if (id.startsWith(`${space}:`)) Object.assign(entry, { until: 0, version: undefined });
     this.versions.set(space, { value: Promise.resolve(value), at: Date.now() });
     if (!tags.length) return;

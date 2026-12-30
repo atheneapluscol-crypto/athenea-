@@ -40,6 +40,8 @@ export class LiveService {
   }
   update(id: string, { following, ...data }: z.output<typeof LiveSessionUpdate>) {
     return this.write(this.db.$transaction(async (tx) => {
+      // De a uno: dos cambios a la vez correrían la serie dos veces desde la misma fecha
+      await tx.$executeRaw`SELECT 1 FROM live_sessions WHERE id = ${id}::uuid FOR UPDATE`;
       const { seriesId, startsAt } = await tx.liveSession.findUniqueOrThrow({ where: { id } });
       if (following && seriesId) {
         const { title, description, host, minutes, joinUrl } = data, shift = data.startsAt.getTime() - startsAt.getTime();

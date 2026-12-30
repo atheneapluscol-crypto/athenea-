@@ -2,12 +2,15 @@
 import { IconDownload, IconFileSpreadsheet } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { IMPORT_STATUS } from '@/components/labels';
 import { Badge, Button, Failed, Frame, LinkButton, PageHeader, Skeleton, buttonClass, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { ago, count, plural } from '@/lib/format';
 import { useSave } from '@/lib/hooks';
 import type { ImportJob } from '@/lib/types';
+
+const MAX_BYTES = 20 * 1024 * 1024;
 
 export default function Imports() {
   const client = useQueryClient();
@@ -22,7 +25,7 @@ export default function Imports() {
   const confirm = useSave((id: string) => api(`/admin/imports/${id}/confirm`, { method: 'POST' }), { refresh: ['imports'] });
   const status = job.data?.status;
   useEffect(() => { if (status === 'DONE') for (const key of ['products', 'categories', 'dashboard', 'review']) void client.invalidateQueries({ queryKey: [key] }); if (status === 'DONE' || status === 'FAILED') void client.invalidateQueries({ queryKey: ['imports'], exact: true }); }, [status, client]);
-  const pick = (files: FileList | null) => { const file = files?.[0]; if (file) upload.mutate(file); if (input.current) input.current.value = ''; };
+  const pick = (files: FileList | null) => { const file = files?.[0]; if (file) { if (!/\.(xlsx|csv)$/i.test(file.name)) toast.error('Usa un archivo de Excel (.xlsx) o CSV'); else if (file.size > MAX_BYTES) toast.error('El archivo pesa más de 20 MB. Divídelo en dos.'); else upload.mutate(file); } if (input.current) input.current.value = ''; };
   return (
     <>
       <PageHeader title="Carga masiva" description="Sube muchos productos de una vez. Nada cambia hasta que revises el resumen y confirmes.">
@@ -37,6 +40,7 @@ export default function Imports() {
         <input ref={input} type="file" hidden accept=".xlsx,.csv" onChange={(e) => pick(e.target.files)} />
       </div>
       {current ? <div className="mt-6">{job.error ? <Failed error={job.error} retry={() => void job.refetch()} /> : job.data ? <Result job={job.data} confirming={confirm.isPending} onConfirm={() => confirm.mutate(job.data.id)} /> : <Skeleton className="h-40" />}</div> : null}
+      {history.error && !history.data ? <div className="mt-9"><Failed error={history.error} retry={() => void history.refetch()} /></div> : null}
       {history.data?.length ? (
         <section className="mt-9">
           <h2 className="mb-3 text-base">Cargas anteriores</h2>

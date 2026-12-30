@@ -13,7 +13,9 @@ export const LIVE_PATH = '/admin/live';
 /** Cada tanto se comprueba que sigan ahí, que su sesión siga abierta, y se repite quiénes son: lo que se haya perdido se corrige solo. */
 const PULSE_MS = 20_000, FORGET_MS = 3 * PULSE_MS;
 /** Un cursor manda unos 20 por segundo. Lo que pase de esto se ignora. */
-const MOST_PER_SECOND = 60, MOST_CONNECTIONS = 300, MOST_PER_PERSON = 12;
+const MOST_PER_SECOND = 60, MOST_CONNECTIONS = 300, MOST_PER_PERSON = 12, MOST_ENTERING = 50;
+/** Los avisos de quiénes están se juntan: si entran o se mueven varios a la vez, sale uno solo. */
+const GATHER_MS = 40;
 
 /** Su foto, en la dirección donde la ven los demás. */
 const shared = ({ id, photo }: SessionUser) => photo && photo.replace('/auth/photo', `/admin/people/${id}/photo`);
@@ -29,6 +31,8 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly others = new Map<string, { peers: LivePeer[]; at: number }>();
   private timers: NodeJS.Timeout[] = [];
   private http?: Server;
+  private entering = 0;
+  private telling?: NodeJS.Timeout;
 
   constructor(private readonly adapter: HttpAdapterHost, private readonly auth: AuthService, private readonly bus: LiveBus, @Inject(CONFIG) private readonly config: ConfigValues) {}
 
@@ -42,6 +46,7 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
   onModuleDestroy() {
     this.http?.off('upgrade', this.enter);
     for (const timer of this.timers) clearInterval(timer);
+    clearTimeout(this.telling);
     // Se está cambiando esta copia por otra: quien estaba aquí vuelve a entrar por la que quede
     const all = [...this.seats.values()]; this.seats.clear();
     this.bus.emit({ t: 'roster', peers: [] });
@@ -56,14 +61,18 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
     if (req.url?.split('?')[0] !== LIVE_PATH || (panel && host !== panel.host)) return refuse('404 Not Found');
     if (!origin || !(panel ? [panel.origin] : this.config.WEB_ORIGINS).includes(origin)) return refuse('403 Forbidden');
     const token = cookie.split(/;\s*/).find((c) => c.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+    if (!token) return refuse('401 Unauthorized');
+    // Una sesión inventada también cuesta una consulta: con el cupo lleno ni se mira
+    if (this.entering >= MOST_ENTERING || this.seats.size >= MOST_CONNECTIONS) return refuse('429 Too Many Requests');
+    this.entering++;
     void (async () => {
-      const user = token ? await this.auth.resolve(token) : undefined;
-      if (!token || !user) return refuse('401 Unauthorized');
+      const user = await this.auth.resolve(token);
+      if (!user) return refuse('401 Unauthorized');
       if (this.seats.size >= MOST_CONNECTIONS || [...this.seats.values()].filter((s) => s.peer.id === user.id).length >= MOST_PER_PERSON) return refuse('429 Too Many Requests');
       this.server.handleUpgrade(req, socket, head, (ws) => this.sit(ws, token, {
         conn: randomUUID(), id: user.id, name: user.name, color: user.color, photo: shared(user), path: '', title: '', field: null, away: true,
       }));
-    })().catch(() => refuse('503 Service Unavailable'));
+    })().catch(() => refuse('503 Service Unavailable')).finally(() => { this.entering--; });
   };
 
   private sit(socket: WebSocket, token: string, peer: LivePeer) {
@@ -91,7 +100,7 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const replaceable = message.t === 'move' || message.t === 'people';
     if (socket.readyState === WebSocket.OPEN && (!replaceable || socket.bufferedAmount < 65_536)) socket.send(JSON.stringify(message));
   }
-  private tell() { this.bus.emit({ t: 'roster', peers: [...this.seats.values()].map((s) => s.peer) }); }
+  private tell() { this.telling ??= setTimeout(() => { this.telling = undefined; this.bus.emit({ t: 'roster', peers: [...this.seats.values()].map((s) => s.peer) }); }, GATHER_MS); }
 
   private readonly hear = (news: LiveNews, from: string) => {
     const mine = from === this.bus.self;

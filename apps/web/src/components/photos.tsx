@@ -10,23 +10,26 @@ const MAX = 12;
 type Change = (update: (current: string[]) => string[]) => void;
 
 /** La foto como se ve en la página. Se suelta, se pega con Ctrl V o se elige; las demás esperan debajo. */
-export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto', wide = false, missing = 'Falta la foto' }: { value: string[]; onChange: Change; max?: number; alt?: string; /** Apaisada, como la pantalla de un video. */ wide?: boolean; missing?: string }) {
+export function Photos({ value, onChange, max = MAX, alt = 'Foto del producto', wide = false, missing = 'Falta la foto', onBusy }: { value: string[]; onChange: Change; max?: number; alt?: string; /** Apaisada, como la pantalla de un video. */ wide?: boolean; missing?: string; /** Mientras sube, la pantalla no guarda: la foto se quedaría por fuera. */ onBusy?: (busy: boolean) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<string>();
   const [broken, setBroken] = useState<string>();
   const [link, setLink] = useState<string>();
   const [error, setError] = useState<string>();
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(false), busy = (on: boolean) => { setUploading(on); onBusy?.(on); };
   const [over, setOver] = useState(false);
   const shown = chosen && value.includes(chosen) ? chosen : value[0];
   const single = max === 1, full = !single && value.length >= max;
 
   const add = (url: string) => { onChange((c) => (single ? [url] : c.includes(url) || c.length >= max ? c : [...c, url])); setChosen(url); };
   const upload = async (files: File[]) => {
-    if (!files.length) return;
-    setUploading(true); setError(undefined);
-    try { for (const f of files.slice(0, max)) add(await uploadFile(f)); } catch (cause) { setError((cause as Error).message); }
-    setUploading(false);
+    const room = single ? 1 : max - value.length;
+    if (!files.length || uploading) return;
+    setError(files.length > room ? single ? 'Aquí va una sola foto: se toma la primera' : `Caben ${max} fotos en total` : undefined);
+    if (!room) return;
+    busy(true);
+    try { for (const f of files.slice(0, room)) add(await uploadFile(f)); } catch (cause) { setError((cause as Error).message); }
+    busy(false);
     if (file.current) file.current.value = '';
   };
   const addLink = () => {

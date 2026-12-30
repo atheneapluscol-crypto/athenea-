@@ -122,6 +122,11 @@ describe('la transcripción de un video', () => {
     // Y al volver a leerlo ya guardado, no se le quita nada
     expect(read('0:05 2 < 3 & 5 > 4')).toEqual([[5, '2 < 3 & 5 > 4']]);
   });
+  it('un texto enorme y casi vacío no la pone a trabajar de más', () => {
+    const start = performance.now();
+    expect(read('00:01.000 --> 00:02.000', ...Array.from({ length: 99_000 }, () => ''), 'Hola')).toEqual([[1, 'Hola']]);
+    expect(performance.now() - start).toBeLessThan(1_500);
+  });
   it('lo que empieza en el mismo segundo es una sola frase', () => {
     expect(read('0:05 Uno', '0:09 Tres', '0:05 dos')).toEqual([[5, 'Uno dos'], [9, 'Tres']]);
     expect(read('00:05.100 --> 00:05.400', 'Uno', '', '00:05.500 --> 00:07.000', 'dos')).toEqual([[5, 'Uno dos']]);

@@ -12,7 +12,7 @@ export const fromItem = (item: Item): Form => {
   return item.kind === 'task' ? { ...base, done: item.task.done } : { ...base, joinUrl: item.session.joinUrl ?? '', host: item.session.host ?? '', description: item.session.description ?? '' };
 };
 /** Mover de lugar una nueva no cuenta como haber escrito algo. */
-export const wrote = (form: Form, { id, saved }: Draft) => (id ? JSON.stringify(form) !== JSON.stringify(saved) : (['title', 'joinUrl', 'description'] as const).some((key) => form[key].trim() !== saved[key].trim()));
+export const wrote = (form: Form, { id, saved }: Draft) => (id ? JSON.stringify(form) !== JSON.stringify(saved) : (['title', 'joinUrl', 'host', 'description'] as const).some((key) => form[key].trim() !== saved[key].trim()));
 /** Las que siguen en la misma serie. */
 export const later = (session: AdminLiveSession | undefined, all: AdminLiveSession[]) => (session?.seriesId ? all.filter((s) => s.seriesId === session.seriesId && s.id !== session.id && s.startsAt > session.startsAt) : []);
 export const lastLink = (all: AdminLiveSession[], except?: string) => [...all].sort((a, b) => b.id.localeCompare(a.id)).find((s) => s.joinUrl && s.id !== except)?.joinUrl ?? undefined;

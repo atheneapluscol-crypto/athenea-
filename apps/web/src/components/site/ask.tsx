@@ -91,7 +91,8 @@ export function Ask({ variants, optionName, form, about }: { variants: Variant[]
               <Legend>{sentenceCase(choice.name ?? 'Y elige')}</Legend>
               <div className="flex flex-wrap gap-2">
                 {choice.values.map((value) => {
-                  const next = variants[split.at(c === 0 ? value : pair[0], c === 0 ? pair[1] : value)]!;
+                  // Con lo otro que ya se eligió, si lo hay; si esa combinación está agotada, con la primera que sí
+                  const others = split.choices[1 - c]!.values, all = [pair[1 - c]!, ...others].map((other) => variants[split.at(c === 0 ? value : other, c === 0 ? other : value)]!), next = all.find((v) => v.available) ?? all[0]!;
                   return <label key={value} className={`${PICK} items-center px-3.5 py-2.5 leading-snug`}><input type="radio" name={`${id}-${c}`} checked={pair[c] === value} disabled={!next.available} onChange={() => change(() => setChosen(next.id))} className={RADIO} />{optionLabel(value)}</label>;
                 })}
               </div>

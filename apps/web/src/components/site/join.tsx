@@ -103,7 +103,7 @@ function check(answers: Answers, form: typeof EMPTY, consent: boolean): Errors {
   const errors: Errors = {};
   for (const q of JOIN_QUESTIONS) if (!answers[q.id]) errors[q.id] = 'Elige una opción';
   if (!form.name.trim()) errors.name = 'Escribe tu nombre';
-  if (phoneDigits(form.phone).length < 10) errors.phone = PHONE_ERROR;
+  if (phoneDigits(form.phone).length !== 10) errors.phone = PHONE_ERROR;
   if (!isDocument(form.document)) errors.document = DOCUMENT_ERROR;
   if (!consent) errors.consent = 'Necesitamos tu autorización para registrarte';
   return errors;

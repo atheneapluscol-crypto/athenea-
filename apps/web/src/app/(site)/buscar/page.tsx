@@ -10,6 +10,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 /** Lo único del catálogo que se arma en cada visita. `en`: la categoría donde se busca. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams, category = one(raw.en), q = one(raw.q).trim().slice(0, 80);
-  if (!q) redirect(listingUrl({ category }));
-  return <Catalog path={await pathTo(category)} q={q} sort={sortFrom(one(raw.orden))} page={pageFrom(one(raw.pagina)) ?? 1} />;
+  const sort = sortFrom(one(raw.orden));
+  if (!q) redirect(listingUrl({ category, sort }));
+  return <Catalog path={await pathTo(category)} q={q} sort={sort} page={pageFrom(one(raw.pagina)) ?? 1} />;
 }

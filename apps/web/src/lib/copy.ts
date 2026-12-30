@@ -24,7 +24,7 @@ export function sentenceCase(text: string): string {
     .replace(/[\p{L}\d]+/gu, (word) => (ACRONYMS.has(word) ? word : BRANDS[word.toLocaleLowerCase('es')] ?? softWord(word)))
     .replace(/\bbanco (?=de \p{Lu}|\p{Lu})/gu, 'Banco ')
     // Mayúscula al empezar y después de punto, salvo en marcas como "iPhone"
-    .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{Lu})/gu, (_, before: string, word: string) => before + word.charAt(0).toLocaleUpperCase('es') + word.slice(1));
+    .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{L})/gu, (_, before: string, word: string) => before + word.charAt(0).toLocaleUpperCase('es') + word.slice(1));
 }
 
 /** Por dónde se puede partir una palabra larga si no cabe en su cuadro: "Telecomuni-caciones". El guion solo sale si hace falta. */

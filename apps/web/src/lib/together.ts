@@ -61,8 +61,9 @@ function connect(client: QueryClient) {
       else again(m.path);
     };
     socket.onclose = ({ code }) => {
-      tab.conn = ''; cursors.clear(); tell([]);
+      // Esta ya se había cerrado a propósito: puede haber otra en su lugar, y lo que hay es de ella
       if (stopped) return;
+      tab.conn = ''; cursors.clear(); tell([]);
       tries++;
       // Al cambiar uno su código, la respuesta con la sesión nueva viene detrás de este aviso: se le da tiempo
       if (code === SESSION_OVER) setTimeout(() => void client.invalidateQueries({ queryKey: ['me'] }), 2_000);

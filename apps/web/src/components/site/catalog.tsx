@@ -15,7 +15,7 @@ import { Contact } from './channels';
 import { Figure } from './figure';
 import { Glyph, pieceOf } from './glyphs';
 import type { Coming } from './lines';
-import { Arrow, headline, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
+import { headline, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
 import { Prose } from './prose';
 import { Rail } from './rail';
 import { SortMenu } from './sort-menu';

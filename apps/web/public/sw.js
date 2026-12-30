@@ -21,12 +21,13 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-let kept = 0;
+const kept = {};
 async function keep(name, request, response) {
   const box = await caches.open(name);
   await box.put(request, response);
   // Lo último guardado queda al final: sobra lo del principio. Se mira al despertar y cada tanto: entre visitas esta pieza se apaga
-  if (kept++ % 20 === 0) { const all = await box.keys(); for (const old of all.slice(0, Math.max(0, all.length - LIMIT[name]))) await box.delete(old); }
+  kept[name] = (kept[name] ?? -1) + 1;
+  if (kept[name] % 20 === 0) { const all = await box.keys(); for (const old of all.slice(0, Math.max(0, all.length - LIMIT[name]))) await box.delete(old); }
 }
 const saved = (name, request) => caches.match(request, { cacheName: name, ignoreVary: true });
 const isPage = (response) => response.ok && !response.redirected && (response.headers.get('content-type') ?? '').startsWith('text/html');

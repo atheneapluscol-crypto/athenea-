@@ -26,15 +26,16 @@ const plain = (said: string) => said.replace(/<[^<>]*>/g, '').replace(/&(?:#(\d{
 export function transcriptLines(raw: string): TranscriptLine[] {
   // En un archivo de subtítulos solo es tiempo el renglón de la flecha: "10:30 de la mañana" puede ser algo que se dice
   const rows = raw.split(/\r\n?|[\n\u2028\u2029]/), file = rows.some((row) => CUE.test(row)), found: { at: number; said: string[] }[] = [];
-  let any = false, open = false;
+  let any = false, open = false, heard = false;
   rows.forEach((row, i) => {
     const time = (file ? CUE : TIMED).exec(row);
-    if (time) { any = open = true; found.push({ at: Math.min(LONGEST, Number(time[1] ?? 0) * 3600 + Number(time[2]) * 60 + Number(time[3])), said: [time[4] ?? ''] }); return; }
+    if (time) { any = open = true; heard = Boolean(time[4]); found.push({ at: Math.min(LONGEST, Number(time[1] ?? 0) * 3600 + Number(time[2]) * 60 + Number(time[3])), said: [time[4] ?? ''] }); return; }
     if (file) {
       // Un renglón vacío cierra cada subtítulo: de ahí al siguiente solo hay números, nombres y notas, que no se dicen
-      if (!row && found.at(-1)?.said.some(Boolean)) open = false;
+      if (!row && heard) open = false;
       if (!open || (/^\s*\d+\s*$/.test(row) && CUE.test(rows[i + 1] ?? ''))) return;
     }
+    heard ||= Boolean(row);
     if (found.length) found.at(-1)!.said.push(row); else found.push({ at: 0, said: [row] });
   });
   if (!any) return [];

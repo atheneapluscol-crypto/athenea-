@@ -64,10 +64,12 @@ export class ImagesService {
     let ready = done.size, failed = 0;
     for (let i = 0; i < wanted.length; i += BATCH) {
       const batch = wanted.slice(i, i + BATCH), found = new Map<string, string>();
-      await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+      // Si uno falla se espera a los demás: el turno no se suelta con descargas todavía andando
+      const workers = await Promise.allSettled(Array.from({ length: AT_ONCE }, async () => {
         for (let url = batch.shift(); url; url = batch.shift()) { const own = await this.adopt(url, known.get(url)?.attempts ?? 0); if (own) found.set(url, own); else failed++; }
       }));
       await this.publish(found);
+      for (const w of workers) if (w.status === 'rejected') throw w.reason;
       ready += found.size;
     }
     if (ready || failed) this.log.log(`Imágenes listas: ${ready}. Sin poder traer: ${failed}`);

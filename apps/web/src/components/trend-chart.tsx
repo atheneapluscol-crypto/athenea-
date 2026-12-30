@@ -30,7 +30,7 @@ export function TrendChart({ points, by }: { points: Trend['points']; by: By }) 
 
   const find = (e: PointerEvent) => { const i = Math.floor((e.clientX - box.current!.getBoundingClientRect().left - LEFT) / slot); setActive(i >= 0 && i < n ? i : undefined); };
   const move = (e: KeyboardEvent) => {
-    const to = { ArrowLeft: (active ?? n) - 1, ArrowRight: (active ?? n - 2) + 1, Home: 0, End: n - 1 }[e.key];
+    const to = { ArrowLeft: (active ?? n - 1) - 1, ArrowRight: (active ?? n - 2) + 1, Home: 0, End: n - 1 }[e.key];
     if (e.key === 'Escape') setActive(undefined);
     if (to === undefined) return;
     e.preventDefault(); setActive(Math.min(n - 1, Math.max(0, to)));

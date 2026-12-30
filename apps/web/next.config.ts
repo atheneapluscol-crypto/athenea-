@@ -6,6 +6,16 @@ const API = process.env.API_URL ?? 'http://127.0.0.1:4000';
 // Marca de esta compilación. En el entorno, para que todos los procesos que compilan compartan la misma
 const VERSION = (process.env.BUILD_STAMP ??= Date.now().toString(36));
 
+/**
+ * Aunque alguien lograra colar código en una página, no podría traerlo de otro sitio ni mandar nada afuera. YouTube: el título de un video, en el panel.
+ * Lo escrito en la página se permite porque las páginas ya vienen hechas: una clave distinta por visita obligaría a armarlas cada vez.
+ */
+const DEV = process.env.NODE_ENV === 'development';
+const POLICY = [
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV ? " 'unsafe-eval'" : ''}`, "worker-src 'self' blob:", `connect-src 'self' https://www.youtube.com${DEV ? ' ws:' : ''}`,
+  "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'",
+].join('; ');
+
 export default {
   poweredByHeader: false,
   agentRules: false,
@@ -26,7 +36,7 @@ export default {
         { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         // Solo por conexión cifrada. Sin `includeSubDomains`: el dominio tiene otros usos, como el correo
         { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
-        { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'" },
+        { key: 'Content-Security-Policy', value: POLICY },
       ],
     },
     // Se muestra siempre lo que ya se tiene; pasado un día, se pregunta detrás si cambió

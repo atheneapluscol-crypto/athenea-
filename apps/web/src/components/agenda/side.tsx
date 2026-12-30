@@ -12,7 +12,7 @@ const FEW = 6;
 export function Side({ tasks, next, now, today, onOpen, onToggle, onNote }: { tasks: Item[]; next: Item[]; now: number; today: string; onOpen: (key: string) => void; onToggle: (item: Item) => void; onNote: (title: string) => Promise<boolean> }) {
   const [text, setText] = useState(''), [all, setAll] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false);
   const cut = (id: string, items: Item[]) => (all[id] ? items : items.slice(0, FEW)), more = (id: string, items: Item[], name: string) => (items.length > FEW ? <Button size="sm" variant="ghost" className="mt-1 -ml-3" onClick={() => setAll({ ...all, [id]: !all[id] })}>{all[id] ? 'Ver menos' : `Ver ${name} ${items.length}`}</Button> : null);
-  const note = async () => { const title = text.trim(); if (!title || busy) return; setBusy(true); if (await onNote(title)) setText(''); setBusy(false); };
+  const note = async () => { const title = text.trim(); if (!title || busy) return; setBusy(true); if (await onNote(title)) setText((now) => (now.trim() === title ? '' : now)); setBusy(false); };
   return (
     <>
       <section aria-label="Pendientes">

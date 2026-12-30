@@ -6,7 +6,7 @@ import { pageChange } from '@/lib/version';
 
 const PAUSE = 15_000;
 /** Recargar no le quita nada a nadie: no está en el panel, ni viendo un video, ni escribiendo. */
-const free = () => !window.location.pathname.startsWith('/panel') && !document.querySelector('iframe') && !(document.activeElement instanceof HTMLInputElement && document.activeElement.value);
+const free = () => { const field = document.activeElement; return !window.location.pathname.startsWith('/panel') && !document.querySelector('iframe') && !((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value); };
 
 /**
  * Una pestaña que queda abierta seguiría para siempre con la versión con la que se abrió. Si ya hay otra,

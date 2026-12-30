@@ -68,6 +68,7 @@ export function VideoLesson({ course, lesson }: { course: CourseCard; lesson: Le
   const check = (img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth > 0 && img.naturalWidth < 200) setSmall(true); };
   const play = () => { mark(lesson.id); morph(() => setPlaying(true)); };
   // Lo tocaron antes de que la página despertara (`EARLY`)
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- solo al despertar
   useEffect(() => { if (document.querySelector('[data-play="tocado"]')) play(); }, []);
   const wrong = playing && failed, read = playing && Boolean(url) && lines.length > 0;
   // Con transcripción el video sube hasta arriba: así caben los dos en la pantalla. De una vez, dentro del cambio de pantalla: deslizándose,

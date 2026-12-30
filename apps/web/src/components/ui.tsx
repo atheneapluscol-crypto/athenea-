@@ -89,10 +89,12 @@ export function Search({ value, onSearch, placeholder, className }: { value: str
   const ref = useRef<HTMLInputElement>(null);
   const latest = useRef(onSearch);
   useEffect(() => { latest.current = onSearch; });
-  useEffect(() => { if (document.activeElement !== ref.current) setText(value); }, [value]);
+  /** Lo que se pidió desde aquí y todavía no vuelve. Lo demás que llegue viene de otra parte, como el botón de atrás, y se muestra. */
+  const asked = useRef<string[]>([]);
+  useEffect(() => { const at = asked.current.indexOf(value); asked.current = asked.current.slice(at + 1); if (at < 0) { asked.current = []; setText(value); } }, [value]);
   useEffect(() => {
-    if (text === value) return;
-    const timer = setTimeout(() => latest.current(text.trim()), 250);
+    if (text.trim() === value) return;
+    const timer = setTimeout(() => { asked.current.push(text.trim()); latest.current(text.trim()); }, 250);
     return () => clearTimeout(timer);
   }, [text, value]);
   useEffect(() => {

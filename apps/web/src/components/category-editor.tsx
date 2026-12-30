@@ -8,6 +8,7 @@ import { useLayoutEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api, query } from '@/lib/api';
 import { plain, sentenceCase } from '@/lib/copy';
+import { useDraft } from '@/lib/draft';
 import { SITE_URL } from '@/lib/env';
 import { count, plural } from '@/lib/format';
 import { useCategories, useSave, useUnsavedGuard } from '@/lib/hooks';
@@ -34,12 +35,11 @@ export function CategoryEditor({ id, inside = '' }: { id?: string; inside?: stri
 function Editor({ category, all, inside }: { category?: Category; all: Category[]; inside: string }) {
   const router = useRouter(), client = useQueryClient();
   const move = useCategoryOrder(all);
-  const [saved, setSaved] = useState<Form>({ name: category?.name ?? '', description: category?.description ?? '', imageUrl: category?.imageUrl ?? null, parentId: category?.parentId ?? inside, isActive: category?.isActive ?? true });
-  const [form, setForm] = useState(saved);
+  const { saved, form, setForm, settle, dirty } = useDraft<Form>({ name: category?.name ?? '', description: category?.description ?? '', imageUrl: category?.imageUrl ?? null, parentId: category?.parentId ?? inside, isActive: category?.isActive ?? true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [leaving, setLeaving] = useState<string>();
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedGuard(dirty, setLeaving);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
@@ -53,14 +53,14 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
   }, { refresh: REFRESH, onSuccess: (stored, { sent, to }) => {
     // Recién creada, su ficha se abre antes de que vuelva la lista
     if (!id) client.setQueryData<Category[]>(['categories'], (c) => c && [...c, { ...stored, published: 0, _count: { products: 0 } }]);
-    setSaved(sent); setForm(sent);
+    settle(sent, sent);
     toast.success(id ? 'Cambios guardados' : 'Categoría creada');
     if (to) router.push(to);
     else if (!id) router.replace(`/panel/categorias/${stored.id}`);
   } });
   const remove = useSave(() => api(`/admin/catalog/categories/${id}`, { method: 'DELETE' }), { done: 'Categoría eliminada', refresh: REFRESH, onSuccess: () => router.replace('/panel/categorias') });
   const submit = (to?: string) => {
-    if (save.isPending) return;
+    if (save.isPending || uploading) return;
     const result = CategoryInput.safeParse({ ...form, parentId: form.parentId || null });
     const found: Record<string, string> = {};
     if (!result.success) for (const issue of result.error.issues) found[issue.path.join('.')] ??= issue.message;
@@ -82,7 +82,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
   const read = sentenceCase(form.name.trim());
   const step = (by: -1 | 1, label: string, Icon: typeof IconChevronLeft) => <Button variant="ghost" size="icon" aria-label={label} title={label} disabled={!siblings[at + by]} onClick={() => void move(id!, category!.parentId, by < 0 ? siblings[at - 1]!.id : siblings[at + 2]?.id ?? null)}><Icon size={18} /></Button>;
   return (
-    <article className="@container min-w-0">
+    <article inert={save.isPending && (!id || Boolean(save.variables.to))} className="@container min-w-0">
       <h1 className="sr-only">{saved.name || 'Nueva categoría'}</h1>
       <div className="mb-5 flex min-h-9 items-center gap-2">
         <Link href="/panel/categorias" aria-label="Volver a las categorías" className={cx(buttonClass({ variant: 'ghost', size: 'icon' }), '-ml-2 xl:hidden')}><IconArrowLeft size={18} /></Link>
@@ -119,7 +119,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
         {category ? (
           <section className={children.length ? undefined : 'flex flex-wrap items-center gap-x-3'}>
             <h2 className={cx('text-base', children.length > 0 && 'mb-3')}>Categorías dentro</h2>
-            {children.length ? <Covers parent={category} children={children} states={states} all={all} move={move} />
+            {children.length ? <Covers parent={category} inside={children} states={states} all={all} move={move} />
               : <><p className="mr-auto text-muted">Ninguna</p><Link href={`/panel/categorias/nueva?dentro=${category.id}`} className={cx(buttonClass({ variant: 'ghost', size: 'sm' }), '-mr-3')}><IconPlus size={16} aria-hidden />Agregar una</Link></>}
           </section>
         ) : null}
@@ -128,7 +128,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
           <h2 className="text-base">Al compartir el enlace</h2>
           <p className="mt-0.5 mb-4 text-muted">La foto y el texto que se ven en WhatsApp y en Google.</p>
           <div className="grid gap-x-8 gap-y-5 @xl:grid-cols-[11rem_minmax(0,1fr)]">
-            <Photos max={1} alt="Foto de la categoría" value={form.imageUrl ? [form.imageUrl] : []} onChange={(update) => setForm((f) => ({ ...f, imageUrl: update(f.imageUrl ? [f.imageUrl] : [])[0] ?? null }))} />
+            <Photos onBusy={setUploading} max={1} alt="Foto de la categoría" value={form.imageUrl ? [form.imageUrl] : []} onChange={(update) => setForm((f) => ({ ...f, imageUrl: update(f.imageUrl ? [f.imageUrl] : [])[0] ?? null }))} />
             <div className="min-w-0 space-y-4">
               <Field label="Texto" error={errors.description} hint="Se alcanzan a ver unas 160 letras.">{(p) => <Textarea {...p} maxLength={2000} value={form.description} onChange={(e) => patch({ description: e.target.value })} placeholder="Qué encuentra el cliente aquí" className="field-sizing-content max-h-60 min-h-20!" />}</Field>
               <Shared name={read || 'Nombre de la categoría'} text={plain(form.description).slice(0, 160) || `${read || 'Categoría'} para vender con ATHENEA+: precios y plazos${here?.published ? ` de ${plural(here.published, 'producto', 'productos')}` : ''}.`} image={form.imageUrl} />
@@ -147,10 +147,10 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
       <div className="sticky bottom-0 z-20 mt-8 flex items-center gap-2 border-t border-line bg-sheet py-3 max-xl:-mx-5 max-xl:px-5 sm:max-xl:-mx-8 sm:max-xl:px-8">
         <p className="mr-auto" role="status">{dirty ? <span className="text-ink">Cambios sin guardar</span> : id ? <span className="text-muted">Todo guardado</span> : null}</p>
         {dirty && id ? <Button variant="ghost" onClick={() => { setForm(saved); setErrors({}); }}>Descartar</Button> : null}
-        <Button variant="primary" loading={save.isPending} disabled={Boolean(id) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{id ? 'Guardar cambios' : form.parentId ? 'Crear categoría' : 'Crear línea'}</Button>
+        <Button variant="primary" loading={save.isPending || uploading} disabled={Boolean(id) && !dirty} title="Ctrl + Enter" onClick={() => submit()}>{id ? 'Guardar cambios' : form.parentId ? 'Crear categoría' : 'Crear línea'}</Button>
       </div>
       <LeaveDialog to={leaving} name={saved.name || 'Esta categoría'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); router.push(to); }} onSave={(to) => { setLeaving(undefined); submit(to); }} />
-      <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => { setForm(saved); remove.mutate(undefined); }}>No tiene nada dentro, así que nada más cambia.</Confirm>
+      <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>No tiene nada dentro, así que nada más cambia.</Confirm>
     </article>
   );
 }
@@ -158,7 +158,7 @@ function Editor({ category, all, inside }: { category?: Category; all: Category[
 /** Lo que vende la categoría, contando lo de adentro. */
 function Products({ category: c, published }: { category: Category; published: number }) {
   const url = `/admin/catalog/products${query({ category: c.slug, pageSize: 8 })}`;
-  const { data } = useQuery({ queryKey: ['products', 'inside', c.id], queryFn: () => api<Counted<ProductRow, PStatus>>(url) });
+  const { data, error, refetch } = useQuery({ queryKey: ['products', 'inside', c.id], queryFn: () => api<Counted<ProductRow, PStatus>>(url) });
   const list = `/panel/productos?categoria=${c.slug}`, waiting = data?.counts.DRAFT ?? 0;
   return (
     <section>
@@ -167,11 +167,11 @@ function Products({ category: c, published }: { category: Category; published: n
         <p className="tnum mr-auto text-muted">{count(published)} en la página{waiting ? `, ${count(waiting)} sin publicar` : ''}</p>
         {data?.total ? <Link href={list} className="inline-flex items-center gap-1 font-medium text-brand hover:text-ink">Ver {data.total > 1 ? `los ${count(data.total)}` : 'el producto'}<IconChevronRight size={16} aria-hidden /></Link> : null}
       </div>
-      <ul className="grid grid-cols-4 gap-2 @xl:grid-cols-8">
+      {error && !data ? <Failed error={error} retry={() => void refetch()} /> : <ul className="grid grid-cols-4 gap-2 @xl:grid-cols-8">
         {data ? data.items.map((p) => <li key={p.id}><Link href={`/panel/productos/${p.id}?categoria=${c.slug}`} title={p.name} aria-label={`Editar ${p.name}`} className="block rounded-xl"><Thumb src={p.imageUrls[0]} className="aspect-square w-full rounded-xl border-0! bg-canvas transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-ink)]" /></Link></li>)
           : Array.from({ length: 8 }, (_, i) => <li key={i}><Skeleton className="aspect-square rounded-xl" /></li>)}
         {data && data.total < 8 ? <li><Link href={`/panel/productos/nuevo?categoria=${c.slug}`} aria-label="Agregar un producto aquí" title="Agregar un producto aquí" className="grid aspect-square place-items-center rounded-xl border border-dashed border-ink/20 text-muted transition-colors duration-150 hover:border-brand hover:text-brand"><IconPlus size={20} aria-hidden /></Link></li> : null}
-      </ul>
+      </ul>}
     </section>
   );
 }

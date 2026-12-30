@@ -23,9 +23,12 @@ export class AuthService {
     let user: (typeof known)[number] | undefined;
     for (const one of known) if (await matches(one.passwordHash, code)) { user = one; break; }
     if (!user) throw new UnauthorizedException('Código incorrecto');
-    if (!user.codeStart) await this.db.user.updateMany({ where: { id: user.id }, data: { codeStart: startOf(code) } }).catch(() => undefined);
-    const { id, passwordHash } = user;
-    return { user: asUser(user), token: await this.db.$transaction(async (tx) => { await this.still(tx, id, passwordHash); return this.openSession(tx, id); }) };
+    const { id, passwordHash, codeStart } = user;
+    return { user: asUser(user), token: await this.db.$transaction(async (tx) => {
+      await this.still(tx, id, passwordHash);
+      if (!codeStart) await tx.user.update({ where: { id }, data: { codeStart: startOf(code) } });
+      return this.openSession(tx, id);
+    }) };
   }
 
   async resolve(token: string): Promise<SessionUser | undefined> {

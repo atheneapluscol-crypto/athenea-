@@ -69,7 +69,8 @@ async function sweep(born) {
 // Solo la web encendida, no la que se está compilando
 if (DIR && API && KEY) {
   setInterval(ask, ASK_MS).unref();
-  await mkdir(DIR, { recursive: true });
+  // Sin disco se sigue de memoria: la página no puede dejar de encender por eso
+  await mkdir(DIR, { recursive: true }).catch((error) => console.error('Las páginas hechas no se podrán guardar en disco:', error.message));
   const born = Date.now();
   setTimeout(() => sweep(born).catch(() => undefined), SWEEP_MS).unref();
 }
@@ -104,12 +105,12 @@ export default class Pages {
     keep(key, entry, sizeOf(value));
     if (!DIR || value?.kind !== 'APP_PAGE' || (value.status ?? 200) !== 200) return;
     // Primero con otro nombre: la otra copia nunca lee una página a medio escribir. Si el disco falla, se sigue de memoria
+    const file = fileOf(key), draft = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}`;
     try {
-      const file = fileOf(key), draft = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}`;
       await mkdir(join(file, '..'), { recursive: true });
       await writeFile(draft, await pack(serialize(entry), { params: { [constants.ZSTD_c_compressionLevel]: 3 } }));
       await rename(draft, file);
-    } catch (error) { console.error('No se pudo guardar una página en disco:', error.message); }
+    } catch (error) { await rm(draft, { force: true }).catch(() => undefined); console.error('No se pudo guardar una página en disco:', error.message); }
   }
 
   /** Un aviso de la API. Va con la hora de aquí: basta con que lo hecho antes de este momento se rehaga. */

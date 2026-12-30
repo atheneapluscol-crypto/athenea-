@@ -26,6 +26,10 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   const [asked, setAsked] = useState<Asked>();
   const [busy, setBusy] = useState<Channel>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [byHand, setByHand] = useState(false);
+  /** Lo último que se pidió: lo que se estaba preparando para otra cosa ya no abre nada. */
+  const latest = useRef(asked);
+  useEffect(() => { latest.current = asked; setByHand(false); }, [asked]);
   const close = () => hide(dialog.current!);
   useEffect(() => onlyCloses(dialog.current!), []);
 
@@ -69,14 +73,15 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
     setBusy(channel);
     const text = await message().catch(() => null);
     setBusy(undefined);
-    // Si cerró el menú mientras se preparaba, ya no quiere salir de la página
-    if (!isShown(dialog.current!)) return;
+    // Si cerró el menú mientras se preparaba, o pidió otra cosa, ya no quiere salir de la página
+    if (!isShown(dialog.current!) || latest.current !== asked) return;
     if (text !== null && !carries(channel)) { setAsked({ ...asked!, message: text, paste: channel }); return; }
     close();
     if (text !== null) window.location.assign(channelUrl(channel, text));
   }
   async function copyAndOpen(channel: Channel, text: string) {
-    await navigator.clipboard?.writeText(text).catch(() => undefined);
+    // Llegar al chat sin el mensaje no sirve: si el navegador no deja copiarlo, se dice, y el segundo toque sí abre
+    if (!byHand && !await navigator.clipboard?.writeText(text).then(() => true, () => false)) { setByHand(true); return; }
     close();
     const tab = window.open(channelUrl(channel), '_blank');
     if (tab) tab.opener = null; else window.location.assign(channelUrl(channel));
@@ -100,9 +105,9 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
           </div>
           {paste && PasteIcon && typeof message === 'string' ? (
             <div className="px-3 pb-3">
-              <p>{APPS[paste.app]} no deja abrir el chat con el mensaje escrito. Cópialo y pégalo allá.</p>
+              <p role="status">{byHand ? 'Tu navegador no dejó copiarlo. Mantén presionado el mensaje para copiarlo, y luego abre el chat.' : `${APPS[paste.app]} no deja abrir el chat con el mensaje escrito. Cópialo y pégalo allá.`}</p>
               <p className="mt-4 max-h-44 overflow-y-auto rounded-xl bg-ice px-4 py-3 whitespace-pre-line text-ink select-all [overflow-wrap:anywhere]">{message.replaceAll('$ ', '$\u00a0')}</p>
-              <button type="button" autoFocus onClick={() => void copyAndOpen(paste, message)} className={siteButton('ink', 'mt-4 w-full')}><IconCopy size={20} aria-hidden />Copiar y abrir {APPS[paste.app]}</button>
+              <button type="button" autoFocus onClick={() => void copyAndOpen(paste, message)} className={siteButton('ink', 'mt-4 w-full')}>{byHand ? null : <IconCopy size={20} aria-hidden />}{byHand ? 'Abrir' : 'Copiar y abrir'} {APPS[paste.app]}</button>
               <button type="button" onClick={() => setAsked({ ...asked, paste: undefined })} className="mt-1 h-11 w-full rounded-full font-medium text-ink hover:underline">Elegir otra línea</button>
             </div>
           ) : byApp(channels).map((group) => {
