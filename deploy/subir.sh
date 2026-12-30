@@ -1,7 +1,8 @@
 #!/bin/sh
 # El único camino a producción: `npm run publicar`. Prueba aquí, guarda en GitHub, publica en el servidor y comprueba
 # por internet que la página ya atiende con este cambio. Si algo falla, se detiene y lo dice; producción sigue como estaba.
-# Con `--solo-probar` no sale nada de este equipo.
+# Con `--solo-probar` no sale nada de este equipo. Con `--revisado` publica aunque CodeRabbit haya señalado algo grave o no haya
+# podido revisar: es para después de leerlo (`npm run revisar`) y decidir.
 set -eu
 cd "$(dirname "$0")/.."
 PAGE=${PAGINA:-https://atheneaplus.com} start=$(date +%s)
@@ -19,6 +20,8 @@ git merge-base --is-ancestor origin/main HEAD || stop 'en GitHub hay cambios que
 say "Probando $(git log -1 --format='%h %s')"
 logs=$(mktemp -d); trap 'rm -rf "$logs"' EXIT
 check() { name=$1; shift; if "$@" > "$logs/$name" 2>&1; then say "  bien: $name"; else tail -40 "$logs/$name"; say "  MAL: $name"; return 1; fi; }
+# CodeRabbit se toma unos minutos: lee mientras lo demás se prueba
+[ "${1:-}" = --solo-probar ] || { (check revisión sh deploy/revisar.sh) & review=$!; }
 npm run -s infra:up > /dev/null 2>&1 || stop 'no arrancaron la base y Redis de prueba'
 check compilar npx turbo run build --filter=@athenea/api || stop 'no compila'
 check tipos npm run typecheck || stop 'hay errores de tipos'
@@ -29,6 +32,7 @@ wait $web || stop 'falló la web'
 wait $deps || stop 'una dependencia tiene un hueco crítico conocido'
 
 [ "${1:-}" != --solo-probar ] || { say 'Todo bien. No se publicó nada'; exit 0; }
+wait $review || [ "${1:-}" = --revisado ] || stop 'CodeRabbit vio algo grave o no pudo revisar. Se lee con `npm run revisar`; con eso decidido, `npm run publicar -- --revisado`'
 say 'Guardando en GitHub'; hub push -q origin main
 say 'Enviando al servidor'; git push -q servidor main
 # Sigue sola aunque se corte la conexión: una publicación nunca queda a medias. Aquí solo se mira cómo va

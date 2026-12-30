@@ -120,6 +120,15 @@ Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: gua
 
 `backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas; `publicar.sh` guarda otra antes de cada versión. Fuera del servidor están las copias que Hostinger hace de toda la máquina (hPanel, VPS, *Snapshots & Backups*). Para volver a una de las nuestras: `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
 
+### Revisión de cada cambio
+
+[CodeRabbit](https://coderabbit.ai) lee cada cambio, sobre todo por seguridad, con lo que dice `.coderabbit.yaml`:
+
+- **Antes de publicar.** `npm run publicar` le pide leer lo que todavía no está en GitHub y se detiene si ve algo grave. `npm run revisar` hace solo eso. Si se leyó y no hay que corregirlo: `npm run publicar -- --revisado`.
+- **En cada pull request,** solo. Allá se le puede preguntar o pedir otra revisión con `@coderabbitai review`.
+
+En un equipo nuevo: `curl -fsSL https://cli.coderabbit.ai/install.sh | sh` y `coderabbit auth login`.
+
 ### Probar el armado completo
 
 Cuando cambie algo de `deploy/` (Docker, nginx, los guiones), además se arma aquí igual que en producción y se usa desde un navegador, como el dueño y como un visitante:

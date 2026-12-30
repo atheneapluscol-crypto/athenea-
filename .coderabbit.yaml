@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# Cómo revisa CodeRabbit este repositorio. Manda sobre lo que diga su página web. El repositorio es público: aquí no va
+# nada que no pueda leer cualquiera.
+language: es
+tone_instructions: >-
+  Español claro y directo. Primero lo grave: seguridad, datos de personas y errores que vería un visitante. Di qué pasa,
+  con qué entrada ocurre y cómo se corrige. Sin elogios ni gustos de estilo.
+reviews:
+  profile: assertive
+  high_level_summary: true
+  poem: false
+  in_progress_fortune: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  suggested_reviewers: false
+  suggested_labels: false
+  related_issues: false
+  assess_linked_issues: false
+  fail_commit_status: true
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: true
+    # Revisa todos los cambios de un pull request, sin pausarse por muchos que lleve
+    auto_pause_after_reviewed_commits: 0
+  path_filters:
+    - "!apps/web/public/figuras/**" # salen de apps/web/figures
+    - "!skills-lock.json"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Lo primero es la seguridad. Señala como grave: una clave, un código de acceso, un dominio interno o un dato de una
+        persona que quede escrito en el repositorio o en un registro; una entrada que llega sin validar a la base, al disco,
+        a la red o a la página; y un permiso que se comprueba solo en la web y no en la API.
+        El código busca ser corto: no pidas capas, envoltorios ni comentarios que repitan lo que ya se lee.
+    - path: "apps/api/src/**"
+      instructions: |
+        NestJS con Fastify. Comprueba en cada cambio:
+        - Una ruta sin `@Access` exige administrador. Toda `@Access('public')` nueva necesita su tope por minuto, validar con
+          zod el cuerpo, la dirección y los parámetros, y no devolver más de lo que ve un visitante.
+        - Lo que es solo del dueño (personas, códigos, historial) lleva `@Access('owner')`: que un integrante no pueda
+          darse más permisos ni tocar a otro cambiando un id.
+        - SQL solo con las plantillas de Prisma, que separan los valores. Nada de `Unsafe` ni de texto pegado.
+        - Un código o una sesión nunca se guarda ni se registra tal cual, y se compara en tiempo constante. Los errores al
+          entrar no revelan si una persona existe.
+        - Lo que crece con lo que mande un visitante (listas, textos, memoria, tareas) tiene tope.
+    - path: "apps/api/src/modules/identity/**"
+      instructions: |
+        Es la puerta del panel. Busca cómo saltarse el tope de intentos, robar o fijar una sesión, seguir adentro después de
+        cambiar el código o de ser quitado, y cookies sin HttpOnly, Secure o SameSite.
+    - path: "apps/api/src/modules/images/**"
+      instructions: |
+        Trae archivos de direcciones que escribe otra persona. Busca cómo llegar a la red interna (redirecciones, DNS que
+        cambia, IPv6, otros esquemas), agotar memoria o disco con una imagen, y salirse de la carpeta de fotos.
+    - path: "apps/api/src/modules/{imports,media}/**"
+      instructions: |
+        Recibe archivos. Busca libros de Excel o PDF que agoten la memoria, un tipo de archivo distinto al que dice ser,
+        rutas que se salgan de su carpeta y celdas que al exportar se ejecuten como fórmula.
+    - path: "apps/api/prisma/migrations/**"
+      instructions: |
+        Mientras se publica, la versión anterior sigue atendiendo con la base nueva: quitar o cambiar una columna va en una
+        versión posterior a la que deja de usarla. Señala bloqueos largos de una tabla y cualquier pérdida de datos.
+    - path: "apps/web/src/**"
+      instructions: |
+        Next.js. Todo texto que venga de la API o de la dirección se muestra como texto: revisa cada
+        `dangerouslySetInnerHTML`, cada `href` o `src` con datos y cada redirección. Nada del servidor (claves, direcciones
+        internas) puede llegar al navegador. El panel no puede aparecer ni guardarse en la página pública.
+    - path: "apps/web/public/sw.js"
+      instructions: |
+        Queda instalado en el teléfono de la gente. Nunca puede atender ni guardar el panel, la API ni una respuesta privada,
+        y un cambio en lo que guarda obliga a subir el número de su caja.
+    - path: "deploy/**"
+      instructions: |
+        Producción: nginx, Docker y guiones de publicación. Busca puertos abiertos de más, contenedores con más permisos de los
+        que necesitan, rutas del panel alcanzables desde el dominio público, topes de solicitudes que se puedan saltar con un
+        encabezado, claves dentro de una imagen y valores sin comillas en los guiones.
+    - path: "{apps/api/test,apps/web/test,e2e}/**"
+      instructions: |
+        Las pruebas usan base y Redis de verdad, sin simulaciones. Señala la que pasaría aunque el código estuviera roto.
+        Los códigos que aparecen aquí son inventados para probar.
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: "off"
+    custom_checks:
+      - name: Rutas protegidas
+        mode: error
+        instructions: >-
+          Falla si el cambio agrega o abre una ruta de la API con `@Access('public')` que no tenga tope por minuto o no valide
+          su entrada, si un dato del panel se devuelve en una ruta pública, o si una ruta del panel queda alcanzable desde el
+          dominio público en nginx.
+      - name: Sin claves ni datos de personas
+        mode: error
+        instructions: >-
+          Falla si el cambio deja en el repositorio una clave, un código de acceso real, un dominio interno, un archivo .env con
+          valores, un respaldo de la base o el nombre, teléfono o correo de una persona que no estuviera ya publicado en la página.
+  tools:
+    # Seguridad: claves, código peligroso, dependencias con huecos conocidos y configuración del servidor
+    gitleaks: { enabled: true }
+    trufflehog: { enabled: true }
+    opengrep: { enabled: true }
+    semgrep: { enabled: true }
+    ast-grep: { enabled: true, essential_rules: true }
+    osvScanner: { enabled: true }
+    trivy: { enabled: true }
+    checkov: { enabled: true }
+    hadolint: { enabled: true }
+    shellcheck: { enabled: true }
+    dotenvLint: { enabled: true }
+    # Errores de verdad en el código y en la base
+    oxc: { enabled: true }
+    squawk: { enabled: true }
+    prismaLint: { enabled: true }
+    # Solo opinan de estilo o de redacción, y tapan lo importante
+    languagetool: { enabled: false }
+    markdownlint: { enabled: false }
+    biome: { enabled: false }
+chat:
+  # El repositorio es público: solo responde a quien es del equipo
+  allow_non_org_members: false
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns: ["README.md", "PRODUCT.md", "DESIGN.md"]
