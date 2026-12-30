@@ -7,7 +7,12 @@ import { Access, zod } from '../../platform/http.js';
 import { createStorage } from '../../platform/storage.js';
 import { bunnyEmbedUrl, isYouTube, youTubeEmbedUrl } from './signing.js';
 
-export const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'application/pdf': 'pdf' };
+/** Cómo se guarda cada tipo de archivo, y con qué empieza uno de verdad: lo que dice ser no basta. */
+const KINDS = {
+  'image/jpeg': ['jpg', /^\xff\xd8\xff/], 'image/png': ['png', /^\x89PNG\r\n/], 'image/webp': ['webp', /^RIFF.{4}WEBP/s],
+  // Un AVIF lo dice en cualquiera de las marcas con que empieza, no siempre en la primera
+  'image/avif': ['avif', /^\0{3}.ftyp(?:.{4}){0,20}?avi[fs]/s], 'application/pdf': ['pdf', /^.{0,1000}%PDF-/s],
+} as const;
 const PLAYBACK_SECONDS = 4 * 3600;
 
 @Injectable()
@@ -20,7 +25,9 @@ export class MediaService {
     if (!this.storage) throw new ServiceUnavailableException('Falta configurar dónde se guardan los archivos');
     const input = UploadInput.safeParse({ contentType, size: body.length });
     if (!input.success) throw new BadRequestException('Usa una foto o un PDF de máximo 10 MB');
-    const key = `media/${randomUUID()}.${EXTENSIONS[input.data.contentType]}`;
+    const [extension, start] = KINDS[input.data.contentType];
+    if (!start.test(body.toString('latin1', 0, 1_024))) throw new BadRequestException('El archivo está dañado, o no es una foto ni un PDF');
+    const key = `media/${randomUUID()}.${extension}`;
     await this.storage.put({ key, body });
     return { url: `${this.storage.publicUrl}/${key}` };
   }

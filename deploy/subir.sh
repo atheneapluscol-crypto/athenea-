@@ -33,8 +33,11 @@ wait $deps || stop 'una dependencia tiene un hueco crítico conocido'
 
 [ "${1:-}" != --solo-probar ] || { say 'Todo bien. No se publicó nada'; exit 0; }
 wait $review || [ "${1:-}" = --revisado ] || stop 'CodeRabbit vio algo grave o no pudo revisar. Se lee con `npm run revisar`; con eso decidido, `npm run publicar -- --revisado`'
-say 'Guardando en GitHub'; hub push -q origin main
-say 'Enviando al servidor'; git push -q servidor main
+# Sale lo que se probó, y nada más: ni lo que se haya guardado mientras tanto, ni encima de otra publicación a medias
+[ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain)" ] || stop 'el código cambió mientras se probaba'
+ssh "${server%%:*}" 'flock -n /var/lock/athenea-publicar true' || stop 'el servidor no contesta, o está publicando otra versión'
+say 'Guardando en GitHub'; hub push -q origin "$commit:refs/heads/main"
+say 'Enviando al servidor'; git push -q servidor "$commit:refs/heads/main"
 # Sigue sola aunque se corte la conexión: una publicación nunca queda a medias. Aquí solo se mira cómo va
 code=0
 ssh -o ServerAliveInterval=20 "${server%%:*}" "log=/var/log/athenea-publicar.log; : > \$log; rm -f \$log.fin

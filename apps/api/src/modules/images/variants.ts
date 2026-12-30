@@ -27,7 +27,8 @@ export async function prepareImage(original: Buffer): Promise<PreparedImage> {
   const color = [dominant.r, dominant.g, dominant.b].map((c) => c.toString(16).padStart(2, '0')).join('');
   const hash = createHash('sha256').update(original).digest('hex').slice(0, 16);
   const key = `img/${hash}-${width}x${height}-${color}`;
-  const files: PreparedFile[] = [{ key: `${key}/original.${extension}`, body: original }];
+  // Un SVG puede traer código, y desde nuestra dirección correría como nuestro: de él solo quedan las copias en foto
+  const files: PreparedFile[] = extension === 'svg' ? [] : [{ key: `${key}/original.${extension}`, body: original }];
   // Para la vista previa de un enlace: WhatsApp no siempre muestra las WebP
   files.push({ key: `${key}/compartir.jpg`, body: await open().resize({ width: 1200, withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer() });
   // La foto en 150 bytes: viaja dentro de la página y se ve borrosa mientras llega la buena

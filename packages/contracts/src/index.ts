@@ -8,6 +8,8 @@ export const Price = z.number().int().min(0).max(100_000_000).nullable();
 export const storable = (v: string) => v.replaceAll('\0', '').toWellFormed();
 const clean = () => z.string().overwrite(storable).trim();
 const text = (max: number) => clean().min(1).max(max);
+/** Una hora del día, de 00:00 a 23:59. */
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const optionalText = (max: number) => clean().max(max).nullish().transform((v) => v || null);
 const Search = clean().max(80).optional().transform((v) => v || undefined);
 export const HttpUrl = z.url({ protocol: /^https?$/ }).max(2000).overwrite(storable);
@@ -201,7 +203,7 @@ export interface AdminLiveSession extends LiveSession { seriesId: string | null 
 
 /** Un pendiente, solo en el panel. Sin hora es de todo el día. Día y hora son los de Colombia, tal como se escriben. */
 export const TaskInput = z.object({
-  title: text(200), day: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullish().transform((v) => v ?? null), done: z.boolean().default(false),
+  title: text(200), day: z.iso.date(), time: Time.nullish().transform((v) => v ?? null), done: z.boolean().default(false),
 });
 export interface Task { id: string; title: string; day: string; time: string | null; done: boolean }
 
@@ -270,7 +272,7 @@ export interface Trend {
 }
 
 // ---------- Contenido del sitio ----------
-const Hours = z.object({ open: z.boolean(), from: z.string().regex(/^\d\d:\d\d$/), to: z.string().regex(/^\d\d:\d\d$/) });
+const Hours = z.object({ open: z.boolean(), from: Time, to: Time });
 const ChannelName = text(40);
 export const SiteSettings = {
   hero: z.object({ title: text(120), subtitle: optionalText(500), bannerUrl: optionalUrl, bannerMobileUrl: optionalUrl, logoUrl: optionalUrl }),

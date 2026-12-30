@@ -27,6 +27,11 @@ describe('parseTable', () => {
     const { errors } = parseTable([HEAD, row(), [], row({ SKU: 'N2', Precio: 'caro' }), row({ SKU: 'N3', Estado: 'xx' })]);
     expect(errors.map((e) => [e.row, e.column])).toEqual([[4, 'precio'], [5, 'estado']]);
   });
+  it('un estado que no existe se señala, aunque tenga nombre de función', () => expect(parseTable([HEAD, row({ Estado: 'constructor' })]).errors.map((e) => e.column)).toEqual(['estado']));
+  it('un producto con miles de variantes se señala sin demorarse', () => {
+    const start = performance.now(), { products, errors } = parseTable([HEAD, ...Array.from({ length: 60_000 }, (_, i) => row({ Variante: `v${i}` }))]);
+    expect([products[0]!.variants.length, errors[0]!.row, performance.now() - start < 4_000]).toEqual([100, 102, true]);
+  });
   it('detecta variantes repetidas y SKU con dos nombres o categorías', () => {
     const { errors } = parseTable([HEAD, row(), row({ Variante: '30 DÍAS' }), row({ Nombre: 'Otro', Variante: 'b' }), row({ 'Categoría': 'Juegos', Variante: 'c' })]);
     expect(errors.map((e) => e.column)).toEqual(['variante', 'nombre', 'categoria']);

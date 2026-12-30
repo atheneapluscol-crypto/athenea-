@@ -3,7 +3,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { readPreferences, type Role, type LoginInput, type NewCodeInput, type Preferences, type ProfileInput, type SessionUser } from '@athenea/contracts';
 import type { z } from 'zod';
 import { LiveBus } from '../../platform/live-bus.js';
-import { PrismaService } from '../../platform/prisma.service.js';
+import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { sha256 } from '../../platform/text.js';
 import { giveCode, looksRight, matches, startOf } from './access-code.js';
 
@@ -24,7 +24,8 @@ export class AuthService {
     for (const one of known) if (await matches(one.passwordHash, code)) { user = one; break; }
     if (!user) throw new UnauthorizedException('Código incorrecto');
     if (!user.codeStart) await this.db.user.updateMany({ where: { id: user.id }, data: { codeStart: startOf(code) } }).catch(() => undefined);
-    return { user: asUser(user), token: await this.openSession(user.id) };
+    const { id, passwordHash } = user;
+    return { user: asUser(user), token: await this.db.$transaction(async (tx) => { await this.still(tx, id, passwordHash); return this.openSession(tx, id); }) };
   }
 
   async resolve(token: string): Promise<SessionUser | undefined> {
@@ -56,15 +57,21 @@ export class AuthService {
   async newCode(userId: string, { current }: z.output<typeof NewCodeInput>) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
     if (!(await matches(user.passwordHash, current))) throw new UnauthorizedException('Ese no es el código actual');
-    const code = await giveCode(this.db, userId), token = await this.openSession(userId);
+    const changed = await this.db.$transaction(async (tx) => { await this.still(tx, userId, user.passwordHash); return { code: await giveCode(tx, userId), token: await this.openSession(tx, userId) }; });
     this.live.emit({ t: 'kick', userId });
-    return { code, token };
+    return changed;
   }
 
-  private async openSession(userId: string) {
+  /** Comprobar un código toma un momento. Si en ese momento se lo cambiaron o lo quitaron, ya no abre nada; y hasta terminar, nadie se lo cambia. */
+  private async still(tx: Tx, id: string, passwordHash: string) {
+    const same = await tx.$queryRaw<unknown[]>`SELECT 1 FROM users WHERE id = ${id}::uuid AND password_hash = ${passwordHash} AND status = 'ACTIVE' FOR UPDATE`;
+    if (!same.length) throw new UnauthorizedException('Ese código ya no sirve');
+  }
+
+  private async openSession(tx: Tx, userId: string) {
     const token = randomBytes(32).toString('base64url');
-    await this.db.session.deleteMany({ where: { userId, expiresAt: { lte: new Date() } } });
-    await this.db.session.create({ data: { tokenHash: sha256(token), userId, expiresAt: days(SESSION_DAYS) } });
+    await tx.session.deleteMany({ where: { userId, expiresAt: { lte: new Date() } } });
+    await tx.session.create({ data: { tokenHash: sha256(token), userId, expiresAt: days(SESSION_DAYS) } });
     return token;
   }
 }

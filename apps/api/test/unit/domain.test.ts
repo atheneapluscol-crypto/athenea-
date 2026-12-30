@@ -94,4 +94,6 @@ it('las columnas del gráfico empiezan en días, lunes y primeros de mes, y se c
   expect([month!.keys.length, month!.keys[0], month!.keys.at(-1)]).toEqual([12, '2026-01-01', '2026-12-01']);
   expect([day!.from, day!.previous.from, day!.previous.to].map((d) => d.toISOString())).toEqual(['2026-11-28T05:00:00.000Z', '2026-10-29T05:00:00.000Z', '2026-11-28T02:00:00.000Z']);
   expect([month!.previous.from, month!.previous.to].map((d) => d.toISOString())).toEqual(['2025-01-01T05:00:00.000Z', '2025-12-28T02:00:00.000Z']);
+  // De noche en Colombia ya es otro día en UTC: 28 de febrero de 2029 con el 28 de 2028, que fue bisiesto, y el 29 con el 28
+  expect(['2029-03-01T01:00:00Z', '2028-03-01T01:00:00Z'].map((at) => trendRange('MONTH', Date.parse(at)).previous.to.toISOString())).toEqual(['2028-02-29T01:00:00.000Z', '2027-03-01T01:00:00.000Z']);
 });

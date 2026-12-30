@@ -35,11 +35,11 @@ describe('cuentas', () => {
   const login = async (code: string, ip?: string) => h.call('POST', '/auth/login', { body: { code }, ip });
   const inside = async (cookie: string) => (await h.call('GET', '/auth/me', { cookie })).status;
   it('cada código nuevo jubila al anterior y cierra las sesiones', async () => {
-    const { id } = await addPerson(h.db, 'Dueño', 'OWNER'), first = await giveCode(h.db, id);
+    const { id } = await addPerson(h.db, 'Dueño', 'OWNER'), first = await h.db.$transaction((tx) => giveCode(tx, id));
     expect(first).toMatch(/^([2-9A-HJKMNP-TV-Z]{4}-){2}[2-9A-HJKMNP-TV-Z]{4}$/);
     const entered = await login(first), cookie = h.cookieOf(entered.headers);
     expect([entered.status, await inside(cookie)]).toEqual([200, 200]);
-    const second = await giveCode(h.db, id);
+    const second = await h.db.$transaction((tx) => giveCode(tx, id));
     expect([second === first, await h.db.user.count(), await inside(cookie), (await login(first)).status, (await login(second)).status]).toEqual([false, 1, 401, 401, 200]);
   });
   it('se puede escribir en minúscula, con espacios o sin guiones', async () => {

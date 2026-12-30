@@ -29,17 +29,17 @@ export class ApplicantsService {
       this.db.applicant.findMany({ where: { ...base, status }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize }),
       this.db.applicant.groupBy({ by: ['status'], where: base, _count: true }),
     ]);
-    const phones = { in: items.map((i) => i.phone) }, oldest = [{ createdAt: 'asc' as const }, { id: 'asc' as const }];
-    const [alike, referrals] = await Promise.all([
-      this.db.applicant.findMany({ where: { OR: [{ phone: phones }, { document: { in: items.map((i) => i.document) } }] }, orderBy: oldest, take: 1_000, select: { id: true, name: true, phone: true, document: true, createdAt: true } }),
-      this.db.referral.findMany({ where: { phone: phones }, distinct: ['phone'], orderBy: [{ phone: 'asc' }, ...oldest], select: { phone: true, referrerName: true } }),
+    const [earlier, referrals] = await Promise.all([
+      this.db.$queryRaw<{ id: string; name: string; createdAt: Date }[]>`
+        SELECT a.id, f.name, f.created_at AS "createdAt" FROM applicants a
+        CROSS JOIN LATERAL (SELECT id, name, created_at FROM applicants WHERE phone = a.phone OR document = a.document ORDER BY created_at, id LIMIT 1) f
+        WHERE a.id = ANY(${items.map((i) => i.id)}::uuid[]) AND f.id <> a.id`,
+      this.db.referral.findMany({ where: { phone: { in: items.map((i) => i.phone) } }, distinct: ['phone'], orderBy: [{ phone: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }], select: { phone: true, referrerName: true } }),
     ]);
+    const firsts = new Map(earlier.map(({ id, ...first }) => [id, first]));
     const counts = { NEW: 0, CONTACTED: 0, JOINED: 0, DISCARDED: 0, ...Object.fromEntries(groups.map((g) => [g.status, g._count])) };
     return {
-      items: items.map((item) => {
-        const first = alike.find((a) => a.phone === item.phone || a.document === item.document);
-        return { ...item, first: first && first.id !== item.id ? { name: first.name, createdAt: first.createdAt } : null, referredBy: referrals.find((r) => r.phone === item.phone)?.referrerName ?? null };
-      }),
+      items: items.map((item) => ({ ...item, first: firsts.get(item.id) ?? null, referredBy: referrals.find((r) => r.phone === item.phone)?.referrerName ?? null })),
       total: status ? counts[status] : Object.values(counts).reduce((a, b) => a + b, 0), counts, page, pageSize,
     };
   }

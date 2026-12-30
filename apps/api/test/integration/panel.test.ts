@@ -67,6 +67,11 @@ describe('pendientes', () => {
     expect((await h.call('DELETE', `/admin/tasks/${task.id}`, { cookie })).status).toBe(204);
     expect(await list()).toHaveLength(1);
   });
+  it('llega hasta donde se alcanzan a mostrar todos: ninguno queda guardado sin verse', async () => {
+    const { cookie } = await h.admin(), add = async (body: object = {}) => (await h.call('POST', '/admin/tasks', { cookie, body: { title: 'x', day: '2099-01-07', ...body } })).status;
+    await h.db.task.createMany({ data: Array.from({ length: 499 }, () => ({ title: 'x', day: '2020-01-01' })) });
+    expect([await add(), await add(), await add({ done: true })]).toEqual([201, 409, 201]);
+  });
 });
 
 describe('referidos', () => {
@@ -79,6 +84,10 @@ describe('referidos', () => {
     expect(sent.filter((r) => !r.body.already)).toHaveLength(1);
     expect(sent[0]!.body.message).toBe(`Hola ATHENEA+, soy Ana. Registré a Luis como referido (código ${sent[0]!.body.code}).`);
     expect(await h.db.referral.count()).toBe(1);
+    // Con los dos números no se averigua cómo se llaman: el mensaje dice lo que se acaba de escribir
+    const again = (await h.call('POST', '/referrals', { body: { ...referral, referrerName: 'X', name: 'Y' } })).body;
+    expect(again).toMatchObject({ code: sent[0]!.body.code, already: true });
+    expect(JSON.stringify(again)).not.toMatch(/Ana|Luis/);
   });
 
   it('exige permiso y teléfonos válidos y distintos', async () => {
@@ -115,15 +124,20 @@ describe('panel', () => {
     expect(items[0]).toMatchObject({ action: 'created', kind: 'category', subject: 'Feliz 2027' });
   });
   it('resume el negocio y guarda lo que se sube', async () => {
+    const PNG = Buffer.from('\x89PNG\r\n', 'latin1');
     const { admin } = await h.catalog();
     expect((await h.call('GET', '/admin/dashboard', admin)).body).toMatchObject({ products: { ACTIVE: 1, noImage: 1, noPrice: 0 } });
-    const up = (type: string, content: Buffer | string = 'hola', cookie = admin.cookie) => h.upload('/admin/media/uploads', cookie, '../../foto.html', content, type);
+    const up = (type: string, content: Buffer | string = PNG, cookie = admin.cookie) => h.upload('/admin/media/uploads', cookie, '../../foto.html', content, type);
     const { url } = (await up('image/png')).body as { url: string };
     // El nombre lo ponemos nosotros: el del archivo no dice dónde se guarda ni qué es
     expect(url).toMatch(/^https:\/\/web\.test\/media\/media\/[0-9a-f-]{36}\.png$/);
     const kept = await h.app.inject(new URL(url).pathname);
-    expect([kept.statusCode, kept.body, kept.headers['content-type'], kept.headers['x-content-type-options']]).toEqual([200, 'hola', 'image/png', 'nosniff']);
-    for (const [type, content] of [['text/html', 'x'], ['image/svg+xml', 'x'], ['image/png', ''], ['image/png', Buffer.alloc(10 * 1024 * 1024 + 1)]] as const) expect((await up(type, content)).status, type).toBe(400);
+    expect([kept.statusCode, kept.rawPayload, kept.headers['content-type'], kept.headers['x-content-type-options']]).toEqual([200, PNG, 'image/png', 'nosniff']);
+    for (const [type, content] of [['text/html', 'x'], ['image/svg+xml', 'x'], ['image/png', ''], ['image/png', Buffer.alloc(10 * 1024 * 1024 + 1)],
+      // Lo que dice ser no basta: se mira lo que trae
+      ['image/png', '<script>alert(1)</script>'], ['image/jpeg', PNG], ['application/pdf', PNG]] as const) expect((await up(type, content)).status, type).toBe(400);
+    // Un AVIF puede decir que lo es en la segunda marca; una foto de iPhone sin convertir (HEIC) no lo dice en ninguna
+    expect(await Promise.all(['avifmif1', 'avioavif', 'mif1avif', 'heicmif1'].map(async (marks) => (await up('image/avif', Buffer.from(`\0\0\0\x18ftyp${marks.slice(0, 4)}\0\0\0\0${marks}`, 'latin1'))).status))).toEqual([200, 200, 200, 400]);
     expect((await up('image/png', 'x', '')).status).toBe(401);
     expect((await h.call('POST', '/admin/media/uploads', { ...admin, body: { contentType: 'image/png', size: 5 } })).status).toBe(400);
   });
@@ -180,6 +194,13 @@ describe('aspirantes', () => {
   it('exige autorización, las respuestas, y un teléfono y una cédula que lo sean', async () => {
     for (const bad of [{ consent: false }, { consent: undefined }, { answers: undefined }, { answers: { ...answers, pago: 'Otra' } }, { answers: { pago: 'A fin de mes' } }, { phone: '123' }, { document: '1234' }, { document: 'AB123456' }, { document: '1'.repeat(13) }, { document: '' }, { name: ' ' }, { visitor: 'ana' }]) expect(await join({ ...ana, ...bad })).toBe(400);
     expect(await h.db.applicant.count()).toBe(0);
+  });
+
+  it('mil registros con el mismo teléfono no tapan el registro anterior de otra persona', async () => {
+    const { cookie } = await h.admin(), data = { trained: false, policy: 'x' };
+    await h.db.applicant.createMany({ data: Array.from({ length: 1_001 }, (_, i) => ({ ...data, name: 'Repetido', phone: '573000000000', document: String(10_000_000 + i), createdAt: new Date(i) })) });
+    await h.db.applicant.createMany({ data: [['Ana', '573111111111', 1], ['Ana otra vez', '573222222222', 3], ['Repetido', '573000000000', 2]].map(([name, phone, at]) => ({ ...data, name: name as string, phone: phone as string, document: name === 'Repetido' ? '99999999' : '88888888', createdAt: new Date(Date.UTC(2026, 0, at as number)) })) });
+    expect((await h.call('GET', '/admin/applicants?pageSize=2', { cookie })).body.items.map((a: { name: string; first: object }) => [a.name, a.first])).toEqual([['Ana otra vez', { name: 'Ana', createdAt: '2026-01-01T00:00:00.000Z' }], ['Repetido', { name: 'Repetido', createdAt: '1970-01-01T00:00:00.000Z' }]]);
   });
 
   it('el dueño lo busca, ve si ya se había registrado y quién lo presentó, lo avanza y lo borra', async () => {

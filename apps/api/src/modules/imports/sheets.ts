@@ -7,6 +7,8 @@ export type Reading = { unreadable: true } | { unreadable: false; rows: number; 
 
 /** En las pruebas corre el ya compilado: un hilo no pasa por el traductor de Vitest. */
 const FILE = new URL('./sheet.worker.js', import.meta.url.replace(/\/src\/(modules\/.*\.ts)$/, '/dist/$1'));
+/** Cuánta memoria más puede tomar el proceso mientras lee uno. Un catálogo entero se lleva cerca de 1 GB, y el contenedor tiene 1,8. */
+const MOST_BYTES = 1_300_000_000;
 let turn: Promise<unknown> = Promise.resolve();
 
 /**
@@ -23,9 +25,13 @@ async function run<T>(task: SheetTask, chunks: AsyncIterable<string>): Promise<T
   const thread = new Worker(FILE, { workerData: task, resourceLimits: { maxOldGenerationSizeMb: 900 } });
   const answer = new Promise<T>((resolve, reject) => { thread.once('message', resolve); thread.once('error', reject); thread.once('exit', () => reject(new Error('El hilo terminó sin responder'))); });
   answer.catch(() => undefined);
+  // Lo que se descomprime no cuenta en el límite del hilo: un archivo de 2 MB puede traer gigas de aire
+  const before = process.memoryUsage.rss();
+  let full = false;
+  const watch = setInterval(() => { full ||= process.memoryUsage.rss() - before > MOST_BYTES; if (full) void thread.terminate(); }, 100);
   try {
     for await (const chunk of chunks) thread.postMessage(chunk);
     if (task.do === 'write') thread.postMessage('');
-    return await answer.catch((error: NodeJS.ErrnoException) => { throw error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new PayloadTooLargeException('El archivo tiene demasiado contenido. Divídelo en varios.') : error; });
-  } finally { await thread.terminate(); }
+    return await answer.catch((error: NodeJS.ErrnoException) => { throw full || error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new PayloadTooLargeException('El archivo tiene demasiado contenido. Divídelo en varios.') : error; });
+  } finally { clearInterval(watch); await thread.terminate(); }
 }

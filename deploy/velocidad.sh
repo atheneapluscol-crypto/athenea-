@@ -4,7 +4,7 @@
 # Avisa de las lentas; no cambia ni detiene nada. Lo corre `publicar.sh` al terminar, y sirve solo: sh deploy/velocidad.sh
 cd "$(dirname "$0")" || exit
 SLOW_MS=${1:-150}
-site=$(sed -n 's/^SITE_URL=//p' .env); host=${site#*//}
+site=$(sed -n 's/^SITE_URL=//p' .env); host=${site#*//} tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 get() { curl -s -m 10 --resolve "${host%:*}:443:127.0.0.1" "$@"; }
 in_map() { get "$site/sitemap/$1.xml" | grep -o '<loc>[^<]*' | sed 's#<loc>https*://[^/]*##; s#^$#/#'; }
 {
@@ -12,10 +12,10 @@ in_map() { get "$site/sitemap/$1.xml" | grep -o '<loc>[^<]*' | sed 's#<loc>https
   for order in menor-precio mayor-precio nuevos nombre; do echo "/catalogo/$order/1"; done
   printf '%s\n' '/buscar?q=netflix' '/buscar?q=tv' '/buscar?q=nada+parecido' /icon.png /brand/wordmark.svg
   get "$site/catalogo" | grep -oE '/(_next/static|media/img)/[^" ,]*\.(js|css|woff2|avif|webp)' | sort -u | head -25
-} | sort -u > /tmp/vistas.txt
-round() { sed "s#.*#url = \"$site&\"\noutput = /dev/null#" /tmp/vistas.txt | get --compressed -K - -w '%{time_total} %{response_code} %{url_effective}\n' | awk -v s="$site" '{ sub(s, "", $3); printf "%d %s %s\n", $1 * 1000 + 0.5, $2, $3 }' | sort -n; }
+} | sort -u > "$tmp/vistas"
+round() { sed "s#.*#url = \"$site&\"\noutput = /dev/null#" "$tmp/vistas" | get --compressed -K - -w '%{time_total} %{response_code} %{url_effective}\n' | awk -v s="$site" '{ sub(s, "", $3); printf "%d %s %s\n", $1 * 1000 + 0.5, $2, $3 }' | sort -n; }
 # La segunda vuelta, cuando nginx ya soltó lo de la primera: lo que tarda la web, no lo que él guarda un segundo
-round > /tmp/vuelta-1.txt; sleep 2; round > /tmp/vuelta-2.txt
+round > "$tmp/1"; sleep 2; round > "$tmp/2"
 sum() { awk '{ t[NR] = $1; u = $3 } END { printf "la mitad en %d ms, la peor %d ms (%s)", t[int((NR + 1) / 2)], t[NR], u }' "$1"; }
-echo "Velocidad de $(wc -l < /tmp/vuelta-2.txt) direcciones. Primera vez: $(sum /tmp/vuelta-1.txt). Después: $(sum /tmp/vuelta-2.txt)"
-awk -v max="$SLOW_MS" '$2 != 200 { print "  OJO: respondió " $2 " " $3 } $1 > max { print "  OJO, LENTA: " $1 " ms " $3 }' /tmp/vuelta-2.txt
+echo "Velocidad de $(wc -l < "$tmp/2") direcciones. Primera vez: $(sum "$tmp/1"). Después: $(sum "$tmp/2")"
+awk -v max="$SLOW_MS" '$2 != 200 { print "  OJO: respondió " $2 " " $3 } $1 > max { print "  OJO, LENTA: " $1 " ms " $3 }' "$tmp/2"

@@ -45,6 +45,27 @@ describe('personas', () => {
     expect([await me(a.cookie), await me(owner), (await enter(ana.code)).status]).toEqual([401, 200, 401]);
     expect((await h.call('DELETE', `/admin/people/${ana.person.id}`, { cookie: owner })).status).toBe(404);
   });
+  it('si le cambian el código mientras entra con el anterior, no entra', async () => {
+    const ana = (await add('Ana')).body, { passwordHash } = await h.db.user.findUniqueOrThrow({ where: { id: ana.person.id } });
+    let entering!: ReturnType<typeof enter>;
+    await h.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: ana.person.id }, data: { passwordHash: `${passwordHash}-otro` } });
+      entering = enter(ana.code);
+      // Ya comprobó el código de antes y la base lo tiene esperando: el cambio todavía no termina
+      for (let waiting = 0; !waiting; ) [{ waiting }] = await tx.$queryRaw<[{ waiting: number }]>`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    }, { timeout: 15_000 });
+    expect([(await entering).status, await h.db.session.count({ where: { userId: ana.person.id } })]).toEqual([401, 0]);
+  });
+  it('dos cambios del propio código a la vez: vale uno solo, y es el que se mostró', async () => {
+    const both = await Promise.all([1, 2].map(() => h.call('POST', '/auth/code', { cookie: owner, body: { current: CODE } })));
+    expect(both.map((r) => r.status).toSorted()).toEqual([200, 401]);
+    expect((await enter(both.find((r) => r.status === 200)!.body.code)).status).toBe(200);
+  });
+  it('por muchas que se creen a la vez, no pasan del tope', async () => {
+    await h.db.user.createMany({ data: Array.from({ length: 47 }, (_, i) => ({ name: `P${i}`, passwordHash: '' })) });
+    const made = await Promise.all(Array.from({ length: 6 }, (_, i) => add(`Nueva ${i}`)));
+    expect([made.filter((r) => r.status === 201).length, await h.db.user.count()]).toEqual([2, 50]);
+  });
   it('cambiar el propio código no saca a los demás', async () => {
     const ana = await enter((await add('Ana')).body.code);
     const mine = await h.call('POST', '/auth/code', { cookie: owner, body: { current: CODE } });

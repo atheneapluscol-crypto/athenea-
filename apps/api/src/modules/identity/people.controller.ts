@@ -4,7 +4,7 @@ import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
 import { LiveBus } from '../../platform/live-bus.js';
-import { PrismaService } from '../../platform/prisma.service.js';
+import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { addPerson, giveCode } from './access-code.js';
 
 /** Con más, algo anda mal: es el equipo de una empresa, no un registro abierto. */
@@ -32,13 +32,16 @@ export class PeopleController {
   /** El código solo se ve en esta respuesta. */
   @Post() @Access('owner')
   async create(@Body(zod(PersonInput)) { name }: z.output<typeof PersonInput>) {
-    if (await this.db.user.count() >= MOST) throw new ConflictException(`Ya hay ${MOST} personas. Quita a quien ya no trabaje aquí`);
-    const { id } = await addPerson(this.db, name);
-    return this.withCode(id);
+    return this.withCode(async (tx) => {
+      // De a una: dos a la vez se saltarían el tope, o quedarían del mismo color
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4202)`;
+      if (await tx.user.count() >= MOST) throw new ConflictException(`Ya hay ${MOST} personas. Quita a quien ya no trabaje aquí`);
+      return (await addPerson(tx, name)).id;
+    });
   }
 
   @Post(':id/code') @HttpCode(200) @Access('owner')
-  async code(@Param('id', uuid) id: string) { await this.member(id); return this.withCode(id); }
+  async code(@Param('id', uuid) id: string) { await this.member(id); return this.withCode(async () => id); }
 
   @Delete(':id') @HttpCode(204) @Access('owner')
   async remove(@Param('id', uuid) id: string) {
@@ -47,8 +50,8 @@ export class PeopleController {
     this.live.emit({ t: 'kick', userId: id });
   }
 
-  private async withCode(id: string) {
-    const code = await giveCode(this.db, id);
+  private async withCode(who: (tx: Tx) => Promise<string>) {
+    const { id, code } = await this.db.$transaction(async (tx) => { const id = await who(tx); return { id, code: await giveCode(tx, id) }; });
     this.live.emit({ t: 'kick', userId: id });
     return { code, person: asPerson(await this.db.user.findUniqueOrThrow({ where: { id }, select: COLUMNS })) };
   }

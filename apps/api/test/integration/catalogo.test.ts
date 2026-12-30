@@ -34,6 +34,8 @@ describe('catálogo', () => {
     expect(await marks(() => h.call('PATCH', '/admin/catalog/products', { cookie: admin.cookie, body: { ids: [draft.id], status: 'ACTIVE' } })), 'publicarlo').toEqual(['catalog:arbol', ...streaming, `catalog:p:${draft.slug}`]);
     expect(await marks(() => h.call('DELETE', `/admin/catalog/products/${draft.id}`, { cookie: admin.cookie })), 'borrarlo').toEqual(['catalog:arbol', ...streaming, `catalog:p:${draft.slug}`]);
     expect(await marks(() => h.call('PUT', '/admin/catalog/categories/order', { cookie: admin.cookie, body: { parentId: null, ids: [other.id, line.id] } })), 'ordenar').toEqual(['catalog:arbol']);
+    expect(await marks(() => h.call('PUT', '/admin/catalog/categories/order', { cookie: admin.cookie, body: { parentId: line.id, ids: [other.id] } })), 'mudarla puede ocultar toda su rama').toEqual(['catalog']);
+    await h.call('PUT', '/admin/catalog/categories/order', { cookie: admin.cookie, body: { parentId: null, ids: [other.id] } });
     expect(await marks(() => h.call('PUT', `/admin/catalog/categories/${other.id}`, { cookie: admin.cookie, body: { name: 'TURISMO', slug: 'viajes', parentId: null } })), 'cambiar una categoría').toEqual(['catalog']);
     expect((await h.call('GET', '/cambios')).status, 'solo para la web').toBe(404);
   });
@@ -98,6 +100,7 @@ describe('catálogo', () => {
     expect((await list('issue=no_price')).items.map((p: { name: string }) => p.name)).toEqual(['SIN PRECIO']);
     expect((await list('issue=no_image')).items.map((p: { name: string }) => p.name)).toEqual(['NETFLIX PANTALLA']);
     expect((await list('category=no-existe')).total).toBe(0);
+    expect([(await list('issue=no_review')).total, (await list('issue=no_review&q=netflix')).total, (await list('issue=no_review&q=nada')).total]).toEqual([2, 1, 0]);
   });
   it('cambia precios en lote y redondea a $100', async () => {
     const { product, admin } = await h.catalog();

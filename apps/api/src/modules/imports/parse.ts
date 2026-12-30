@@ -67,7 +67,8 @@ export function parseTable(table: unknown[][]): ParsedImport {
     const categoryPath = str('categoria').split('>').map((s) => s.trim()).filter(Boolean);
     const imageUrls = str('imagenes').split(/[\s|]+/).filter(Boolean);
     const formUrl = str('formulario') || null;
-    const status = STATUS_LABELS[(normalize(str('estado')) || 'activo') as keyof typeof STATUS_LABELS];
+    const state = normalize(str('estado')) || 'activo';
+    const status = Object.hasOwn(STATUS_LABELS, state) ? STATUS_LABELS[state as keyof typeof STATUS_LABELS] : undefined;
 
     if (!name || name.length > 200) fail('nombre', name ? 'Máximo 200 caracteres' : 'Obligatorio');
     if (!/^[A-Za-z0-9._-]{1,80}$/.test(sku)) fail('sku', 'Solo letras, números, punto y guion (máximo 80)');
@@ -90,7 +91,7 @@ export function parseTable(table: unknown[][]): ParsedImport {
     if (pathKey(existing.categoryPath) !== pathKey(categoryPath)) fail('categoria', `El SKU ${sku} aparece en dos categorías`);
     if (existing.variants.some((v) => v.label.toLowerCase() === label.toLowerCase())) fail('variante', `Variante repetida en ${sku}: ${label}`);
     if (existing.variants.length >= 100) fail('variante', 'Máximo 100 variantes por producto');
-    existing.variants.push(variant);
+    else existing.variants.push(variant);
   }
   if (rows === 0) errors.push({ row: 1, column: '', message: 'El archivo no tiene productos' });
   return { products: [...bySku.values()], columns, errors, rows };

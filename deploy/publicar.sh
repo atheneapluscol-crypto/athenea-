@@ -11,22 +11,27 @@ say() { echo "[$(date +%T)] $*"; }
 swap() { for copy in "$@"; do docker compose up -d --no-deps --wait "$copy"; sleep 6; done; }
 # Lo más visitado del día, ya hecho por una copia de la web nueva a la que no le llega nadie: quien entre durante el cambio no espera
 warm() {
-  { printf '/\n/catalogo\n'; docker compose logs --no-log-prefix --since 24h nginx 2>/dev/null | awk '$2 == 200 && $3 == "GET" && $4 ~ "^/(producto|categoria|catalogo|capacitaciones)/" { n[$4]++ } END { for (u in n) print n[u], u }' | sort -rn | head -4000 | cut -d' ' -f2; } > /tmp/visitado.txt
+  { printf '/\n/catalogo\n'; docker compose logs --no-log-prefix --since 24h nginx 2>/dev/null | awk '$2 == 200 && $3 == "GET" && $4 ~ "^/(producto|categoria|catalogo|capacitaciones)/" { n[$4]++ } END { for (u in n) print n[u], u }' | sort -rn | head -4000 | cut -d' ' -f2; } > "$tmp/visitado"
   copy=$(docker compose run -d --rm --no-deps web1) || return 0
   docker update --cpu-shares 1024 "$copy" >/dev/null
-  say "Web nueva: $(docker exec -i "$copy" node calentar.mjs < /tmp/visitado.txt)"
+  say "Web nueva: $(docker exec -i "$copy" node calentar.mjs < "$tmp/visitado")"
   docker stop "$copy" >/dev/null
 }
-version=$(git rev-parse --short HEAD)
+version=$(git rev-parse --short HEAD) tmp=$(mktemp -d)
 # Va dentro de cada imagen: así se sabe de qué cambio es lo que está andando, también si se vuelve a la anterior
 COMMIT=$(git rev-parse HEAD); export COMMIT
+before=$(docker compose exec -T web1 printenv COMMIT 2>/dev/null || true)
+reload() { docker compose exec -T nginx sh /etc/nginx/athenea/entrada.sh && docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf; }
 
 for image in api web; do docker image inspect "athenea-$image" >/dev/null 2>&1 && docker tag "athenea-$image" "athenea-$image:anterior"; done
 back() {
-  trap - EXIT; say "FALLÓ $version: vuelve la versión anterior"
+  trap 'rm -rf "$tmp"' EXIT; say "FALLÓ $version: vuelve la versión anterior"
+  # También los archivos: de ahí leen su configuración nginx y Docker. `--keep` no borra lo que alguien tenga sin guardar
+  [ -z "$before" ] || git reset -q --keep "$before" || say 'Los archivos quedaron en la versión nueva'
   for image in api web; do docker image inspect "athenea-$image:anterior" >/dev/null 2>&1 && docker tag "athenea-$image:anterior" "athenea-$image"; done
   # `--no-deps`: las migraciones no se devuelven. Por eso cada una debe servirle también a la versión de antes
-  for s in api1 api2 worker web1 web2 web3; do docker compose up -d --no-deps --wait $s; done || say 'Tampoco arrancó la anterior: hay que mirar'
+  for s in postgres redis api1 api2 worker web1 web2 web3; do docker compose up -d --no-deps --wait $s; done || say 'Tampoco arrancó la anterior: hay que mirar'
+  [ -z "$before" ] || reload || say 'nginx sigue con la configuración nueva: hay que mirar'
   exit 1
 }
 trap back EXIT
@@ -35,7 +40,7 @@ say "Publicando $version"
 docker compose build --quiet api1
 docker compose up -d --wait postgres redis
 docker compose exec -T postgres pg_dump -U athenea -Fc athenea > respaldos/en-camino && mv respaldos/en-camino "respaldos/antes-de-$version.dump"
-docker compose run --rm --no-deps migrate > /tmp/migrate.txt 2>&1 || { cat /tmp/migrate.txt; exit 1; }
+docker compose run --rm --no-deps migrate > "$tmp/migrar" 2>&1 || { cat "$tmp/migrar"; exit 1; }
 say 'Base al día'
 swap api1 api2 worker
 say 'API nueva'
@@ -47,8 +52,7 @@ say 'Web cambiada'
 # Un error en la configuración de nginx se sabe aquí, en una copia aparte, antes de tocar la que atiende
 docker compose run --rm -T --no-deps nginx sh -c 'sh /etc/nginx/athenea/entrada.sh && nginx -t -q -c /etc/nginx/athenea/nginx.conf'
 docker compose up -d --wait --remove-orphans
-docker compose exec -T nginx sh /etc/nginx/athenea/entrada.sh
-docker compose exec -T nginx nginx -s reload -c /etc/nginx/athenea/nginx.conf
+reload
 host=$(sed -n 's#^SITE_URL=.*//##p' .env); set -- -H "Host: $host" "http://127.0.0.1:$(sed -n 's/^HTTP_PORT=//p' .env)/catalogo"
 # Con dominio, por https y revisando el certificado, igual que un navegador
 [ -z "$(sed -n 's/^HTTPS_NAMES=//p' .env)" ] || set -- --resolve "$host:443:127.0.0.1" "https://$host/catalogo"
@@ -58,7 +62,7 @@ code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$@") || true
 for s in api1 api2 worker web1 web2 web3; do
   runs=$(docker compose exec -T "$s" printenv COMMIT || true); [ "$runs" = "$COMMIT" ] || { say "$s sigue en ${runs:-otra versión}"; exit 1; }
 done
-trap - EXIT
+trap 'rm -rf "$tmp"' EXIT
 docker image prune -f >/dev/null
 # Lo que Docker guarda para compilar más rápido crece con cada versión: con tope, o un día llena el disco
 docker builder prune -f --max-used-space 6gb >/dev/null 2>&1 || true

@@ -1,11 +1,13 @@
 import { InjectQueue, OnWorkerEvent, Processor, WorkerHost, BullModule } from '@nestjs/bullmq';
-import { BadRequestException, Controller, Get, Header, HttpCode, Module, Param, PayloadTooLargeException, Post, Req as Request, StreamableFile, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, HttpCode, Module, Param, PayloadTooLargeException, Post, Req as Request, StreamableFile, type OnApplicationBootstrap, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { storable, type SessionUser } from '@athenea/contracts';
 import type { Job, Queue } from 'bullmq';
 import { Access, CurrentUser, uuid, type Req } from '../../platform/http.js';
 import { CatalogModule } from '../catalog/index.js';
 import { IMPORT_QUEUE, ImportsService } from './imports.service.js';
 
+/** Cada cuánto se busca una carga confirmada que se quedó sin hacer. */
+const LOOK_EVERY_MS = 5 * 60_000;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 @Controller('admin/imports') @Access('admin')
@@ -30,17 +32,21 @@ class ImportsController {
 }
 
 @Processor(IMPORT_QUEUE, { concurrency: 1 })
-export class ImportsProcessor extends WorkerHost implements OnApplicationBootstrap {
+export class ImportsProcessor extends WorkerHost implements OnApplicationBootstrap, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
   constructor(private readonly imports: ImportsService) { super(); }
   async onApplicationBootstrap() {
     // Sin este manejador, una caída de Redis tumbaría el proceso
     this.worker.on('error', () => undefined);
     await this.imports.resumePending();
+    this.timer = setInterval(() => void this.imports.resumePending(), LOOK_EVERY_MS);
   }
+  onModuleDestroy() { clearInterval(this.timer); }
   override process(job: Job<{ id: string }>) { return this.imports.apply(job.data.id); }
   @OnWorkerEvent('failed')
   async failed(job: Job<{ id: string }> | undefined, error: Error) {
-    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) await this.imports.fail(job.data.id, error);
+    // Si la base tampoco contesta, la carga sigue por hacer y se retoma en unos minutos
+    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) await this.imports.fail(job.data.id, error).catch(() => undefined);
   }
 }
 

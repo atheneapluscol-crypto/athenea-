@@ -118,7 +118,7 @@ Las versiones siguientes, con `npm run publicar`. Allá corre `publicar.sh`: gua
 
 **Sin dominio todavía**, se dejan vacíos `HTTPS_NAMES` y `WEB_ADDRESS`, `SITE_URL=http://localhost:4800` y `PANEL_URL=http://administrar.localhost:4800`. Se ve solo desde un equipo con la llave: con `ssh -N -L 4800:127.0.0.1:80 athenea` abierto, en esas mismas direcciones. Al llegar el dominio, `sh direccion.sh https://… https://…` cambia todo de una vez: las claves, las fotos guardadas y la web compilada.
 
-`backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas; `publicar.sh` guarda otra antes de cada versión. Fuera del servidor están las copias que Hostinger hace de toda la máquina (hPanel, VPS, *Snapshots & Backups*). Para volver a una de las nuestras: `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API apagada.
+`backup` guarda la base cada día en `deploy/respaldos` y no quita las viejas; `publicar.sh` guarda otra antes de cada versión. Fuera del servidor están las copias que Hostinger hace de toda la máquina (hPanel, VPS, *Snapshots & Backups*). Para volver a una de las nuestras: `docker compose exec -T postgres pg_restore -U athenea -d athenea --clean --if-exists < copia.dump`, con la API y las tareas apagadas (`docker compose stop api1 api2 worker`).
 
 ### Revisión de cada cambio
 

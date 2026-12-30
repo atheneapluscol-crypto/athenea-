@@ -6,7 +6,8 @@ const get = async (site, path) => { const res = await fetch(`${site}/api${path}`
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 /** Una línea por cosa, con lo que se le nota a quien mira: ni números internos ni direcciones de archivos. */
 async function look(site) {
-  const lines = new Map(), put = (kind, name, value) => lines.set(`${kind}: ${name}`, JSON.stringify(sorted(value)));
+  // Dos con el mismo nombre (la misma sesión cada semana) son dos, no una. El número va tras un signo que ningún nombre puede traer
+  const lines = new Map(), put = (kind, name, value) => { let key = `${kind}: ${name}`; for (let n = 2; lines.has(key); n++) key = `${kind}: ${name}\0(${n})`; lines.set(key, JSON.stringify(sorted(value))); };
   const [texts, courses, live, tree] = await Promise.all(['/site', '/training/courses', '/training/live', '/catalog/categories'].map((path) => get(site, path)));
   for (const [key, value] of Object.entries(texts)) put('texto', key, value);
   for (const c of courses) put('capacitación', c.title, [c.initial ? 'inicial' : 'opcional', c.description, c.lessons.map((l) => [l.kind, l.title, l.summary])]);
@@ -23,6 +24,6 @@ async function look(site) {
 const [here, there] = await Promise.all([look(A), look(B)]);
 const short = (v) => (v === undefined ? 'no está' : v.length > 160 ? `${v.slice(0, 160)}…` : v);
 const apart = [...new Set([...here.keys(), ...there.keys()])].filter((key) => here.get(key) !== there.get(key));
-for (const key of apart) console.log(`${key}\n   ${A}: ${short(here.get(key))}\n   ${B}: ${short(there.get(key))}`);
+for (const key of apart) console.log(`${key.replace('\0', ' ')}\n   ${A}: ${short(here.get(key))}\n   ${B}: ${short(there.get(key))}`);
 console.log(apart.length ? `${apart.length} diferencias entre ${here.size} cosas revisadas` : `Iguales: ${here.size} cosas revisadas`);
 process.exit(apart.length ? 1 : 0);

@@ -8,7 +8,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q >/dev/null
 apt-get -yq -o Dpkg::Options::=--force-confold upgrade >/dev/null
 apt-get install -yq ufw unattended-upgrades git >/dev/null
-command -v docker >/dev/null || apt-get install -yq docker.io docker-compose-v2 docker-buildx >/dev/null
+{ docker compose version && docker buildx version; } >/dev/null 2>&1 || apt-get install -yq docker.io docker-compose-v2 docker-buildx >/dev/null
 
 # Solo con llave
 printf '%s\n' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'PermitRootLogin prohibit-password' 'X11Forwarding no' > /etc/ssh/sshd_config.d/00-athenea.conf
@@ -49,6 +49,16 @@ systemctl daemon-reload
 # El proyecto llega con `git push`: cada envío deja aquí los archivos al día
 [ -d /srv/athenea/.git ] || git init -q -b main /srv/athenea
 git -C /srv/athenea config receive.denyCurrentBranch updateInstead
+# Mientras se publica una versión no se le cambian los archivos: el envío se rechaza entero
+cat > /srv/athenea/.git/hooks/push-to-checkout <<'E'
+#!/bin/sh
+set -e
+exec 9> /var/lock/athenea-publicar; flock -n 9 || { echo 'Se está publicando otra versión: intenta cuando termine' >&2; exit 1; }
+now=$(git rev-parse -q --verify HEAD || git hash-object -t tree /dev/null)
+git update-index -q --refresh && git diff-files --quiet && git diff-index --quiet --cached "$now" -- || { echo 'En el servidor hay archivos cambiados a mano' >&2; exit 1; }
+git read-tree -u -m "$now" "$1"
+E
+chmod 755 /srv/athenea/.git/hooks/push-to-checkout
 systemctl enable --now docker >/dev/null 2>&1
 systemctl enable --now athenea-red >/dev/null 2>&1
 echo "Listo: $(. /etc/os-release; echo "$PRETTY_NAME"), $(docker --version), $(docker compose version | head -1)"

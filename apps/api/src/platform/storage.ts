@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { ConfigValues } from './config.js';
 
@@ -11,11 +12,12 @@ export function createStorage({ MEDIA_DIR, MEDIA_PUBLIC_URL }: Pick<ConfigValues
   return {
     publicUrl,
     async put({ key, body }) {
-      const path = join(dir, key), draft = `${path}.${process.pid}.tmp`;
+      const path = join(dir, key), draft = `${path}.${randomUUID()}.tmp`;
       await mkdir(dirname(path), { recursive: true });
       // Aparece completo o no aparece: nadie alcanza a pedir media imagen
-      await writeFile(draft, body);
-      await rename(draft, path);
+      try { await writeFile(draft, body); await rename(draft, path); }
+      // Con el disco lleno, los pedazos de cada intento lo llenarían más
+      catch (error) { await rm(draft, { force: true }).catch(() => undefined); throw error; }
     },
     /** null si la dirección no es de aquí. */
     read(url) {

@@ -13,7 +13,7 @@ const Env = z.object({
   /** IP o rangos CIDR del proxy, separados por coma. Sin esto todos los usuarios compartirían la IP del proxy. */
   TRUSTED_PROXIES: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   /** Dirección interna de la web, o de cada copia separada por coma: la API les avisa cuándo rehacer sus páginas. */
-  WEB_URL: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)).pipe(z.array(z.url())),
+  WEB_URL: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)).pipe(z.array(z.url({ protocol: /^https?$/ }))),
   /** La comparte el servidor web: sus lecturas de páginas no cuentan contra el límite por IP. */
   WEB_SERVER_KEY: z.string().min(24).optional().or(z.literal('').transform(() => undefined)),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(600),

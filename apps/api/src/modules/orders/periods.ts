@@ -21,7 +21,14 @@ export function trendRange(by: z.output<typeof TrendBy>, now = Date.now()) {
   const [y, m, d] = [today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()];
   const monday = d - ((today.getUTCDay() + 6) % 7);
   const starts = Array.from({ length }, (_, i) => { const back = length - 1 - i; return Date.UTC(y, by === 'MONTH' ? m - back : m, by === 'MONTH' ? 1 : by === 'WEEK' ? monday - back * 7 : d - back); });
-  const before = (at: number) => { if (by !== 'MONTH') return new Date(at - length * (by === 'WEEK' ? 7 : 1) * DAY); const date = new Date(at); date.setUTCFullYear(date.getUTCFullYear() - 1); return date; };
+  const before = (at: number) => {
+    if (by !== 'MONTH') return new Date(at - length * (by === 'WEEK' ? 7 : 1) * DAY);
+    // El mismo día del año pasado, en Colombia. El 29 de febrero, que no siempre existe, es el 28
+    const date = new Date(at - COLOMBIA), month = date.getUTCMonth();
+    date.setUTCFullYear(date.getUTCFullYear() - 1);
+    if (date.getUTCMonth() !== month) date.setUTCDate(0);
+    return new Date(date.getTime() + COLOMBIA);
+  };
   const from = starts[0]! + COLOMBIA;
   return { keys: starts.map((s) => new Date(s).toISOString().slice(0, 10)), from: new Date(from), previous: { from: before(from), to: before(now) } };
 }

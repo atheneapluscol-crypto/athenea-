@@ -43,7 +43,12 @@ export class ImagesService {
       INSERT INTO images (source, next_try_at, updated_at) VALUES ('lock', now() + interval '2 minutes', now())
       ON CONFLICT (source) DO UPDATE SET next_try_at = EXCLUDED.next_try_at WHERE images.next_try_at IS NULL OR images.next_try_at < now() RETURNING true AS ok`;
     if (!lock) return { ready: 0, failed: 0 };
-    try { return await this.run(); } finally { await this.db.image.update({ where: { source: 'lock' }, data: { nextTryAt: new Date(0) } }); }
+    // Se renueva aparte: un grupo de enlaces que no contestan puede tardar más que el turno
+    const hold = (nextTryAt: Date) => this.db.image.update({ where: { source: 'lock' }, data: { nextTryAt } });
+    let renewing: Promise<unknown> = Promise.resolve();
+    const renew = setInterval(() => { renewing = renewing.then(() => hold(new Date(Date.now() + 120_000))).catch(() => undefined); }, 40_000);
+    // Soltarlo es lo último: una renovación que venía en camino lo volvería a tomar
+    try { return await this.run(); } finally { clearInterval(renew); await renewing; await hold(new Date(0)); }
   }
 
   private async run() {
@@ -64,7 +69,6 @@ export class ImagesService {
       }));
       await this.publish(found);
       ready += found.size;
-      await this.db.image.update({ where: { source: 'lock' }, data: { nextTryAt: new Date(Date.now() + 120_000) } });
     }
     if (ready || failed) this.log.log(`Imágenes listas: ${ready}. Sin poder traer: ${failed}`);
     return { ready, failed, more: waiting.length > wanted.length };

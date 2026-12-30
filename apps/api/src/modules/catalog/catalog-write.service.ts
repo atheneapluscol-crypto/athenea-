@@ -35,11 +35,10 @@ export class CatalogWriteService {
   /** `counts` alimenta las pestañas del panel con los mismos filtros que la lista. */
   async list({ q, category, status, issue, sort, page, pageSize }: z.output<typeof AdminProductQuery>) {
     const base: Prisma.ProductWhereInput = {
-      ...searchWhere(q),
+      AND: [searchWhere(q), issue === 'no_review' ? { reviewedAt: null, status: { not: 'ARCHIVED' } } : {}],
       ...(category ? { categoryId: { in: await this.branchIds(category) } } : {}),
       ...(issue === 'no_price' ? { variants: { some: { price: null } } } : {}),
       ...(issue === 'no_image' ? { imageUrls: { isEmpty: true } } : {}),
-      ...(issue === 'no_review' ? { reviewedAt: null, AND: [{ status: { not: 'ARCHIVED' } }] } : {}),
     };
     const [items, groups] = await Promise.all([
       this.db.product.findMany({
@@ -135,10 +134,13 @@ export class CatalogWriteService {
 
   /** Todo o nada: ordenar o mudar varias nunca deja el árbol a medias. */
   async orderCategories({ parentId, ids }: z.output<typeof CategoryOrder>) {
-    await this.write(TREE, async (tx) => {
+    const pages: { tags?: string[] } = { ...TREE };
+    await this.write(pages, async (tx) => {
       const parents = new Map((await tx.category.findMany({ select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
       if (ids.some((id) => !parents.has(id)) || (parentId && !parents.has(parentId))) throw new NotFoundException('Una de las categorías ya no existe');
       if (ids.some((id) => createsCycle(parents, id, parentId))) throw new BadRequestException('Una categoría no puede quedar dentro de sí misma');
+      // Una que se muda puede entrar en una oculta, o salir de ella: cambian también las fichas y las listas de toda su rama
+      if (ids.some((id) => parents.get(id) !== parentId)) pages.tags = undefined;
       await tx.$executeRaw`
         UPDATE categories c SET parent_id = ${parentId}::uuid, position = o.at - 1
         FROM unnest(${ids}::uuid[]) WITH ORDINALITY o(id, at) WHERE c.id = o.id`;

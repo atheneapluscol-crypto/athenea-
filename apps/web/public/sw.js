@@ -3,7 +3,7 @@
  * siempre llega de internet. El panel, la API y lo que Next pide al navegar no pasan por aquí.
  * Al cambiar cómo se guarda algo, o la página sin conexión, sube el número de su caja: la anterior se borra sola.
  */
-const BASE = 'base-1', PAGES = 'paginas-1', FILES = 'archivos-1', LIMIT = { [PAGES]: 60, [FILES]: 500 };
+const BASE = 'base-1', PAGES = 'paginas-2', FILES = 'archivos-1', LIMIT = { [PAGES]: 60, [FILES]: 500 };
 const OFFLINE = '/app/sin-conexion.html';
 /** Con su nombre cambia su contenido: si ya está, es ese. Lo demás se muestra y se pregunta detrás si cambió. */
 const FIXED = /^\/(_next\/static|media\/img)\//, FILE = /^\/(_next\/static|media\/img|figuras|brand|app)\//, OURS = /^\/(panel|api|version|fallo|actualizar)(\/|$)/;
@@ -25,8 +25,8 @@ let kept = 0;
 async function keep(name, request, response) {
   const box = await caches.open(name);
   await box.put(request, response);
-  // Lo último guardado queda al final: sobra lo del principio
-  if (++kept % 20 === 0) { const all = await box.keys(); for (const old of all.slice(0, Math.max(0, all.length - LIMIT[name]))) await box.delete(old); }
+  // Lo último guardado queda al final: sobra lo del principio. Se mira al despertar y cada tanto: entre visitas esta pieza se apaga
+  if (kept++ % 20 === 0) { const all = await box.keys(); for (const old of all.slice(0, Math.max(0, all.length - LIMIT[name]))) await box.delete(old); }
 }
 const saved = (name, request) => caches.match(request, { cacheName: name, ignoreVary: true });
 const isPage = (response) => response.ok && !response.redirected && (response.headers.get('content-type') ?? '').startsWith('text/html');
@@ -52,5 +52,10 @@ self.addEventListener('fetch', (event) => {
 });
 // Quien la tiene instalada navega sin recargar: esas páginas se piden aparte para tenerlas sin internet
 self.addEventListener('message', (event) => {
-  if (Array.isArray(event.data?.keep)) event.waitUntil(Promise.all(event.data.keep.map(async (path) => { const url = new URL(path, location.origin).href, response = await fetch(url).catch(() => null); if (response && isPage(response)) await keep(PAGES, url, response); })));
+  if (Array.isArray(event.data?.keep)) event.waitUntil(Promise.all(event.data.keep.map(async (path) => {
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin || OURS.test(url.pathname)) return;
+    const response = await fetch(url).catch(() => null);
+    if (response && isPage(response)) await keep(PAGES, url.href, response);
+  })));
 });

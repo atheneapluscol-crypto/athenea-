@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { SORTS } from '@athenea/contracts/orden';
 import type { Redis } from 'ioredis';
@@ -49,7 +50,7 @@ export class WarmerService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** La versión de la web y la última vez que cambió todo el catálogo. Nada, si la web no contesta. */
   async state(): Promise<string | undefined> {
-    const [version, changed] = await Promise.all([this.get('/version'), this.redis.zscore(CHANGES, 'catalog').catch(() => null)]);
+    const [version, changed] = await Promise.all([this.get('/version').catch(() => undefined), this.redis.zscore(CHANGES, 'catalog').catch(() => null)]);
     return version && `${version} ${changed}`;
   }
 
@@ -67,8 +68,9 @@ export class WarmerService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** Nada, si la página no está o la web no contesta. Una que se corta a la mitad sí es un error: sin ella no se sabe qué seguía, y la vuelta se repite. */
   private get(path: string) {
     return fetch(this.web + path, { signal: AbortSignal.any([this.stop.signal, AbortSignal.timeout(10_000)]) }).then((res) => (res.ok ? res.text() : undefined), () => undefined);
   }
-  private rest(ms: number) { return new Promise<void>((resolve) => { const timer = setTimeout(resolve, ms); this.stop.signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true }); }); }
+  private rest(ms: number) { return sleep(ms, undefined, { signal: this.stop.signal }).catch(() => undefined); }
 }

@@ -47,6 +47,14 @@ it('con la web ocupada baja el ritmo, y al apagarse suelta enseguida', async () 
   const end = asked.length; await new Promise((r) => setTimeout(r, 500));
   expect(asked.length).toBe(end);
 });
+it('una respuesta que se corta a la mitad no tumba el proceso, ni deja la vuelta por hecha', async () => {
+  const broken = createServer((_, res) => { res.writeHead(200, { 'content-length': '100' }); res.write('a medias'); setTimeout(() => res.destroy(), 20); });
+  await new Promise<void>((r) => broken.listen(0, '127.0.0.1', r));
+  const one = warmer(`http://127.0.0.1:${(broken.address() as AddressInfo).port}`);
+  expect(await one.state()).toBeUndefined();
+  await expect(one.round('v1')).rejects.toThrow();
+  broken.close();
+});
 it('sin web, o con la web apagada, no hace nada ni falla', async () => {
   warmer().onApplicationBootstrap();
   expect(await warmer('http://127.0.0.1:1').state()).toBeUndefined();

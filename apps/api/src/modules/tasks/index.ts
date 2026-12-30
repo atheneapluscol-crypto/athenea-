@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Injectable, Module, Param, Post, Put } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable, Module, Param, Post, Put } from '@nestjs/common';
 import { TaskInput } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Access, uuid, zod } from '../../platform/http.js';
@@ -20,7 +20,11 @@ export class TasksService {
     ]);
     return [...open, ...done];
   }
-  create(data: z.output<typeof TaskInput>) { return this.db.task.create({ data, select }); }
+  /** Con un tope: los que pasaran de ahí no saldrían en la lista, y quedarían olvidados. */
+  async create(data: z.output<typeof TaskInput>) {
+    if (!data.done && await this.db.task.count({ where: { done: false } }) >= LIMIT) throw new ConflictException(`Ya hay ${LIMIT} pendientes. Marca como hechos los que terminaste`);
+    return this.db.task.create({ data, select });
+  }
   update(id: string, data: z.output<typeof TaskInput>) { return this.db.task.update({ where: { id }, data, select }); }
   async remove(id: string) { await this.db.task.delete({ where: { id } }); }
 }

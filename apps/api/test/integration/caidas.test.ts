@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Job, Queue } from 'bullmq';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IMPORT_QUEUE } from '../../src/modules/imports/imports.service.js';
+import { ImportsProcessor, ImportsService } from '../../src/modules/imports/index.js';
 import { startApp, type Harness } from './harness.js';
 import { wire } from './wire.js';
 
@@ -34,6 +38,20 @@ describe.each([['cortado', 'cut'], ['mudo', 'mute']] as const)('Redis %s', (_, f
     expect(await h.call('GET', '/health/ready')).toMatchObject({ status: 200, body: { database: true, redis: false } });
     redis.fix(); await back();
   });
+  it('probar códigos sigue teniendo freno', async () => {
+    redis[failure]();
+    const tries: number[] = [];
+    for (let i = 0; i < 12; i++) tries.push((await h.call('POST', '/auth/login', { ip: failure === 'cut' ? '203.0.113.1' : '203.0.113.2', body: { code: 'ZZZZ-ZZZZ-ZZZZ' } })).status);
+    expect(tries).toEqual([...Array(10).fill(401), 429, 429]);
+    redis.fix(); await back();
+  });
+  it('lo confirmado que no alcanza a entrar a la cola al arrancar queda para reintentar', async () => {
+    const { id } = await h.db.importJob.create({ data: { fileName: 'a.csv', status: 'QUEUED', payload: {}, summary: {}, errors: [], createdBy: randomUUID() } });
+    redis[failure]();
+    await h.app.get(ImportsService).resumePending();
+    expect((await h.db.importJob.findUniqueOrThrow({ where: { id } })).status).toBe('FAILED');
+    redis.fix(); await back();
+  });
   it('una carga masiva no se queda colgada ni a medias: se avisa y queda lista para reintentar', async () => {
     const { cookie } = await h.admin();
     const job = (await h.upload('/admin/imports', cookie, 'a.csv', 'sku;nombre;categoria;precio\nN1;A;NUEVA;1000')).body;
@@ -47,6 +65,18 @@ describe.each([['cortado', 'cut'], ['mudo', 'mute']] as const)('Redis %s', (_, f
 });
 
 describe.each([['cortada', 'cut'], ['muda', 'mute']] as const)('base %s', (_, failure) => {
+  it('una carga que no se pudo aplicar ni marcar como fallida se retoma sola', async () => {
+    const { id } = await h.db.importJob.create({ data: { fileName: 'a.csv', status: 'QUEUED', payload: { products: [], columns: {} }, summary: {}, errors: [], createdBy: randomUUID() } });
+    const imports = h.app.get(ImportsService), queue = h.app.get<Queue>(getQueueToken(IMPORT_QUEUE)), status = async () => (await h.db.importJob.findUniqueOrThrow({ where: { id } })).status;
+    pg[failure]();
+    await new ImportsProcessor(imports).failed({ data: { id }, attemptsMade: 3, opts: { attempts: 3 } } as Job<{ id: string }>, new Error('sin base'));
+    // Buscar qué quedó pendiente con la base caída tampoco tumba nada
+    await imports.resumePending();
+    pg.fix(); await back();
+    expect([await status(), await queue.getWaitingCount()]).toEqual(['QUEUED', 0]);
+    await imports.resumePending();
+    expect([await queue.getWaitingCount(), await imports.apply(id), await status()]).toEqual([1, true, 'DONE']);
+  });
   it('lo ya visto se sigue entregando, lo demás falla pronto y sin contar por qué, y vuelve sola', async () => {
     const { product, admin } = await h.catalog();
     await h.call('GET', '/catalog/products'); await h.call('GET', '/site');

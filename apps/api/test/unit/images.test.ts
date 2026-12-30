@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -46,6 +46,11 @@ describe('tamaños de una imagen', () => {
     const { key } = await prepareImage(await photo(800, 400).withMetadata({ orientation: 6 }).jpeg().toBuffer());
     expect(key).toContain('-400x800-');
   });
+  it('de un SVG solo quedan fotos: lo que traiga escrito no se guarda', async () => {
+    const { files } = await prepareImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><script>alert(1)</script><rect width="200" height="100" fill="red"/></svg>'));
+    expect(files.length).toBeGreaterThan(3);
+    for (const { key, body } of files) { expect(key).toMatch(/\.(avif|webp|jpg)$/); expect(String(body)).not.toContain('script'); }
+  });
   it('rechaza lo que no es una imagen y lo que está incompleto', async () => {
     await expect(prepareImage(Buffer.from('<html>no soy una foto</html>'))).rejects.toThrow();
     const whole = await photo(2000, 2000).png({ compressionLevel: 0 }).toBuffer();
@@ -58,6 +63,7 @@ describe('traer una imagen', () => {
   const server = createServer((req, res) => {
     if (req.url === '/foto') return void res.writeHead(200).end('bytes');
     if (req.url === '/salto') return void res.writeHead(302, { location: '/foto' }).end();
+    if (req.url === '/sin-sentido') return void res.writeHead(302, { location: 'http://[' }).end();
     if (req.url === '/ciclo') return void res.writeHead(302, { location: '/ciclo' }).end();
     if (req.url === '/enorme') { res.writeHead(200); const more = () => { while (!res.destroyed && res.write(Buffer.alloc(1 << 20))); }; res.on('drain', more); res.on('error', () => undefined); return more(); }
     res.writeHead(404).end();
@@ -69,6 +75,7 @@ describe('traer una imagen', () => {
   it('sigue un salto, corta los ciclos, lo enorme y lo que no existe', async () => {
     expect(String(await download(`${base}/salto`, true))).toBe('bytes');
     await expect(download(`${base}/ciclo`, true)).rejects.toThrow('vueltas');
+    await expect(download(`${base}/sin-sentido`, true)).rejects.toThrow('no sirve');
     await expect(download(`${base}/enorme`, true)).rejects.toThrow('15 MB');
     await expect(download(`${base}/nada`, true)).rejects.toThrow('404');
   });
@@ -90,6 +97,22 @@ describe('dónde se guardan', () => {
     expect(storage.publicUrl).toBe('https://sitio.co/media');
     expect(await readdir(join(dir, 'img/a'))).toEqual(['320.webp']);
     expect(String(await readFile(join(dir, 'img/a/320.webp')))).toBe('hola');
+  });
+  it('la misma foto guardada dos veces a la vez queda entera', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'athenea-')), storage = createStorage({ MEDIA_DIR: dir, MEDIA_PUBLIC_URL: 'https://sitio.co/media' })!, body = Buffer.alloc(3_000_000, 7);
+    // Quien la pide mientras se guarda la recibe entera, o le dicen que no está: nunca un pedazo
+    let saving = true, whole = 0, cut = 0;
+    const reading = Array.from({ length: 4 }, async () => { while (saving) { const seen = await readFile(join(dir, 'a.png')).catch(() => null); if (seen) { if (seen.equals(body)) whole++; else cut++; } } });
+    for (let round = 0; round < 5; round++) await Promise.all(Array.from({ length: 8 }, () => storage.put({ key: 'a.png', body })));
+    saving = false; await Promise.all(reading);
+    expect([whole > 0, cut]).toEqual([true, 0]);
+    expect([await readdir(dir), (await readFile(join(dir, 'a.png'))).equals(body)]).toEqual([['a.png'], true]);
+  });
+  it('si no se pudo guardar, no deja pedazos', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'athenea-')), storage = createStorage({ MEDIA_DIR: dir, MEDIA_PUBLIC_URL: 'https://sitio.co/media' })!;
+    await mkdir(join(dir, 'a.png', 'ocupada'), { recursive: true });
+    await expect(storage.put({ key: 'a.png', body: Buffer.from('hola') })).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(['a.png']);
   });
   it('lee lo suyo, y nada que esté fuera de su carpeta', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'athenea-'));

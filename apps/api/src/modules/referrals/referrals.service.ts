@@ -8,22 +8,23 @@ import { shortCode } from '../../platform/text.js';
 export class ReferralsService {
   constructor(private readonly db: PrismaService) {}
 
-  /** Repetir el envío, por un doble clic o meses después, devuelve el mismo registro: nunca crea otro. */
+  /**
+   * Repetir el envío, por un doble clic o meses después, devuelve el mismo registro: nunca crea otro. Los nombres son los que
+   * se acaban de escribir, no los guardados: con dos números no se puede averiguar de quién son.
+   */
   async create({ consent: _, ...data }: z.output<typeof ReferralInput>): Promise<ReferralReceipt> {
-    const pair = { referrerPhone_phone: { referrerPhone: data.referrerPhone, phone: data.phone } };
-    const receipt = ({ code, referrerName, name }: { code: string; referrerName: string; name: string }, already: boolean) => ({
-      code, already, message: `Hola ATHENEA+, soy ${referrerName}. Registré a ${name} como referido (código ${code}).`,
-    });
+    const { referrerPhone, phone, referrerName, name } = data;
+    const receipt = (code: string, already: boolean) => ({ code, already, message: `Hola ATHENEA+, soy ${referrerName}. Registré a ${name} como referido (código ${code}).` });
     try {
-      return receipt(await this.db.referral.create({ data: { ...data, code: shortCode() } }), false);
+      return receipt((await this.db.referral.create({ data: { ...data, code: shortCode() } })).code, false);
     } catch (error) {
-      const before = (error as { code?: string }).code === 'P2002' ? await this.db.referral.findUnique({ where: pair }) : null;
+      const before = (error as { code?: string }).code === 'P2002' ? await this.db.referral.findUnique({ where: { referrerPhone_phone: { referrerPhone, phone } }, select: { code: true } }) : null;
       if (!before) throw error;
-      return receipt(before, true);
+      return receipt(before.code, true);
     }
   }
 
-  /** `first`: otro distribuidor registró antes a esa misma persona. Lo ve solo el dueño, que decide a quién le cuenta. */
+  /** `first`: otro distribuidor registró antes a esa misma persona. Solo se ve en el panel: el dueño decide a quién le cuenta. */
   async list({ status, q, page, pageSize }: z.output<typeof ReferralQuery>) {
     const like = { contains: q, mode: 'insensitive' as const }, digits = q?.replace(/\D/g, '');
     const base = q ? { OR: [{ code: like }, { name: like }, { referrerName: like }, ...(digits && digits.length > 3 ? [{ phone: { contains: digits } }, { referrerPhone: { contains: digits } }] : [])] } : {};

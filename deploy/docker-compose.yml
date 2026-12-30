@@ -99,10 +99,11 @@ services:
     image: postgres:17-alpine
     restart: always
     logging: *logs
-    # Para un disco SSD y con la mitad de la memoria del servidor a la mano: el catálogo y los pedidos caben enteros
+    # Para un disco SSD y con la mitad de la memoria del servidor a la mano: el catálogo y los pedidos caben enteros.
+    # De una consulta lenta queda anotado cuál es, sin los datos que llevaba, y de un error tampoco: ahí van nombres y teléfonos
     command: >-
       postgres -c shared_buffers=2GB -c effective_cache_size=6GB -c work_mem=16MB -c maintenance_work_mem=256MB -c random_page_cost=1.1 -c effective_io_concurrency=200
-      -c jit=off -c max_wal_size=4GB -c max_connections=100 -c idle_in_transaction_session_timeout=60s -c log_min_duration_statement=500
+      -c jit=off -c max_wal_size=4GB -c max_connections=100 -c idle_in_transaction_session_timeout=60s -c log_min_duration_statement=500 -c log_parameter_max_length=0 -c log_error_verbosity=terse
     environment: { POSTGRES_USER: athenea, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: athenea }
     volumes: ["pgdata:/var/lib/postgresql/data"]
     shm_size: 256m

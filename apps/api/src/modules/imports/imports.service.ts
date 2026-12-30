@@ -71,11 +71,15 @@ export class ImportsService {
     await Promise.race([adding, timeout]).finally(() => clearTimeout(timer));
   }
 
-  /** Al arrancar: retoma lo confirmado que nunca llegó a la cola, por ejemplo si la API murió justo ahí. */
+  /**
+   * Retoma lo confirmado que se quedó sin hacer: la API murió antes de encolarlo, o la base falló hasta para anotar que no se pudo.
+   * Si tampoco entra ahora, el dueño lo ve y lo reintenta. Si ya estaba en la cola no pasa nada: se aplica una sola vez.
+   */
   async resumePending() {
-    const pending = await this.db.importJob.findMany({ where: { status: 'QUEUED' }, select: { id: true } });
-    for (const { id } of pending) await this.enqueue(id).catch((e) => this.log.error(e));
-    return pending.length;
+    try {
+      const pending = await this.db.importJob.findMany({ where: { status: 'QUEUED' }, select: { id: true } });
+      for (const { id } of pending) await this.enqueue(id).catch((e: Error) => this.fail(id, e));
+    } catch (error) { this.log.error(error); }
   }
 
   /** Todo o nada: si algo falla, el catálogo queda como estaba. */

@@ -87,8 +87,9 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
 
   private everyone() { return [...[...this.seats.values()].map((s) => s.peer), ...[...this.others.values()].flatMap((o) => o.peers)]; }
   private send({ socket }: Seat, message: LiveOutput) {
-    // A quien recibe a cuentagotas no se le amontona: el siguiente aviso trae lo último
-    if (socket.readyState === WebSocket.OPEN && (message.t !== 'move' || socket.bufferedAmount < 65_536)) socket.send(JSON.stringify(message));
+    // A quien recibe a cuentagotas no se le amontona: el siguiente aviso, de cursores o de quiénes están, trae lo último
+    const replaceable = message.t === 'move' || message.t === 'people';
+    if (socket.readyState === WebSocket.OPEN && (!replaceable || socket.bufferedAmount < 65_536)) socket.send(JSON.stringify(message));
   }
   private tell() { this.bus.emit({ t: 'roster', peers: [...this.seats.values()].map((s) => s.peer) }); }
 
