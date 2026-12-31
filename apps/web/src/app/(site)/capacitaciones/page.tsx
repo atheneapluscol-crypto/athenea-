@@ -15,10 +15,10 @@ export default async function CoursesPage() {
   const [all, sessions] = await Promise.all([getCourses(), getLive()]);
   // La inicial también queda ahí para quien ya la hizo, después de las demás
   const join = joining(all), courses = [...optional(all), ...(join ? [join] : [])];
-  const library = courses.some((c) => c.lessons.length), live = sessions.length > 0;
+  const library = courses.some((c) => c.lessons.length);
   const content = (
     <Wrap className="pt-8 pb-16 md:pt-10 md:pb-24">
-      {live && library ? <p className="mb-8"><a href="#videos" className={siteButton('outline')}>Ir a videos y guías<IconArrowDown size={20} aria-hidden /></a></p> : null}
+      {library ? <p className="mb-8"><a href="#videos" className={siteButton('outline')}>Ir a videos y guías<IconArrowDown size={20} aria-hidden /></a></p> : null}
       <Live sessions={sessions} made={Date.now()} />
       {library ? <Library courses={courses} /> : (
         <div className="py-12 text-center"><p className="font-display text-piece text-ink">Estamos preparando los videos y las guías</p><Contact message="Hola ATHENEA+, quiero capacitarme para vender." className={siteButton('ink', 'mt-7')}>Pedir una por chat</Contact></div>
@@ -27,7 +27,7 @@ export default async function CoursesPage() {
   );
   return (
     <>
-      <PageHead title="Capacitaciones" description={`${live ? 'Sesiones en vivo con el equipo de ATHENEA+, videos y guías.' : 'Videos y guías para vender mejor.'} Opcionales y gratis${join ? ', para quienes ya hacen parte' : ''}.`} />
+      <PageHead title="Capacitaciones" description={`Sesiones en vivo con el equipo de ATHENEA+, videos y guías. Opcionales y gratis${join ? ', para quienes ya hacen parte' : ''}.`} />
       {join ? <Members otherwise={<JoinGate />}>{content}</Members> : content}
     </>
   );

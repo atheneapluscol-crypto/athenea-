@@ -249,6 +249,22 @@ test('el producto que alguien está mirando ya llegó: abre aunque se corte inte
   await page.context().setOffline(false);
 });
 
+test('el calendario de las sesiones en línea está siempre: sin ninguna programada, dice que pronto se anuncia', async ({ page }) => {
+  await distribuidor(page);
+  const bad = quejas(page), block = page.locator('#sesiones');
+  await page.goto(`${SITIO}/capacitaciones`);
+  await expect(block.getByRole('table')).toBeVisible();
+  // Años después ya pasaron todas las que haya
+  await page.clock.setFixedTime('2031-03-12T15:00:00-05:00');
+  await page.reload();
+  await expect(block.getByText('Marzo 2031')).toBeVisible();
+  await expect(block.locator('[aria-current="date"]')).toHaveText('12');
+  await expect(block.getByRole('heading', { name: 'Pronto anunciamos la próxima' })).toBeVisible();
+  await expect(block.getByText('Preguntar por la próxima')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  expect(bad).toEqual([]);
+});
+
 test('una capacitación con su video y sus guías', async ({ page }) => {
   const [course] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
   for (const path of ['', ...course.lessons.map((l: { id: string }) => `/${l.id}`)]) await sana(page, `${SITIO}/capacitaciones/${course.slug}${path}`);
