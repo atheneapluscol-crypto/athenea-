@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FIGURES, PARTS, SHEET } from '../figures/figures';
 import { imageRetry, WAITS, type Shot } from '../src/lib/image-retry';
-import { listingUrl, pageFrom, SORTS, sortFrom, type Sort } from '../src/lib/listing-url';
+import { listingUrl, pageFrom, pagesNear, SORTS, sortFrom, type Sort } from '../src/lib/listing-url';
 import { avifSet, picture, shared, small } from '../src/lib/picture';
 
 const OWN = 'https://cdn.co/img/0123456789abcdef-1254x800-0a1f3c/1254.webp', OTHER = 'https://otro.co/foto.jpg';
@@ -78,5 +78,9 @@ describe('las direcciones del catálogo', () => {
     for (const sort of Object.keys(SORTS) as Sort[]) expect(sortFrom(SORTS[sort].slug)).toBe(sort);
     expect([sortFrom('otro'), sortFrom('price_asc'), pageFrom('3'), pageFrom('2084')]).toEqual([undefined, undefined, 3, 2084]);
     for (const odd of ['0', '-1', '01', '2x', '99999', '', '1.5']) expect(pageFrom(odd), odd).toBeNull();
+  });
+  it('la fila de páginas no salta de ancho ni repite la primera o la última', () => {
+    expect([1, 2, 5, 407, 408].map((n) => pagesNear(n, 408))).toEqual([[2, 3, 4], [2, 3, 4], [4, 5, 6], [405, 406, 407], [405, 406, 407]]);
+    expect([2, 3, 4].map((n) => pagesNear(1, n))).toEqual([[], [2], [2, 3]]);
   });
 });

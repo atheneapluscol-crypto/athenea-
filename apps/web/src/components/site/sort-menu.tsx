@@ -15,6 +15,8 @@ export function SortMenu({ value, category, q }: { value: Sort; category?: strin
   const items = () => [...(root.current?.querySelectorAll<HTMLElement>('[role=menuitemradio]') ?? [])];
   const close = () => { setOpen(false); button.current?.focus({ preventScroll: true }); };
 
+  /** En una búsqueda, el orden de siempre es otro: de lo más parecido a lo menos. */
+  const name = (sort: Sort) => (q && sort === 'default' ? 'Más parecidos' : SORTS[sort].label);
   const to = (sort: Sort) => listingUrl({ category, q, sort });
   /** Con la intención de ordenar basta: mientras se elige, los cuatro órdenes ya vienen en camino. Una búsqueda no, esa se arma en cada visita. */
   const ahead = () => { if (!q) for (const sort of Object.keys(SORTS) as Sort[]) if (sort !== value) router.prefetch(to(sort)); };
@@ -45,17 +47,17 @@ export function SortMenu({ value, category, q }: { value: Sort; category?: strin
     <div ref={root} className="relative flex items-center gap-2.5">
       <span aria-hidden className="text-muted max-sm:hidden">Ordenar por</span>
       <button
-        ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-busy={pending} aria-label={`Ordenar por: ${SORTS[shown].label}`}
+        ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-busy={pending} aria-label={`Ordenar por: ${name(shown)}`}
         onPointerEnter={ahead} onFocus={ahead} onClick={() => setOpen(!open)} onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true); } }}
         className="group inline-flex h-11 items-center gap-2 rounded-full border border-line-strong bg-white pr-3.5 pl-4.5 font-medium text-ink transition-colors duration-200 hover:border-ink/40 aria-expanded:border-ink"
       >
-        {SORTS[shown].label}<IconChevronDown size={20} aria-hidden className="text-muted transition-transform duration-200 ease-out group-aria-expanded:rotate-180" />
+        {name(shown)}<IconChevronDown size={20} aria-hidden className="text-muted transition-transform duration-200 ease-out group-aria-expanded:rotate-180" />
       </button>
       {open ? (
         <div role="menu" id={id} aria-label="Ordenar por" onKeyDown={keys} className="sort-menu absolute top-full right-0 z-20 mt-2 w-60 rounded-2xl border border-line bg-white p-1.5">
           {(Object.keys(SORTS) as Sort[]).map((sort) => (
             <button key={sort} type="button" role="menuitemradio" aria-checked={sort === shown} tabIndex={-1} onClick={() => pick(sort)} className="flex h-11 w-full items-center justify-between rounded-[0.625rem] px-3.5 text-left text-text transition-colors duration-100 outline-none hover:bg-ice focus-visible:bg-ice aria-checked:font-medium aria-checked:text-ink">
-              {SORTS[sort].label}{sort === shown ? <IconCheck size={20} aria-hidden className="text-brand" /> : null}
+              {name(sort)}{sort === shown ? <IconCheck size={20} aria-hidden className="text-brand" /> : null}
             </button>
           ))}
         </div>

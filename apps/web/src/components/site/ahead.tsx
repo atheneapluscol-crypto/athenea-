@@ -10,9 +10,26 @@ const LOOKING_MS = 400;
 /** La pausa al escribir después de la cual vale la pena ir buscando. */
 const TYPING_MS = 200;
 
+/**
+ * Las fotos que una página adelantada pide (`preload`) y que todavía nadie muestra. El navegador da por perdida la que no se usa en unos segundos:
+ * lo avisa en la consola, una y otra vez, y puede volver a pedirla. Con tomarla aquí ya cuenta como usada, y queda guardada para cuando se abra.
+ */
+function keepPhotos() {
+  const watch = new MutationObserver((changes) => {
+    for (const { addedNodes } of changes) for (const link of addedNodes) {
+      if (!(link instanceof HTMLLinkElement) || link.rel !== 'preload' || link.as !== 'image' || !link.imageSrcset || !matchMedia(link.media || 'all').matches) continue;
+      const photo = new Image();
+      photo.sizes = link.imageSizes; photo.srcset = link.imageSrcset;
+    }
+  });
+  watch.observe(document.head, { childList: true });
+  return () => watch.disconnect();
+}
+
 /** Las listas y las fichas llegan antes de que las pidan: cuando se suelta el clic, ya están. Uno solo para todo el sitio. */
 export function Ahead() {
   const router = useRouter(), path = usePathname();
+  useEffect(keepPhotos, []);
   // Al acercarse, con el cursor, el dedo o el teclado: la página y, si es una ficha, su foto grande
   useEffect(() => {
     const go = (e: Event) => {
@@ -42,7 +59,7 @@ export function Ahead() {
         if (isIntersecting) waits.set(target, setTimeout(() => { watch.unobserve(target); router.prefetch(target.getAttribute('href')!, { kind: 'full' }); }, LOOKING_MS));
       }
     }, { threshold: 0.5 });
-    const start = () => { for (const link of document.querySelectorAll(`#contenido :is(${PAGES})`)) watch.observe(link); };
+    const start = () => { for (const link of document.querySelectorAll(`#contenido :is(${PAGES}):not([data-far])`)) watch.observe(link); };
     if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
     return () => { removeEventListener('load', start); watch.disconnect(); for (const wait of waits.values()) clearTimeout(wait); };
   }, [path, router]);

@@ -88,7 +88,7 @@ it('ninguna pantalla lee la base entera', async () => {
   const course = await h.db.course.findFirstOrThrow({ include: { lessons: true } });
   const more = [
     ...['price_asc', 'price_desc', 'newest', 'name'].flatMap((sort) => [`/catalog/products?sort=${sort}`, `/catalog/products?category=linea-3&sort=${sort}`]),
-    ...['3999', 'tv', 't', 'tv77', 'nada+de+esto'].map((q) => `/catalog/products?q=${q}`), '/catalog/slugs/0', `/catalog/products/${found[0]!.slug}`,
+    ...['3999', '3999&sort=name', 'tv', 't', 'tv77', 'nada+de+esto'].map((q) => `/catalog/products?q=${q}`), '/catalog/slugs/0', `/catalog/products/${found[0]!.slug}`,
     ...['status=ACTIVE', 'issue=no_price', 'issue=no_image', 'q=3999', 'category=linea-3&status=DRAFT', 'sort=name'].map((q) => `/admin/catalog/products?${q}`), `/admin/catalog/products/${found[1]!.id}`,
     ...['TODAY', 'WEEK', 'MONTH'].flatMap((p) => [`/admin/orders?period=${p}`, `/admin/orders/top?period=${p}`]), ...['DAY', 'WEEK', 'MONTH'].map((by) => `/admin/orders/trend?by=${by}`),
     ...['C0004321', 'PRODUCTO+99', 'nada'].map((q) => `/admin/orders?q=${q}`),

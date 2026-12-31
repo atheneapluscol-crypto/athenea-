@@ -1,5 +1,5 @@
 import type { CategoryNode } from '@athenea/contracts';
-import { IconArrowLeft, IconArrowRight, IconX } from '@tabler/icons-react';
+import { IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { preload } from 'react-dom';
@@ -15,6 +15,7 @@ import { Contact } from './channels';
 import { Figure } from './figure';
 import { Glyph, pieceOf } from './glyphs';
 import type { Coming } from './lines';
+import { Pages } from './pages';
 import { headline, Photo, Search as SearchBox, siteButton, Trail, Wrap } from './parts';
 import { Prose } from './prose';
 import { Rail } from './rail';
@@ -168,13 +169,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
             </div>
           )}
 
-          {pages > 1 ? (
-            <nav aria-label="Páginas" className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
-              {page > 1 ? <Link href={listingUrl({ ...here, page: page - 1 })} rel="prev" className={siteButton('outline', 'max-sm:px-4')}><IconArrowLeft size={20} aria-hidden />Anterior</Link> : <span className="w-28" />}
-              <p className="tnum text-muted">Página {page} de {pages}</p>
-              {page < pages ? <Link href={listingUrl({ ...here, page: page + 1 })} rel="next" className={siteButton('outline', 'max-sm:px-4')}>Siguiente<IconArrowRight size={20} aria-hidden /></Link> : <span className="w-28" />}
-            </nav>
-          ) : null}
+          {pages > 1 ? <Pages {...here} page={page} pages={pages} /> : null}
           {about && !terms ? <Prose text={about} className="pt-10 lg:hidden" /> : null}
         </div>
       </Wrap>

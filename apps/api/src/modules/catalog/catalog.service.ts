@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ownImage, type CategoryNode, type ProductCard, type ProductQuery } from '@athenea/contracts';
 import type { z } from 'zod';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { PrismaService } from '../../platform/prisma.service.js';
@@ -26,8 +26,10 @@ const PAGE_SIZES = new Set([5, 24, 48, 100]);
 /** Google acepta 50.000 direcciones por archivo; así cada uno queda liviano. */
 export const SLUGS_PER_PART = 10_000;
 export const searchWords = (q: string) => normalize(q).split(' ').filter(Boolean);
+/** "relojes" también busca "reloj": sin esto, quien escribe en plural se queda sin casi nada. Lo que sale es comienzo de la palabra, así que nunca encuentra menos. */
+export const singular = (word: string) => (word.length > 4 ? word.replace(/([djlnrz])es$|([^s])s$/, '$1$2') : word);
 /** Una o dos letras buscan el comienzo de una palabra: "tv" es TV, no las de en medio de otra. Y así la base las encuentra por su índice. */
-export const wordWhere = (word: string): Prisma.ProductWhereInput => (word.length > 2 ? { searchText: { contains: word } } : { OR: [{ searchText: { startsWith: word } }, { searchText: { contains: ` ${word}` } }] });
+export const wordWhere = (word: string): Prisma.ProductWhereInput => (word.length > 2 ? { searchText: { contains: singular(word) } } : { OR: [{ searchText: { startsWith: word } }, { searchText: { contains: ` ${word}` } }] });
 export const searchWhere = (q?: string): Prisma.ProductWhereInput => (q ? { AND: searchWords(q).map(wordWhere) } : {});
 
 /** Lo que la tarjeta dice de las variantes: qué se puede elegir y si queda algo disponible. */
@@ -105,6 +107,22 @@ export class CatalogService {
     return file ? `data:image/webp;base64,${file.toString('base64')}` : null;
   }
 
+  /**
+   * Una búsqueda sin orden escogido va de lo más parecido a lo menos: los que empiezan por lo escrito, los que empiezan por su primera palabra
+   * y traen las demás, los que las traen todas, y al final donde están dentro de otra ("olla" en "collar"). Entre iguales, el orden del dueño.
+   */
+  private async closest(words: string[], categoryIds: string[], { skip, take }: { skip: number; take: number }): Promise<string[]> {
+    const text = Prisma.sql`(' ' || p.search_text || ' ')`, starts = words.map((w) => ` ${singular(w)}`);
+    const all = Prisma.join(starts.map((w) => Prisma.sql`position(${w} IN ${text}) > 0`), ' AND ');
+    // Las palabras son solo letras y números (`normalize`): no traen comodines
+    const match = Prisma.join(words.map((w, i) => (w.length > 2 ? Prisma.sql`p.search_text LIKE ${`%${singular(w)}%`}` : Prisma.sql`(p.search_text LIKE ${`${w}%`} OR p.search_text LIKE ${`%${starts[i]}%`})`)), ' AND ');
+    const rows = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT p.id FROM products p WHERE p.status = 'ACTIVE' AND p.category_id = ANY(${categoryIds}::uuid[]) AND ${match}
+      ORDER BY CASE WHEN starts_with(${text}, ${` ${words.join(' ')} `}) THEN 0 WHEN NOT (${all}) THEN 3 WHEN starts_with(${text}, ${starts[0]!}) THEN 1 ELSE 2 END, p.position, p.id
+      OFFSET ${skip} LIMIT ${take}`;
+    return rows.map((r) => r.id);
+  }
+
   private async queryProducts({ q, category, sort, page, pageSize }: ProductFilters) {
     const tree = await this.tree();
     const node = category ? findNode(tree, category) : undefined;
@@ -113,17 +131,20 @@ export class CatalogService {
     const where: Prisma.ProductWhereInput = {
       status: 'ACTIVE', categoryId: { in: collectIds(branch) }, ...searchWhere(q),
     };
-    const [rows, total] = await Promise.all([
+    const words = searchWords(q ?? ''), slice = { skip: (page - 1) * pageSize, take: pageSize };
+    const ranked = words.length && sort === 'default' ? await this.closest(words, collectIds(branch), slice) : null;
+    const [found, total] = await Promise.all([
       this.db.product.findMany({
-        where, orderBy: ORDER_BY[sort], skip: (page - 1) * pageSize, take: pageSize,
+        ...(ranked ? {} : { orderBy: ORDER_BY[sort], ...slice }), where: ranked ? { id: { in: ranked } } : where,
         select: {
           id: true, slug: true, name: true, imageUrls: true, optionName: true, minPrice: true, maxPrice: true, variantCount: true,
           category: { select: { slug: true, name: true } },
           variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { label: true, available: true } },
         },
       }),
-      searchWords(q ?? '').length ? this.db.product.count({ where }) : countIn(branch)!,
+      words.length ? this.db.product.count({ where }) : countIn(branch)!,
     ]);
+    const rows = ranked ? found.toSorted((a, b) => ranked.indexOf(a.id) - ranked.indexOf(b.id)) : found;
     const items: ProductCard[] = await Promise.all(rows.map(async ({ imageUrls, variants, ...p }) => ({ ...p, imageUrl: imageUrls[0] ?? null, mini: await this.mini(imageUrls[0]), ...summary(variants) })));
     return { items, total, page, pageSize };
   }

@@ -88,7 +88,7 @@ function Drop({ icon, title, children, action, onFiles }: { icon: ReactNode; tit
 /** Una carga que ya se aplicó, que se está aplicando o que no se pudo leer. */
 function Outcome({ job }: { job: ImportJob }) {
   const { summary: s, errors = [], status } = job, busy = status === 'QUEUED', done = status === 'DONE';
-  const facts = [['Nuevos', s.created], ['Actualizados', s.updated], ['Con varias opciones', s.several ?? 0], ['Categorías nuevas', s.newCategories.length], ['No se subieron', s.skipped ?? 0]].filter(([, v]) => v);
+  const facts = [['Nuevos', s.created], ['Ya estaban', s.updated], ['Con varias opciones', s.several ?? 0], ['Categorías nuevas', s.newCategories.length], ['No se subieron', s.skipped ?? 0]].filter(([, v]) => v);
   return (
     <>
       <PageHeader back={{ href: '/panel/carga', label: 'Carga masiva' }} title={<span className="[overflow-wrap:anywhere]">{job.fileName}</span>} />
@@ -100,6 +100,8 @@ function Outcome({ job }: { job: ImportJob }) {
           {done ? <div className="flex flex-wrap gap-2">{s.store ? <a href="/categoria/tienda" target="_blank" rel="noopener" className={buttonClass()}>Ver la Tienda</a> : null}<LinkButton href={`/panel/productos?${s.store ? 'categoria=tienda&' : ''}falta=no_image`} variant="primary">Poner las fotos que faltan</LinkButton></div> : null}
         </div>
         {done && facts.length ? <dl className="flex flex-wrap gap-x-8 gap-y-2 border-t border-line px-5 py-3">{facts.map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-muted">{k}</dt><dd className="tnum font-medium text-ink">{count(Number(v))}</dd></div>)}</dl> : null}
+        {/* Quien suma las filas de sus archivos espera otro total: aquí se dice por qué no es ese */}
+        {done && s.store && s.rows > s.products ? <p className="max-w-[80ch] px-5 pb-4 text-pretty text-muted">Tu archivo traía {plural(s.rows, 'fila', 'filas')}. Lo que se llama igual va una sola vez, y cada proveedor o bodega es una de sus opciones. Lo que ya estaba se actualizó: no suma productos.</p> : null}
         {errors.length ? (
           <div className="max-h-[60vh] overflow-auto border-t border-line"><table className="w-full text-left">
             <thead className="sticky top-0 bg-wash text-xs text-muted"><tr><th className="w-20 px-5 py-2 font-normal">Fila</th><th className="w-32 px-2 py-2 font-normal">Columna</th><th className="px-2 py-2 pr-5 font-normal">Qué corregir</th></tr></thead>

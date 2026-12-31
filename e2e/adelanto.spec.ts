@@ -62,3 +62,23 @@ test('en computador se pasa de página sin fotos de la transición, que demoran 
   const moves = await page.evaluate(() => (window as unknown as { moves: number }).moves);
   expect(isMobile ? moves > 0 : moves === 0, `${moves} transiciones`).toBe(true);
 });
+
+test('adelantar páginas no llena la consola de avisos, y una lista larga se recorre por números', async ({ page }) => {
+  const said: string[] = [];
+  page.on('console', (m) => { if (['warning', 'error'].includes(m.type()) && !m.text().includes('Playwright')) said.push(m.text()); });
+  await page.goto(`${SITIO}/referidos`);
+  await page.waitForLoadState('load');
+  await page.locator('a[href="/catalogo"]:visible').first().click();
+  await expect(page).toHaveURL(/\/catalogo$/);
+  const pages = page.getByRole('navigation', { name: 'Páginas' });
+  if (await pages.count()) {
+    await pages.getByRole('link', { name: /^Página / }).last().click();
+    await expect(page).toHaveURL(/\/catalogo\/recomendados\/\d+$/);
+    await expect(pages.getByRole('link', { name: 'Siguiente' })).toHaveCount(0);
+    await pages.getByRole('link', { name: 'Página 1', exact: true }).click();
+    await expect(page).toHaveURL(/\/catalogo$/);
+  }
+  // Lo que adelantó y nadie abrió: el navegador se queja a los pocos segundos
+  await page.waitForTimeout(6_000);
+  expect(said).toEqual([]);
+});

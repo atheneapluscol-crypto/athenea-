@@ -73,6 +73,19 @@ describe('catálogo', () => {
     await create({ name: 'TV BOX PATIO', sku: 'CAJA' });
     expect([await total('tv'), await total('tv bo'), await total('yo'), await total('ou'), await total('ti'), await total('n')]).toEqual([1, 1, 1, 0, 0, 1]);
   });
+  it('una búsqueda va de lo más parecido a lo menos, y da igual escribir en plural', async () => {
+    const { create } = await h.catalog();
+    const NAMES = ['COLLAR LÁSER', 'COMBO TAPETE Y OLLA', 'OLLAS X3', 'OLLA ELÉCTRICA GRANDE', 'SOPORTE PARA OLLA ELÉCTRICA', 'OLLA ARROCERA ELÉCTRICA'];
+    for (const [position, name] of NAMES.entries()) await create({ name, sku: `O${position}`, position });
+    const names = async (query: string) => (await h.call('GET', `/catalog/products?${query}`)).body.items.map((p: { name: string }) => p.name);
+    const [collar, combo, set, big, stand, rice] = NAMES;
+    expect(await names('q=olla')).toEqual([big, rice, set, combo, stand, collar]);
+    expect(await names('q=ollas')).toEqual([set, big, rice, combo, stand, collar]);
+    expect(await names('q=olla+electrica')).toEqual([big, rice, stand]);
+    // Por páginas no se repite ni se pierde ninguno, y con un orden escogido manda ese
+    expect([...await names('q=olla&pageSize=4'), ...await names('q=olla&pageSize=4&page=2')]).toEqual(await names('q=olla'));
+    expect(await names('q=olla&sort=name')).toEqual([...NAMES].sort((a, b) => a.localeCompare(b, 'es')));
+  });
   it('la lista trae cada foto en miniatura, ya escrita; sin foto propia, nada', async () => {
     const { create } = await h.catalog(), dir = 'img/0123456789abcdef-700x700-0a1f3c';
     await mkdir(join(process.env.MEDIA_DIR!, dir), { recursive: true }); await writeFile(join(process.env.MEDIA_DIR!, dir, 'mini.webp'), 'foto');
