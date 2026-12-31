@@ -1,5 +1,6 @@
 'use client';
-import { JOIN_QUESTIONS, type CourseCard } from '@athenea/contracts';
+import type { CourseCard } from '@athenea/contracts';
+import { JOIN_QUESTIONS } from '@athenea/contracts/navegador';
 import { IconCheck, IconPlayerPlayFilled, IconUserPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';

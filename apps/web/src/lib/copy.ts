@@ -2,6 +2,9 @@ import type { SiteValue } from '@athenea/contracts';
 
 type Hours = SiteValue<'contact'>['hours'];
 
+/** Se hace la primera vez que hace falta: un formateador de fechas le cuesta varios milisegundos a un celular, y casi ninguna página los usa todos. */
+export const later = <T>(make: () => T) => { let made: T | undefined; return () => (made ??= make()); };
+
 /** Siglas que no se escriben en minúscula. */
 export const ACRONYMS = new Set('TV PC EPM GTA HBO VPN IPTV ESPN APK ETB IA NBA NFS EA FC UFC WWE WRC WWII DC XL DLC EDU HMA GPT AOT TCG CTR DGO BBVA GNB AV HD FHD UHD LED OLED QLED USB SSD HDD RAM LCD HP LG JBL MB GB TB VR AC XNXX DAZN EEUU PES GP RUT PDF X2 X3 X4 X5'.split(' '));
 /** Marcas y lugares, como se escriben. */
@@ -17,16 +20,16 @@ ACCENTS.gamming = 'gaming';
 // Al quitar las tildes también se iba la de la eñe
 ACCENTS.piñateria = 'piñatería';
 /** Una palabra en mayúsculas, en minúscula y con su tilde. */
-export const softWord = (word: string) => { const lower = word.toLocaleLowerCase('es'); return ACCENTS[lower] ?? lower.replace(/([^s])([cs])ion$/, '$1$2ión'); };
+export const softWord = (word: string) => { const lower = word.toLowerCase(); return ACCENTS[lower] ?? lower.replace(/([^s])([cs])ion$/, '$1$2ión'); };
 
 /** "SERVICIOS DIGITALES" -> "Servicios digitales". Si el dueño ya usó minúsculas, se respeta tal cual. */
 export function sentenceCase(text: string): string {
-  if (text !== text.toLocaleUpperCase('es')) return text;
+  if (text !== text.toUpperCase()) return text;
   return text.trim().replace(/\s+/g, ' ')
-    .replace(/[\p{L}\d]+/gu, (word) => (ACRONYMS.has(word) ? word : BRANDS[word.toLocaleLowerCase('es')] ?? softWord(word)))
+    .replace(/[\p{L}\d]+/gu, (word) => (ACRONYMS.has(word) ? word : BRANDS[word.toLowerCase()] ?? softWord(word)))
     .replace(/\bbanco (?=de \p{Lu}|\p{Lu})/gu, 'Banco ')
     // Mayúscula al empezar y después de punto, salvo en marcas como "iPhone"
-    .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{L})/gu, (_, before: string, word: string) => before + word.charAt(0).toLocaleUpperCase('es') + word.slice(1));
+    .replace(/(^[^\p{L}\d]*|[.!?]\s+)(\p{Ll}+)(?!\p{L})/gu, (_, before: string, word: string) => before + word.charAt(0).toUpperCase() + word.slice(1));
 }
 
 /** Por dónde se puede partir una palabra larga si no cabe en su cuadro: "Telecomuni-caciones". El guion solo sale si hace falta. */
@@ -83,13 +86,12 @@ export function groupHours(hours: Hours): { days: string; time: string }[] {
   });
 }
 
-const bogota = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** La hora de Colombia, esté donde esté quien mira, para leerla con `getUTC…`. Allá no cambia en el año: siempre son cinco horas menos. */
+export const local = (at: number | string | Date) => new Date(new Date(at).getTime() - 5 * 3_600_000);
 
 /** Estado de atención en hora de Colombia, sin importar dónde esté quien mira. */
 export function attention(hours: Hours, now: Date): { open: boolean; text: string } {
-  const part = Object.fromEntries(bogota.formatToParts(now).map((p) => [p.type, p.value]));
-  const today = DAYS.indexOf(part.weekday!.toLowerCase() as (typeof DAYS)[number]);
-  const time = `${part.hour}:${part.minute}`;
+  const here = local(now), today = (here.getUTCDay() + 6) % 7, time = here.toISOString().slice(11, 16);
   const current = hours[DAYS[today]!];
   if (current.open && time >= current.from && time < current.to) return { open: true, text: `Atendemos hasta las ${clock(current.to)}` };
   for (let i = 0; i <= 7; i++) {

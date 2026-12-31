@@ -16,6 +16,10 @@
       "types": "./dist/images.d.ts",
       "default": "./dist/images.js"
     },
+    "./navegador": {
+      "types": "./dist/navegador.d.ts",
+      "default": "./dist/navegador.js"
+    },
     "./orden": {
       "types": "./dist/orden.d.ts",
       "default": "./dist/orden.js"

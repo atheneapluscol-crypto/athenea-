@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FIGURES } from '../figures/figures';
+import { FIGURES, PARTS, SHEET } from '../figures/figures';
 import { imageRetry, WAITS, type Shot } from '../src/lib/image-retry';
 import { listingUrl, pageFrom, SORTS, sortFrom, type Sort } from '../src/lib/listing-url';
 import { avifSet, picture, shared, small } from '../src/lib/picture';
@@ -39,9 +40,32 @@ describe('fotos', () => {
 });
 
 it('las figuras publicadas son las dibujadas: si falla, corre `npm run figures`', () => {
-  const dir = new URL('../public/figuras/', import.meta.url);
-  expect(readdirSync(dir).toSorted()).toEqual(Object.keys(FIGURES).map((f) => `${f}.svg`).toSorted());
-  for (const [name, svg] of Object.entries(FIGURES)) expect(readFileSync(new URL(`${name}.svg`, dir), 'utf8'), name).toBe(svg);
+  const dir = new URL('../public/figuras/', import.meta.url), files = { ...FIGURES, partes: SHEET };
+  expect(readdirSync(dir).toSorted()).toEqual(Object.keys(files).map((f) => `${f}.svg`).toSorted());
+  const ids = [...SHEET.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  expect(ids.toSorted()).toEqual(Object.entries(PARTS).flatMap(([piece, parts]) => parts.flatMap((p) => [...(p.faces ? [`${piece}-${p.id}`] : []), ...(p.lit ? [`${piece}-${p.id}-lit`] : [])])).toSorted());
+  for (const [name, svg] of Object.entries(files)) expect(readFileSync(new URL(`${name}.svg`, dir), 'utf8'), name).toBe(svg);
+});
+
+it('ninguna imagen frena el paso de una página a otra: van con `Img`, con `onLoad` o esperan a estar cerca', () => {
+  const src = join(import.meta.dirname, '../src');
+  // El encabezado y el pie no cambian de una página a otra
+  const files = ['components/site', 'app/(site)'].flatMap((dir) => readdirSync(join(src, dir), { recursive: true, encoding: 'utf8' }).map((f) => join(src, dir, f))).filter((f) => f.endsWith('.tsx') && !/(header|footer)\.tsx$/.test(f));
+  expect(files.flatMap((f) => (readFileSync(f, 'utf8').match(/<img\b.*/g) ?? []).filter((tag) => !/loading="lazy"|onLoad=/.test(tag)).map((tag) => `${f.slice(src.length)}: ${tag.slice(0, 90)}`))).toEqual([]);
+});
+
+it('la página pública no descarga las validaciones: zod pesa más que ella', () => {
+  const src = join(import.meta.dirname, '../src'), code = (file: string) => readFileSync(file, 'utf8');
+  const find = (from: string, to: string) => { const at = to.startsWith('@/') ? join(src, to.slice(2)) : resolve(dirname(from), to); return ['.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => at + end).find(existsSync); };
+  const start = ['components/site', 'app/(site)'].flatMap((dir) => readdirSync(join(src, dir), { recursive: true, encoding: 'utf8' }).map((f) => join(src, dir, f))).filter((f) => /\.tsx?$/.test(f) && code(f).startsWith("'use client'"));
+  const seen = new Set(start), heavy: string[] = [];
+  // Un `Set` sigue entregando lo que se le agrega mientras se recorre
+  for (const file of seen) for (const [line, to] of code(file).matchAll(/^(?:import|export)\b(?! type)[^;]*?from '([^']+)'/gm)) {
+    if (to === '@athenea/contracts' || to === 'zod') heavy.push(`${file.slice(src.length)}: ${line}`);
+    else if (/^[@.]\/|^\.\./.test(to!)) { const next = find(file, to!); if (next) seen.add(next); }
+  }
+  expect(heavy).toEqual([]);
+  expect([start.length > 20, seen.size > start.length]).toEqual([true, true]);
 });
 
 describe('las direcciones del catálogo', () => {

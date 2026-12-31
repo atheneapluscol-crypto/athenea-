@@ -1,4 +1,5 @@
-import { VideoId, type CourseCard, type LessonCard } from '@athenea/contracts';
+import type { CourseCard, LessonCard } from '@athenea/contracts';
+import { isVideoId } from '@athenea/contracts/navegador';
 import { duration, spans } from './copy';
 import { plural } from './format';
 
@@ -44,6 +45,6 @@ export function autoplay(url: string): string {
 export function parseVideo(text: string): string | null {
   const bunny = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.exec(text)?.[0].toLowerCase();
   const id = bunny ?? /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/.exec(text)?.[1] ?? '';
-  return VideoId.safeParse(id).success ? id : null;
+  return isVideoId(id) ? id : null;
 }
 export const videoLink = (id: string | null) => (id && /^[\w-]{11}$/.test(id) ? `https://youtu.be/${id}` : id ?? '');

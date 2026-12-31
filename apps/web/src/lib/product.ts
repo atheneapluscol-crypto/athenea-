@@ -8,31 +8,31 @@ const SMALL = new Set('de del la las el los y e o u con sin para por en al a of 
 const ROMAN = /^(?=[IVX]+$)(X{0,3})(IX|IV|V?I{0,3})$/;
 
 /** Por encima de esto el texto está "en mayúsculas"; un nombre como "Samsung TV 55 QLED" no lo está. */
-const shouting = (text: string) => { const letters = text.replace(/\([^)]*\)/g, '').match(/\p{L}/gu) ?? []; return letters.length > 0 && letters.filter((l) => l !== l.toLocaleLowerCase('es')).length / letters.length > 0.7; };
+const shouting = (text: string) => { const letters = text.replace(/\([^)]*\)/g, '').match(/\p{L}/gu) ?? []; return letters.length > 0 && letters.filter((l) => l !== l.toLowerCase()).length / letters.length > 0.7; };
 
 function titleCase(text: string): string {
   if (!shouting(text)) return text;
   return text.replace(/[\p{L}\d'’]+/gu, (word, at: number) => {
-    if (word !== word.toLocaleUpperCase('es')) return word;
+    if (word !== word.toUpperCase()) return word;
     if (/\d/.test(word)) return /^\d+X\d+$/.test(word) ? word.toLowerCase() : word;
-    const lower = word.toLocaleLowerCase('es');
+    const lower = word.toLowerCase();
     if (ACRONYMS.has(word) || (ROMAN.test(word) && word !== 'X')) return word;
     if (BRANDS[lower]) return BRANDS[lower];
     // "ANDROID / A 4K" o el inicio del texto: ahí sí va en mayúscula
     if (SMALL.has(lower) && at > 0 && !/(?:[/(:]|\s\+)\s*$/.test(text.slice(0, at))) return lower;
     const soft = softWord(word);
-    return soft.charAt(0).toLocaleUpperCase('es') + soft.slice(1);
+    return soft.charAt(0).toUpperCase() + soft.slice(1);
   });
 }
 
 /** "BORDERLANDS 3 / PS5 / PS4" -> nombre "Borderlands 3" y detalle "PS5 / PS4". "500 / 900 MB" es una medida: no se parte. */
 export function productName(raw: string): { title: string; detail: string | null; full: string } {
   // Los de un proveedor traen emojis y empiezan en minúscula: "combo cepillo⚡". "iPhone" y las medidas se quedan como están
-  const tidy = titleCase((plain(raw) || raw).replace(/\s+/g, ' ').trim()), full = /^\p{Ll}+(?![\p{L}\d])/u.test(tidy) ? tidy.charAt(0).toLocaleUpperCase('es') + tidy.slice(1) : tidy;
+  const tidy = titleCase((plain(raw) || raw).replace(/\s+/g, ' ').trim()), full = /^\p{Ll}+(?![\p{L}\d])/u.test(tidy) ? tidy.charAt(0).toUpperCase() + tidy.slice(1) : tidy;
   const match = /^(.+?)(?:\s+\/\s+(?!\d+\s*(?:MB|GB|MEGAS)\b)(.+)|\s+\(([^()]+)\))$/i.exec(full);
   const title = match?.[1], detail = match?.[2] ?? match?.[3];
   if (!title || !detail || (title.match(/\(/g)?.length ?? 0) !== (title.match(/\)/g)?.length ?? 0)) return { title: full, detail: null, full };
-  return { title, detail: detail.charAt(0).toLocaleUpperCase('es') + detail.slice(1), full };
+  return { title, detail: detail.charAt(0).toUpperCase() + detail.slice(1), full };
 }
 
 const DAYS = /^\s*(\d+)\s*d[ií]as?\s*$/i;
@@ -92,7 +92,7 @@ export type Block = { type: 'text'; lead: string | null; text: string } | { type
 export interface Passage { title: string | null; blocks: Block[] }
 
 const BULLET = /^(?:[-–•*·✓✔]|\d{1,2}[.)])\s+/u;
-const calm = (line: string) => (shouting(line) ? sentenceCase(line.toLocaleUpperCase('es')) : line);
+const calm = (line: string) => (shouting(line) ? sentenceCase(line.toUpperCase()) : line);
 // "*PYMES:*Cédula": al quitar los asteriscos no queda pegado
 const clean = (line: string) => plain(line).replace(/(^|\s)\*([^*\n]+:)\*(?=\S)/g, '$1$2 ').replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').trim();
 

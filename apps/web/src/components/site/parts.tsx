@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { avifSet, picture } from '@/lib/picture';
 import { Glyph } from './glyphs';
+import { Img } from './img';
 
 const BUTTON = 'inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-base font-medium whitespace-nowrap transition-[background-color,border-color,transform] duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 const LOOKS = {
@@ -55,11 +56,11 @@ export function Search({ action, label, className = '', children, ...input }: { 
  * Siempre en un <picture>: además de ofrecer AVIF, sin él React descarga las fotos de cada página que apenas se adelanta, aunque nadie la abra.
  */
 export function Photo({ src, alt, sizes, upTo, className = '', eager, under }: { src: string; alt: string; sizes: string; upTo?: number; className?: string; eager?: boolean | 'soon'; under?: string }) {
-  const img = picture(src, sizes, upTo), avif = avifSet(src, upTo), style = under ? { ...img.style, backgroundImage: `url("${under}")`, backgroundSize: 'cover' } : img.style;
+  const Tag = eager ? Img : 'img', img = picture(src, sizes, upTo), avif = avifSet(src, upTo), style = under ? { ...img.style, backgroundImage: `url("${under}")`, backgroundSize: 'cover' } : img.style;
   return (
     <picture className="contents">
       {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
-      <img {...img} style={style} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager === true ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />
+      <Tag {...img} style={style} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager === true ? 'high' : undefined} decoding="async" className={`absolute inset-0 size-full object-cover ${className}`} />
     </picture>
   );
 }

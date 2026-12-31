@@ -10,6 +10,7 @@ import { Contact } from './channels';
 import { Field } from './form';
 import { Glyph } from './glyphs';
 import { Arrow, siteButton } from './parts';
+import { Img } from './img';
 
 type Of<K extends Step['kind']> = Extract<Step, { kind: K }>;
 const PILL = 'min-h-12 rounded-full border border-line-strong bg-white px-5 py-2.5 text-left font-medium text-ink transition-colors duration-200 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white';
@@ -186,7 +187,7 @@ function Shot({ step: { shot, notes } }: { step: Of<'page'> }) {
   return (
     <div className="grid items-center gap-x-10 gap-y-6 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
       <div className="guide-shot" style={{ aspectRatio: `390 / ${alto}`, '--ratio': 390 / alto } as CSSProperties}>
-        <img src={`/guias/${shot}.jpg`} alt="" className="size-full" />
+        <Img src={`/guias/${shot}.jpg`} alt="" className="size-full" />
         {marcas.map(([x, y, w, h], i) => <button key={i} type="button" aria-pressed={i === at} aria-label={notes[i]![0]} onClick={() => setAt(i)} className="guide-mark" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}><b>{i + 1}</b></button>)}
       </div>
       <Answer on={at}>

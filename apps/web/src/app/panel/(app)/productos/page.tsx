@@ -1,12 +1,12 @@
 'use client';
 import { IconCheck, IconListCheck, IconPhotoPlus, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ISSUES, PRODUCT_STATUS, SORTS, STATUSES } from '@/components/labels';
 import { More } from '@/components/more';
 import { Faces } from '@/components/together';
 import { Picker } from '@/components/picker';
-import { Button, Empty, Failed, LinkButton, Search, Skeleton, cx } from '@/components/ui';
+import { Button, Empty, Failed, LinkButton, FAR, Search, Skeleton, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
 import { count, plural, priceRange } from '@/lib/format';
@@ -20,8 +20,8 @@ import type { ProductRow } from '@/lib/types';
 
 const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
 const LINE = 'h-9 px-2.5 text-text hover:bg-canvas aria-pressed:bg-ink aria-pressed:px-3.5 aria-pressed:text-sheet';
-/** Dónde iba el catálogo al abrir un producto, para volver al mismo punto. */
-let left = { search: '', y: 0 };
+/** Qué producto se abrió y a qué altura estaba, para volver al mismo punto. No sirve cuánto se había bajado: lo que no está a la vista no tiene su alto real. */
+let left = { search: '', id: '', top: 0 };
 
 export default function Products() {
   const [, set] = useUrlState();
@@ -33,9 +33,15 @@ export default function Products() {
   const key = JSON.stringify(filters), ready = items.length > 0;
   // Nunca se edita en lote algo que ya no está a la vista
   useEffect(() => setSelected(new Set()), [key]);
-  useLayoutEffect(() => { if (ready && left.y && left.search === window.location.search) window.scrollTo(0, left.y); left = { search: '', y: 0 }; }, [ready]);
+  useLayoutEffect(() => {
+    const { search, id, top } = left, back = () => { const tile = document.getElementById(id); if (tile) window.scrollBy(0, tile.getBoundingClientRect().top - top); };
+    left = { search: '', id: '', top: 0 };
+    if (!ready || !id || search !== window.location.search) return;
+    // Otra vez cuando los de alrededor ya tomaron su alto
+    back(); requestAnimationFrame(() => requestAnimationFrame(back));
+  }, [ready]);
 
-  const toggle = (id: string) => setSelected((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
+  const toggle = useCallback((id: string) => setSelected((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; }), []);
   const stop = () => { setPicking(false); setSelected(new Set()); };
   const filtered = Boolean(filters.q || filters.category || filters.issue);
   const clear = () => set({ q: '', categoria: '', falta: '', orden: '', estado: '' });
@@ -70,7 +76,7 @@ export default function Products() {
           <div role="status" aria-label="Cargando" className={GRID}>{Array.from({ length: 12 }, (_, i) => <div key={i}><Skeleton className="aspect-square rounded-xl" /><Skeleton className="mt-3 h-4 w-4/5" /><Skeleton className="mt-2 h-4 w-1/2" /></div>)}</div>
         ) : ready ? (
           <ul className={cx(GRID, 'transition-opacity duration-150', isPlaceholderData && 'opacity-60')}>
-            {items.map((p) => <Tile key={p.id} product={p} href={href(p.id)} picking={picking} chosen={selected.has(p.id)} onToggle={() => toggle(p.id)} />)}
+            {items.map((p) => <Tile key={p.id} product={p} href={href(p.id)} picking={picking} chosen={selected.has(p.id)} onToggle={toggle} />)}
           </ul>
         ) : filters.status === 'DRAFT' && !filtered ? <Empty title="No hay borradores" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo que guardes sin publicar aparecerá aquí.</Empty>
           : filters.issue === 'no_review' && !filters.q && !filters.status ? <Empty title="Ya están todos revisados" action={<LinkButton href="/panel/productos">Ver todo el catálogo</LinkButton>}>Lo nuevo que se cree o se suba volverá a aparecer aquí.</Empty>
@@ -117,7 +123,8 @@ function Lines({ value, onChange }: { value: string; onChange: (slug: string) =>
   );
 }
 
-function Tile({ product: p, href, picking, chosen, onToggle }: { product: ProductRow; href: string; picking: boolean; chosen: boolean; onToggle: () => void }) {
+/** Con `memo`: marcar uno no vuelve a calcular los miles que ya se cargaron. */
+const Tile = memo(function Tile({ product: p, href, picking, chosen, onToggle }: { product: ProductRow; href: string; picking: boolean; chosen: boolean; onToggle: (id: string) => void }) {
   const [broken, setBroken] = useState(false);
   const { title, detail } = productName(p.name), there = useThere(`/panel/productos/${p.id}`);
   const src = p.imageUrls[0];
@@ -136,14 +143,14 @@ function Tile({ product: p, href, picking, chosen, onToggle }: { product: Produc
       <span className="tnum mt-0.5 flex flex-wrap gap-x-2"><span className={p.minPrice === null ? 'text-muted' : 'text-ink'}>{priceRange(p.minPrice, p.maxPrice)}</span>{p.variantCount > 1 ? <span className="text-muted">{p.variantCount} opciones</span> : null}{p.reviewedAt ? <span title={`Revisado por ${p.reviewedBy}`} className="ml-auto text-ok"><IconCheck size={17} aria-hidden /><span className="sr-only">Revisado</span></span> : null}</span>
     </>
   );
-  const look = 'group block w-full rounded-xl text-left';
   return (
-    <li className="min-w-0">
-      {picking ? <button type="button" role="checkbox" aria-checked={chosen} aria-label={`Seleccionar ${p.name}`} onClick={onToggle} className={look}>{body}</button>
-        : <Link href={href} title={p.name} aria-label={`Editar ${p.name}`} onClick={() => { left = { search: window.location.search, y: window.scrollY }; }} className={look}>{body}</Link>}
+    <li id={p.id} className={cx('group relative min-w-0 [contain-intrinsic-height:auto_17rem]', FAR)}>
+      <Link href={href} title={p.name} aria-label={`Editar ${p.name}`} inert={picking} onClick={(e) => { left = { search: window.location.search, id: p.id, top: e.currentTarget.parentElement!.getBoundingClientRect().top }; }} className="block w-full rounded-xl text-left">{body}</Link>
+      {/* Encima, y no en vez del enlace: así entrar y salir de la selección no vuelve a armar cada producto */}
+      {picking ? <button type="button" role="checkbox" aria-checked={chosen} aria-label={`Seleccionar ${p.name}`} onClick={() => onToggle(p.id)} className="absolute inset-0 rounded-xl" /> : null}
     </li>
   );
-}
+});
 
 function Bulk({ ids, shown, total, all, none, done }: { ids: string[]; shown: number; total: number; all: () => void; none: () => void; done: () => void }) {
   const [percent, setPercent] = useState('');

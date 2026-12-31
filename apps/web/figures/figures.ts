@@ -303,6 +303,9 @@ const group = (faces: Face[], id = '', mark = '') => `<g${id && ` id="${id}"`} s
 const svg = (drawing: Drawing) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">${Array.isArray(drawing) ? group(drawing)
   : Object.entries(drawing).map(([id, { faces, lit, mark }]) => (faces ? group(faces, id, mark) : '') + (lit ? `<defs>${group(lit, `${id}-lit`, mark)}</defs>` : '')).join('')}</svg>\n`;
 export const FIGURES = Object.fromEntries(ALL.map(([name, drawing]) => [name, svg(drawing)])) as Record<Piece, string>;
+/** Las partes de todas las que se mueven, en un solo archivo: para el navegador cada archivo es como abrir otra página, y una lista de secciones pedía treinta. */
+export const SHEET = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${ALL.flatMap(([name, drawing]) => (Array.isArray(drawing) ? []
+  : Object.entries(drawing).map(([id, { faces, lit, mark }]) => (faces ? group(faces, `${name}-${id}`, mark) : '') + (lit ? group(lit, `${name}-${id}-lit`, mark) : '')))).join('')}</defs></svg>\n`;
 /** Cómo se mueve cada parte de las que van por partes. Los trazos se quedan en el archivo. */
 export const PARTS: Partial<Record<Piece, { id: string; to: [number, number, number?, number?]; step: number; faces: boolean; lit: boolean }[]>> = Object.fromEntries(ALL.flatMap(([name, drawing]) => (Array.isArray(drawing) ? []
   : [[name, Object.entries(drawing).map(([id, { faces, lit, to = [0, 0], step = 0 }]) => ({ id, to, step, faces: !!faces, lit: !!lit }))]])));

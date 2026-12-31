@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { isVideoId, JOIN_QUESTIONS } from './navegador.js';
 import { transcriptLines, transcriptText, type TranscriptLine } from './transcript.js';
 
+export * from './navegador.js';
 export * from './transcript.js';
 export { imageWidths, ownImage, type OwnImage } from './images.js';
 
@@ -214,8 +216,7 @@ export interface CourseStats { people: number; finished: number; recent: number;
 export interface TrainingStats { people: number; courses: Record<string, CourseStats> }
 /** Por pregunta: cuántas personas eligieron cada valor, o lo último que escribieron. */
 export interface SurveyResults { total: number; questions: Record<string, { counts: Record<string, number>; texts: { text: string; at: string }[]; written: number }> }
-/** Bunny Stream identifica sus videos con un UUID; YouTube, con 11 caracteres. */
-export const VideoId = z.union([z.uuid(), z.string().regex(/^[\w-]{11}$/)]);
+export const VideoId = z.string().refine(isVideoId, 'Ese video no existe');
 /** Una lección con video es un video; sin él, es una guía: un PDF, un texto o ambos. */
 export type LessonKind = 'video' | 'guide';
 export interface LessonCard { id: string; title: string; summary: string | null; kind: LessonKind; durationSeconds: number; thumbUrl: string | null; hasDocument: boolean; /** Su guía interactiva, si lleva una (`apps/web/src/guides`). */ guide: string | null }
@@ -277,15 +278,6 @@ export const ReferralPatch = z.object({ status: ReferralStatus });
 export interface ReferralReceipt { code: string; already: boolean; message: string }
 
 // ---------- Aspirantes ----------
-/**
- * Lo que se pregunta al unirse: tres cosas de los videos de la capacitación inicial, de un toque. Son las que más enredos evitan al vender.
- * `right` es la correcta y `why` lo que se explica al responder, se acierte o no. Fallar no impide registrarse: queda anotado y el dueño lo ve.
- */
-export const JOIN_QUESTIONS = [
-  { id: 'ganancia', text: 'Vendes una cuenta de streaming. ¿De dónde sale tu ganancia?', options: ['De lo que cobro de más', 'De la comisión del viernes', 'De un sueldo fijo'], right: 0, why: 'En servicios digitales cobras tú primero: te quedas con la diferencia y nos envías el valor base.' },
-  { id: 'pago', text: 'Vendes un plan de internet. ¿Cuándo te pagamos la comisión?', options: ['El mismo día', 'El viernes de la semana siguiente', 'A fin de mes'], right: 1, why: 'Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.' },
-  { id: 'credito', text: 'Tu cliente quiere un crédito. ¿Qué le cobras por adelantado?', options: ['El estudio', 'Un porcentaje', 'Nada'], right: 2, why: 'Nunca se cobra nada por adelantado en un crédito: eso es fraude. Tu ganancia es la comisión que te paga ATHENEA+.' },
-] as const;
 const pickOne = (i: 0 | 1 | 2) => z.enum(JOIN_QUESTIONS[i].options, 'Elige una opción');
 /** Después de la capacitación inicial: unas respuestas y sus datos, y ya hace parte de ATHENEA+. `visitor` es el número con el que su navegador la vio. */
 export const ApplicantInput = z.object({
@@ -392,5 +384,3 @@ export type LiveOutput =
   | { t: 'people'; people: LivePeer[] }
   | { t: 'move'; conn: string; spot: Spot | null; touch: boolean }
   | { t: 'changed'; path: string; by: string; conn: string | null };
-/** Con este encabezado, quien guarda no recibe el aviso de su propio cambio. */
-export const LIVE_HEADER = 'x-live';

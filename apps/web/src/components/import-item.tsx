@@ -10,7 +10,7 @@ import { small } from '@/lib/picture';
 import { optionLabel, productName } from '@/lib/product';
 import { Photos } from './photos';
 import { Glyph } from './site/glyphs';
-import { Button, cx } from './ui';
+import { Button, FAR, cx } from './ui';
 import { uploadFile } from './upload';
 
 const leaf = (item: ImportItem) => item.category.at(-1) ?? '';
@@ -46,7 +46,7 @@ export function ImportTile({ item, onOpen, onPhoto, onSkip }: { item: ImportItem
   };
   const tool = 'grid size-9 place-items-center rounded-full bg-sheet text-ink shadow-button transition-opacity duration-150 hover:text-brand focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-10 pointer-fine:opacity-0';
   return (
-    <li className="group relative flex min-w-0" {...drag}>
+    <li className={cx('group relative flex min-w-0 [contain-intrinsic-height:auto_20rem]', FAR)} {...drag}>
       <button type="button" onClick={onOpen} aria-label={`Ver ${item.name}`} className="flex w-full flex-col rounded-xl text-left">
         <span className={cx('relative block aspect-square w-full shrink-0 overflow-hidden rounded-xl bg-canvas transition-shadow duration-150', over ? 'shadow-[0_0_0_3px_var(--color-brand)]' : 'group-hover:shadow-[0_0_0_2px_var(--color-ink)]')}>
           <Face item={item} size={320} />

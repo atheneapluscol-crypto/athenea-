@@ -1,4 +1,4 @@
-import { LIVE_HEADER } from '@athenea/contracts';
+import { LIVE_HEADER } from '@athenea/contracts/navegador';
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly issues: { path: string; message: string }[] = []) { super(message); }

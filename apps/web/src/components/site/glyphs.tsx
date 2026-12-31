@@ -1,4 +1,5 @@
 import type { Piece } from '../../../figures/figures';
+import { Img } from './img';
 
 export type { Piece };
 
@@ -28,9 +29,10 @@ export const pieceOf = (name: string, other: Piece = 'star'): Piece => {
 };
 
 /** El número cambia si cambia el archivo: quien ya lo tenía guardado recibe el nuevo. */
-export const figureUrl = (piece: Piece) => `/figuras/${piece}.svg?2`;
+export const figureUrl = (piece: Piece | 'partes') => `/figuras/${piece}.svg?2`;
 /** Una figura del sitio. Es un archivo aparte: el navegador lo guarda, y la página no la repite dibujada cada vez.
  * `eager`: a la vista al abrir, y entonces llega junto con la página que se adelanta. */
-export const Glyph = ({ name = '', piece, className, eager }: { name?: string; piece?: Piece; className?: string; eager?: boolean }) => (
-  <img src={figureUrl(piece ?? pieceOf(name))} alt="" width={200} height={200} loading={eager ? 'eager' : 'lazy'} decoding="async" className={`max-w-none ${className ?? ''}`} />
-);
+export function Glyph({ name = '', piece, className, eager }: { name?: string; piece?: Piece; className?: string; eager?: boolean }) {
+  const Tag = eager ? Img : 'img';
+  return <Tag src={figureUrl(piece ?? pieceOf(name))} alt="" width={200} height={200} loading={eager ? 'eager' : 'lazy'} decoding="async" className={`max-w-none ${className ?? ''}`} />;
+}

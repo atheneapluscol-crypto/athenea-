@@ -1,15 +1,16 @@
 /** Las cuentas de las guías interactivas, aparte de lo que se ve. */
 import type { Blank, Guide, Step } from '@/guides';
+import { later } from './copy';
 
 const DAY = 86_400_000;
-const bogota = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' });
-const spoken = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const bogota = later(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }));
+const spoken = later(() => new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }));
 /** "viernes 8 de enero", sin la coma que le pone el navegador. */
-export const dayName = (day: Date) => spoken.format(day).replace(',', '');
+export const dayName = (day: Date) => spoken().format(day).replace(',', '');
 
 /** Los 14 días de esta semana y la próxima, desde el lunes, en hora de Colombia. `today`: cuál es hoy. */
 export function twoWeeks(now: Date): { days: Date[]; today: number } {
-  const today = new Date(`${bogota.format(now)}T00:00:00Z`), at = (today.getUTCDay() + 6) % 7;
+  const today = new Date(`${bogota().format(now)}T00:00:00Z`), at = (today.getUTCDay() + 6) % 7;
   return { days: Array.from({ length: 14 }, (_, i) => new Date(today.getTime() + (i - at) * DAY)), today: at };
 }
 /** Lo que se factura de lunes a domingo se paga el viernes de la semana siguiente. */

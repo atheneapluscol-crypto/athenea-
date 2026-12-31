@@ -34,4 +34,4 @@ export function byApp(channels: Channel[]): { app: App; name: string; channels: 
 }
 
 /** "WhatsApp, Telegram o Discord": por donde ya se puede escribir. */
-export const appNames = (channels: Channel[]) => new Intl.ListFormat('es', { type: 'disjunction' }).format(byApp(channels.filter((c) => !isSoon(c))).map((g) => g.name));
+export const appNames = (channels: Channel[]) => byApp(channels.filter((c) => !isSoon(c))).map((g) => g.name).join(', ').replace(/, (?=[^,]*$)/, ' o ');

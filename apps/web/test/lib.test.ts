@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, cop, pastDay, parseCop, plural, priceRange } from '../src/lib/format';
+import { ago, cop, count, pastDay, parseCop, plural, priceRange } from '../src/lib/format';
 import { descendants, flatten } from '../src/lib/tree';
 import type { Category } from '../src/lib/types';
 
@@ -7,6 +7,9 @@ const cat = (id: string, parentId: string | null, products: number): Category =>
 
 it('precios: ida y vuelta, y vacío es "Consultar"', () => {
   expect(parseCop(cop(1_234_567))).toBe(1_234_567);
+  // Lo mismo que escribe el formateador de Colombia, sin cargarlo
+  const real = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+  for (const n of [0, 7, 999, 1000, 9999, 10_000, 123_456, 1_234_567, 100_000_000, -5000, 1500.6]) expect(count(n)).toBe(real.format(n));
   expect([parseCop(''), parseCop('$ '), parseCop('0')]).toEqual([null, null, 0]);
   expect([priceRange(null, null), priceRange(8000, 8000), priceRange(8000, 15000)]).toEqual(['Consultar', '$\u00a08.000', '$\u00a08.000 a $\u00a015.000']);
 });

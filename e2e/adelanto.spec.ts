@@ -33,13 +33,32 @@ test('las listas que alguien tiene a la vista ya llegaron: abren aunque se corte
     await page.context().setOffline(true);
     await link.click();
     await expect(page).toHaveURL(`${SITIO}${href}`);
-    const products = page.locator('#contenido li a[href^="/producto/"]'), photos = products.locator('img:not([src^="/figuras/"])');
+    const products = page.locator('#contenido li a[href^="/producto/"]');
     await expect(products.first()).toBeVisible();
-    for (let i = 0; i < Math.min(4, await photos.count()); i++) {
-      await expect(photos.nth(i)).toHaveAttribute('style', /data:image\/webp/);
+    // Se adelantan las de los primeros productos, y alguno puede no tener foto
+    for (let i = 0; i < Math.min(4, await products.count()); i++) {
+      const photo = products.nth(i).locator('img:not([src^="/figuras/"])');
+      if (!await photo.count()) continue;
+      await expect(photo).toHaveAttribute('style', /data:image\/webp/);
       // En celular, las de una categoría se piden al abrirla: gastar datos por si acaso no
-      if (!isMobile || to === '/catalogo') await expect.poll(() => photos.nth(i).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      if (!isMobile || to === '/catalogo') await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     }
     await page.context().setOffline(false);
   }
+});
+
+test('en computador se pasa de página sin fotos de la transición, que demoran el cambio; en celular sí se anima', async ({ page, isMobile }) => {
+  await page.addInitScript(() => {
+    const real = document.startViewTransition?.bind(document), seen = window as unknown as { moves: number };
+    seen.moves = 0;
+    if (real) document.startViewTransition = ((...args: Parameters<typeof real>) => { seen.moves++; return real(...args); }) as typeof document.startViewTransition;
+  });
+  await page.goto(`${SITIO}/referidos`);
+  await page.waitForLoadState('networkidle');
+  for (const [to, path] of [['/catalogo', /\/catalogo$/], ['/capacitaciones', /\/capacitaciones$/]] as const) {
+    await page.locator(`a[href="${to}"]:visible`).first().click();
+    await expect(page).toHaveURL(path);
+  }
+  const moves = await page.evaluate(() => (window as unknown as { moves: number }).moves);
+  expect(isMobile ? moves > 0 : moves === 0, `${moves} transiciones`).toBe(true);
 });

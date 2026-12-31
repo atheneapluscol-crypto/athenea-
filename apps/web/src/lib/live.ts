@@ -1,8 +1,7 @@
 import type { LiveSession } from '@athenea/contracts';
-import { clock } from './copy';
+import { clock, local } from './copy';
 
-/** Todo va en hora de Colombia, esté donde esté quien mira. Allá no cambia en el año: siempre son cinco horas menos. */
-const OFFSET = 5 * 3_600_000, MINUTE = 60_000, DAY = 86_400_000;
+const MINUTE = 60_000, DAY = 86_400_000;
 /** Desde cuándo se puede entrar. */
 const DOORS = 15 * MINUTE;
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -10,7 +9,6 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 type Timed = Pick<LiveSession, 'startsAt' | 'minutes'>;
-const local = (at: number | string) => new Date(new Date(at).getTime() - OFFSET);
 const start = (s: Timed) => new Date(s.startsAt).getTime();
 const end = (s: Timed) => start(s) + s.minutes * MINUTE;
 

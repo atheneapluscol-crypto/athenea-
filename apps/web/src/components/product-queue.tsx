@@ -12,7 +12,7 @@ import { ISSUES, STATUSES } from './labels';
 import { More } from './more';
 import { Picker } from './picker';
 import { Faces } from './together';
-import { Failed, Search, Skeleton, Thumb, cx } from './ui';
+import { FAR, Failed, Search, Skeleton, Thumb, cx } from './ui';
 
 /** La lista al lado de la ficha: se pasa de un producto a otro sin salir. */
 export function ProductQueue({ current }: { current: string }) {
@@ -36,7 +36,7 @@ export function ProductQueue({ current }: { current: string }) {
             {items.map((p) => {
               const here = p.id === current, { title, detail } = productName(p.name);
               return (
-                <li key={p.id}>
+                <li key={p.id} className={cx('[contain-intrinsic-height:auto_3.75rem]', FAR)}>
                   <Link ref={here ? active : undefined} href={href(p.id)} aria-current={here ? 'true' : undefined} title={p.name} className={cx('flex scroll-my-2 items-center gap-3 rounded-xl p-2 -outline-offset-2 transition-colors duration-150', here ? 'bg-brand-wash' : 'hover:bg-canvas')}>
                     <Thumb src={p.imageUrls[0]} className="size-11" />
                     <span className="min-w-0 flex-1">

@@ -6,6 +6,8 @@ import { count } from '@/lib/format';
 import { small } from '@/lib/picture';
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
+/** Para cada pieza de una lista que puede crecer a miles: lo que no está a la vista no se dibuja ni se mide. Va con el alto que se le calcula mientras tanto. El margen deja ver los bordes que se salen. */
+export const FAR = '[content-visibility:auto] [overflow-clip-margin:0.5rem]';
 
 const BUTTON = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap select-none transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 const VARIANTS = {
