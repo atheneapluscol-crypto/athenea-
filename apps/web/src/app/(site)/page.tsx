@@ -19,7 +19,7 @@ import { courseMeta, joining, optional } from '@/lib/training';
 // Se sirve ya hecha. Si el dueño guarda algo, la API avisa y se rehace al instante; si no, cada seis horas. Igual en todas las páginas
 export const revalidate = 21600;
 export const metadata: Metadata = {
-  title: { absolute: 'ATHENEA+ Distribuidores' }, alternates: { canonical: '/' },
+  title: { absolute: 'ATHENEA' }, alternates: { canonical: '/' },
   description: 'Telecomunicaciones, servicios digitales, financieros, juegos, turismo y tienda para quienes venden. Consulta por chat y capacítate gratis.',
 };
 
