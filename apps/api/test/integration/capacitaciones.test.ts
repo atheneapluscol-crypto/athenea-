@@ -141,9 +141,11 @@ it('la capacitación inicial es una sola: marcar otra le quita el puesto a la an
   // Guardar sin decirlo la deja como estaba
   await set(two.id, {});
   expect(await now()).toEqual([two.id]);
-  const both = await Promise.all([set(one.id, { initial: true }), set(two.id, { initial: true }), add('Tres', true)]);
-  expect(both.every((r) => !('status' in r) || r.status < 500)).toBe(true);
-  expect(await h.db.course.count({ where: { initial: true } })).toBe(1);
+  for (let round = 0; round < 15; round++) {
+    const both = await Promise.all([one, two, one, two].map((c) => set(c.id, { initial: true })));
+    expect(both.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(await h.db.course.count({ where: { initial: true } })).toBe(1);
+  }
   await set((await now())[0], { initial: false });
   expect(await now()).toEqual([]);
 });

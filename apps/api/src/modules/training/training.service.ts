@@ -96,7 +96,12 @@ export class TrainingService {
   /** La inicial es una sola: al marcar otra, la de antes pasa a ser opcional. */
   private onlyInitial<T>(initial: boolean | undefined, save: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     if (!initial) return save(this.db);
-    return this.db.$transaction(async (tx) => { await tx.course.updateMany({ where: { initial: true }, data: { initial: false } }); return save(tx); });
+    return this.db.$transaction(async (tx) => {
+      // De a una: a la vez, cada una espera la capacitación que tiene la otra y la base corta a una de las dos
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(4204)`;
+      await tx.course.updateMany({ where: { initial: true }, data: { initial: false } });
+      return save(tx);
+    });
   }
 
   private async write<T>(operation: Promise<T>): Promise<T> {
