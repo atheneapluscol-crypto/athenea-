@@ -44,7 +44,8 @@ export default async function Home() {
   const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: opening(c) ? 'Subiendo productos' : plural(c.productCount, 'opción', 'opciones'),
-    inside: c.children.map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
+    // Si ya hay qué vender, se nombran las secciones que lo tienen; si no, todas las que vienen
+    inside: c.children.filter((child) => child.productCount || !c.productCount).map((child) => ({ slug: child.slug, name: sentenceCase(child.name) })),
   }));
 
   const invite = (
@@ -84,8 +85,8 @@ export default async function Home() {
     <>
       <Hero hero={hero} lines={lines} />
 
-      {/* Pegada a la portada, que sigue de largo en ella. Siempre está, haya o no capacitación publicada; a quien ya se registró se le quita antes de que se alcance a ver */}
-      <div className="newcomers">{invite}</div>
+      {/* Pegada a la portada, que sigue de largo en ella. Siempre está, haya o no capacitación publicada y también para quien ya se registró: hay quien registra gente en persona, desde su propio celular */}
+      {invite}
 
       {hero.bannerUrl ? (
         <Wrap className="pt-10 md:pt-16">

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { merge, rebase, type Sheet } from '../src/lib/merge';
 import type { Variant } from '../src/lib/variants';
 
-const option = (key: string, label: string, price: number | null = 10_000, available = true): Variant => ({ key, raw: label, label, price, available });
+const option = (key: string, label: string, price: number | null = 10_000, available = true): Variant => ({ key, raw: label, label, price, available, sku: '', supplier: '', warehouse: '' });
 const base: Sheet = { name: 'NETFLIX', description: 'Una pantalla', categoryId: 'c1', optionName: 'Duración', formUrl: '', sku: '', status: 'ACTIVE', position: 0, imageUrls: ['/a.webp'], variants: [option('v1', '30 días'), option('v2', '60 días', 20_000)] };
 const change = (over: Partial<Sheet>): Sheet => ({ ...structuredClone(base), ...over });
 const labels = (form: Sheet) => form.variants.map((v) => v.label);
@@ -53,7 +53,7 @@ describe('dos personas en las opciones', () => {
     expect(labels(merge(base, change({ variants: [base.variants[0]!, option('v2', '60 días', 1)] }), change({ variants: [base.variants[0]!] })).form)).toEqual(['30 días', '60 días']);
   });
   it('las dos agregaron la misma: queda una sola', () => {
-    const { form, clashes } = merge(base, change({ variants: [...base.variants, { key: 'nueva', label: '90 días', price: 30_000, available: true }] }), change({ variants: [...base.variants, option('v3', '90 DIAS', 30_000)] }));
+    const { form, clashes } = merge(base, change({ variants: [...base.variants, { ...option('nueva', '90 días', 30_000), raw: undefined }] }), change({ variants: [...base.variants, option('v3', '90 DIAS', 30_000)] }));
     expect(clashes).toEqual([]);
     expect(form.variants.map((v) => v.key)).toEqual(['v1', 'v2', 'v3']);
   });

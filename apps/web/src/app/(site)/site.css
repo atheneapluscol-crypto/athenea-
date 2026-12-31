@@ -233,8 +233,9 @@ body:has(.reader[open]) { overflow: hidden; }
 .survey-step { animation: receipt 320ms var(--ease-out); }
 @keyframes receipt { from { opacity: 0; transform: translateY(12px); } }
 
-/* Lo de quien apenas llega y lo de quien ya hace parte (`MemberMark`) */
-[data-member] .newcomers, html:not([data-member]) .members { display: none; }
+/* Lo de quien ya hace parte (`MemberMark`), y lo que cambia para él: no se ve hasta saberlo */
+html:not([data-member]) .members { display: none; }
+[data-member] .undecided { visibility: hidden; }
 
 /* Centro de gestiones: un solo tablero partido en casillas, que se encienden al señalarlas */
 .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1px; overflow: hidden; border-radius: 1.5rem; background: var(--color-ice); }

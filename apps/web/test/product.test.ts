@@ -19,6 +19,9 @@ describe('nombres del catálogo', () => {
   it('respeta lo que el dueño escribió con minúsculas', () => {
     expect(productName('Televisor Samsung 55 QLED').full).toBe('Televisor Samsung 55 QLED');
   });
+  it('los de un proveedor empiezan en mayúscula y sin emojis; lo que ya está bien no se toca', () => {
+    expect(['combo cepillo 5 en 1⚡', '⚡ Vibrador 😈 recargable', 'iPhone 15 funda', 'e.l.f. brillo', 'x6 vasos', '⚡'].map((n) => productName(n).full)).toEqual(['Combo cepillo 5 en 1', 'Vibrador recargable', 'iPhone 15 funda', 'E.l.f. brillo', 'x6 vasos', '⚡']);
+  });
 });
 
 describe('plazos y opciones', () => {

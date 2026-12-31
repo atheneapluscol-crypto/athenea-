@@ -4,6 +4,8 @@ export type { Piece };
 
 const NAMES: [RegExp, Piece][] = [
   // Las secciones de Tienda: cada una con lo que vende
+  [/cocina/, 'pot'], [/mascota/, 'paw'], [/navid/, 'tree'], [/^hogar$/, 'sofa'], [/juguet/, 'blocks'], [/libro/, 'book'], [/pinat|regalo|fiesta/, 'gift'], [/^sex/, 'flame'], [/natural|bienestar/, 'leaf'], [/salud/, 'health'], [/defensa/, 'shield'], [/camping/, 'tent'],
+  [/halloween/, 'pumpkin'], [/vehiculo|^auto|carro|moto\b/, 'car'], [/bisuter|joya/, 'gem'], [/tecnolog/, 'laptop'], [/^otros?$/, 'parcel'],
   [/celular/, 'phone'], [/comput|portatil/, 'laptop'], [/^tv\b/, 'screen'], [/audio|sonido/, 'speaker'], [/foto|camara/, 'camera'], [/hogar inteligente|domotica/, 'home'],
   [/ilumina|bombill/, 'bulb'], [/electrodom/, 'washer'], [/hogar y cuidado|limpieza|aseo/, 'spray'], [/herramient|repuesto/, 'gear'], [/movilidad|deporte|bicicleta/, 'bike'], [/hogar y viaj|maleta/, 'suitcase'],
   [/^bold$|datafono/, 'reader'], [/^conectividad$/, 'signal'],

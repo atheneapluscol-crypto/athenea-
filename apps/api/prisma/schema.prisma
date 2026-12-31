@@ -118,6 +118,8 @@ model Product {
   maxPrice     Int?          @map("max_price")
   variantCount Int           @default(0) @map("variant_count")
   searchText   String        @map("search_text")
+  /// Con lo que se busca solo en el panel: sus SKU, proveedores y bodegas, cada palabra después de un espacio
+  internalText String        @default("") @map("internal_text")
   updatedBy    String?       @map("updated_by")
   reviewedAt   DateTime?     @map("reviewed_at") @db.Timestamptz(3)
   reviewedBy   String?       @map("reviewed_by")
@@ -134,6 +136,7 @@ model Product {
   @@index([status, createdAt, id])
   @@index([status, name, id])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([internalText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("products")
 }
 
@@ -144,6 +147,10 @@ model Variant {
   price      Int?
   available  Boolean     @default(true)
   position   Int         @default(0)
+  /// Quién la ofrece y de dónde sale, en lo de la Tienda. Es interno: la página no lo recibe. Sin `sku`, es el del producto
+  sku        String?
+  supplier   String?
+  warehouse  String?
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]
 
@@ -157,6 +164,8 @@ model ImportJob {
   fileName   String       @map("file_name")
   status     ImportStatus
   payload    Json
+  /// Lo que se le hizo al revisarla, por SKU: { imageUrls?, skipped? }
+  edits      Json         @default("{}")
   summary    Json
   errors     Json
   failure    String?
@@ -339,6 +348,8 @@ model OrderItem {
   variantId    String?  @map("variant_id") @db.Uuid
   productName  String   @map("product_name")
   variantLabel String   @map("variant_label")
+  /// Qué opción era, para quien atiende: su SKU, su proveedor y su bodega el día que la pidieron
+  source       String?
   unitPrice    Int?     @map("unit_price")
   quantity     Int
   order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)

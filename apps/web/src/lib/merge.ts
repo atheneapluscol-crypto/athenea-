@@ -10,8 +10,8 @@ export interface Clash { key: string; label: string; mine: string; theirs: strin
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const FIELDS = { name: 'Nombre', categoryId: 'Categoría', description: 'Descripción', optionName: 'Qué cambia entre las opciones', formUrl: 'Formulario', sku: 'Código (SKU)', status: 'Estado', position: 'Orden', imageUrls: 'Fotos' } as const;
 type Plain = keyof typeof FIELDS;
-const PARTS = { label: 'Nombre', price: 'Precio', available: 'Disponible' } as const;
-const say = { price: (v: Variant) => (v.price === null ? 'Consultar' : `$ ${count(v.price)}`), label: (v: Variant) => v.label, available: (v: Variant) => (v.available ? 'Disponible' : 'Agotado') };
+const PARTS = { label: 'Nombre', price: 'Precio', available: 'Disponible', sku: 'SKU', supplier: 'Proveedor', warehouse: 'Bodega' } as const;
+const say = { price: (v: Variant) => (v.price === null ? 'Consultar' : `$ ${count(v.price)}`), label: (v: Variant) => v.label, available: (v: Variant) => (v.available ? 'Disponible' : 'Agotado'), sku: (v: Variant) => v.sku || 'El del producto', supplier: (v: Variant) => v.supplier || 'Vacío', warehouse: (v: Variant) => v.warehouse || 'Vacía' };
 
 /**
  * `base` es de donde partió quien edita, `mine` lo que lleva y `theirs` lo que otro acaba de guardar.

@@ -16,23 +16,27 @@ import { Sheets } from './pieces';
 import { Prose } from './prose';
 
 const TITLE = 'Únete a ATHENEA+';
+/** Con nombre: a quién acaba de registrar alguien que ya hacía parte. */
+interface Done { name?: string }
 const HEADING = 'font-display text-part text-balance text-ink outline-none';
 
-/** Dos pasos para empezar a vender: ver la capacitación y registrarse. Siempre se llega a la capacitación, también quien ya la vio: al registro se pasa con un botón, o al terminar la última pieza. */
+/** Dos pasos para empezar a vender: ver la capacitación y registrarse. Siempre se llega a la capacitación, también quien ya la vio: al registro se pasa con un botón, o al terminar la última pieza.
+ * En el equipo de quien ya hace parte se llega directo a la hoja, en blanco: con ella registra a la gente que consigue en persona, una detrás de otra. */
 export function Join({ course, privacy }: { course: CourseCard; privacy: string }) {
   const kept = useKept();
-  const [passed, setPassed] = useState(false);
-  useEffect(() => { if (location.hash === '#datos') setPassed(true); }, []);
+  const [at, setAt] = useState<1 | 2>(), [done, setDone] = useState<Done>();
+  useEffect(() => { if (location.hash === '#datos') setAt(2); }, []);
 
-  const member = useMember(), step = member ? 3 : passed ? 2 : 1;
+  const member = useMember(), step = done ? 3 : at ?? (member ? 2 : 1);
+  const another = () => { setDone(undefined); setAt(2); };
   const steps = [
     ['Mira la capacitación', `Es corta y gratis: ${courseMeta(course.lessons)}.`],
     ['Regístrate', 'Tres preguntas de lo que viste y tus datos. Con eso ya haces parte de ATHENEA+.'],
   ] as const;
   const sheet = useRef<HTMLDivElement>(null), before = useRef(step), acted = useRef(false);
   useEffect(() => {
-    // Solo al avanzar con un clic: a quien apenas llega no se le mueve la página
-    if (step > before.current && acted.current) sheet.current?.querySelector<HTMLElement>('h2')?.focus();
+    // Solo al cambiar de paso con un clic: a quien apenas llega no se le mueve la página
+    if (step !== before.current && acted.current) sheet.current?.querySelector<HTMLElement>('h2')?.focus();
     before.current = step;
   }, [step]);
 
@@ -41,14 +45,14 @@ export function Join({ course, privacy }: { course: CourseCard; privacy: string 
       <Wrap className="grid items-start gap-x-16 gap-y-8 pt-8 pb-12 md:pt-14 md:pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="lg:sticky lg:top-28">
           <h1 className={`max-w-[12ch] ${headline(TITLE)}`}>{TITLE}</h1>
-          <p className="mt-4 max-w-[34ch] text-lead text-pretty md:mt-5">Cualquiera puede vender con nosotros, y empezar toma pocos minutos.</p>
+          <p className="mt-4 max-w-[34ch] text-lead text-pretty md:mt-5">{member && !done ? 'Tú ya haces parte. Aquí registras a quien quiera empezar a vender.' : 'Cualquiera puede vender con nosotros, y empezar toma pocos minutos.'}</p>
           <ol aria-label="Pasos" className="mt-12 max-lg:hidden">
             {steps.map(([title, text], i) => (
               <li key={title} aria-current={i + 1 === step ? 'step' : undefined} className="group relative flex gap-5 pb-9 last:pb-0">
                 <span aria-hidden className={`absolute top-8 -bottom-1 left-[13px] w-1.5 bg-[linear-gradient(90deg,#0a8fea_50%,#0766bd_50%)] transition-opacity duration-300 group-last:hidden ${i + 1 < step ? '' : 'opacity-30'}`} />
                 <Glyph piece="gem" className={`relative size-8 shrink-0 transition-[filter] duration-300 ${i + 1 > step ? 'brightness-50 saturate-50' : ''}`} />
                 <div className="pt-0.5">
-                  <h2 className={`flex items-center gap-2 font-display text-item ${i + 1 > step ? 'text-mist' : 'text-white'}`}>{title}{i + 1 < step ? <IconCheck size={20} role="img" aria-label="Listo" className="text-cyan" /> : null}</h2>
+                  <h2 className={`flex items-center gap-2 font-display text-item ${i + 1 > step ? 'text-mist' : 'text-white'}`}>{title}{i + 1 < step && (done || !member) ? <IconCheck size={20} role="img" aria-label="Listo" className="text-cyan" /> : null}</h2>
                   <p className="mt-1.5 max-w-[38ch] text-pretty">{text}</p>
                 </div>
               </li>
@@ -56,15 +60,19 @@ export function Join({ course, privacy }: { course: CourseCard; privacy: string 
           </ol>
         </div>
         <div ref={sheet} onClickCapture={() => { acted.current = true; }} className="min-w-0 rounded-3xl bg-white p-5 text-text sm:p-8 lg:p-10">
-          {step < 3 ? <p className="tnum mb-2 lg:hidden">Paso {step} de {steps.length}</p> : null}
-          {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} done={finished(course, kept)} onPass={() => setPassed(true)} /> : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} onDone={joined} /> : <Welcome />}
+          <div className={member === null ? 'undecided' : undefined}>
+            {step < 3 ? <p className="tnum mb-2 lg:hidden">Paso {step} de {steps.length}</p> : null}
+            {step === 1 ? <Watch course={course} seen={kept?.seen ?? []} done={finished(course, kept)} member={Boolean(member)} onPass={() => setAt(2)} onKnown={() => setDone({})} />
+              : step === 2 ? <Register visitor={kept?.visitor} privacy={privacy} member={Boolean(member)} onWatch={() => setAt(1)} onDone={(name) => { setDone(member ? { name } : {}); joined(); }} />
+                : <Welcome name={done?.name} onAnother={another} />}
+          </div>
         </div>
       </Wrap>
     </div>
   );
 }
 
-function Watch({ course, seen, done, onPass }: { course: CourseCard; seen: string[]; done: boolean; onPass: () => void }) {
+function Watch({ course, seen, done, member, onPass, onKnown }: { course: CourseCard; seen: string[]; done: boolean; member: boolean; onPass: () => void; onKnown: () => void }) {
   const { lessons } = course, next = lessons.find((l) => !seen.includes(l.id)) ?? lessons[0]!;
   return (
     <>
@@ -91,7 +99,7 @@ function Watch({ course, seen, done, onPass }: { course: CourseCard; seen: strin
           </>
         )}
       </div>
-      <div className="mt-8 border-t border-line pt-5"><Already /></div>
+      {member ? null : <div className="mt-8 border-t border-line pt-5"><Already onKnown={onKnown} /></div>}
     </>
   );
 }
@@ -135,7 +143,7 @@ function Question({ q, given, error, onAnswer }: { q: (typeof JOIN_QUESTIONS)[nu
 }
 
 /** Las preguntas y los datos, en una sola hoja y con un solo botón. */
-function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: string; onDone: () => void }) {
+function Register({ visitor, privacy, member, onWatch, onDone }: { visitor?: string; privacy: string; member: boolean; onWatch: () => void; onDone: (name: string) => void }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [form, setForm] = useState(EMPTY);
   const [consent, setConsent] = useState(false);
@@ -148,7 +156,8 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
     const found = check(answers, form, consent);
     if (Object.keys(found).length) return fail(found);
     setErrors({}); setState('sending');
-    try { await api('/applicants', { method: 'POST', body: { ...form, answers, visitor, consent } }); onDone(); }
+    // Lo que se ha visto en este equipo es de quien ya hace parte, no de la persona que registra
+    try { await api('/applicants', { method: 'POST', body: { ...form, answers, visitor: member ? undefined : visitor, consent } }); onDone(form.name.trim()); }
     catch (error) {
       const known = error instanceof ApiError ? error : undefined;
       if (known?.issues.length) { setState('idle'); return fail(Object.fromEntries(known.issues.map((i) => [i.path.replace('answers.', ''), i.path === 'phone' ? 'Revisa este número' : i.message]))); }
@@ -159,22 +168,24 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
   return (
     <>
       <form ref={node} noValidate onSubmit={(e) => void send(e)}>
-        <h2 tabIndex={-1} className={HEADING}>Regístrate</h2>
-        <p className="mt-3 max-w-[52ch] text-lead text-pretty">Primero, tres preguntas de lo que acabas de ver. Si fallas alguna, te la explicamos y sigues.</p>
+        <h2 tabIndex={-1} className={HEADING}>{member ? 'Registra a otra persona' : 'Regístrate'}</h2>
+        <p className="mt-3 max-w-[52ch] text-lead text-pretty">{member ? 'Primero, tres preguntas de la capacitación inicial para quien se registra. Si falla alguna, se la explicamos y sigue.' : 'Primero, tres preguntas de lo que acabas de ver. Si fallas alguna, te la explicamos y sigues.'}</p>
+        {member ? <button type="button" onClick={onWatch} className="mt-2 min-h-11 text-left font-medium text-brand hover:text-ink hover:underline">Ver primero la capacitación</button> : null}
         <div className="mt-7 space-y-8">
           {JOIN_QUESTIONS.map((q) => (
             <Question key={q.id} q={q} given={answers[q.id]} error={errors[q.id]} onAnswer={(o) => { setAnswers({ ...answers, [q.id]: o }); setErrors({ ...errors, [q.id]: undefined }); }} />
           ))}
         </div>
         <div className="mt-9 grid gap-5 border-t border-line pt-8 sm:grid-cols-2">
-          <Field label="Nombre completo" autoComplete="name" maxLength={120} className="sm:col-span-2" {...field('name')} />
-          <Field label="WhatsApp" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="300 123 4567" {...field('phone')} />
+          {/* El navegador llenaría la hoja con los datos del dueño del equipo */}
+          <Field label="Nombre completo" autoComplete={member ? 'off' : 'name'} maxLength={120} className="sm:col-span-2" {...field('name')} />
+          <Field label="WhatsApp" type="tel" inputMode="tel" autoComplete={member ? 'off' : 'tel'} maxLength={24} placeholder="300 123 4567" {...field('phone')} />
           <Field label="Cédula" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="1.234.567.890" {...field('document')} />
         </div>
         <div className="mt-8">
           <Consent checked={consent} error={errors.consent} onChange={setConsent}>Autorizo a ATHENEA+ a guardar y usar mi nombre, mi WhatsApp, mi cédula y mis respuestas para registrarme como distribuidor y contactarme. Leí la <a href="/politica-privacidad" target="_blank" onClick={(e) => { e.preventDefault(); policy.current?.showModal(); }} className="text-brand underline underline-offset-3 hover:text-ink">política de privacidad</a>.</Consent>
-          <p className="mt-3 max-w-[60ch] pl-8 text-sm text-pretty text-muted">Los usamos solo para eso. Puedes pedir que los corrijamos o los borremos cuando quieras.</p>
-          <button type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'mt-7 w-full sm:w-auto')}><IconUserPlus size={20} aria-hidden />{state === 'sending' ? 'Guardando…' : 'Registrarme'}</button>
+          <p className="mt-3 max-w-[60ch] pl-8 text-sm text-pretty text-muted">{member ? 'La autorización la da la persona que se registra. ' : ''}Los usamos solo para eso. Puedes pedir que los corrijamos o los borremos cuando quieras.</p>
+          <button type="submit" disabled={state === 'sending'} aria-busy={state === 'sending'} className={siteButton('ink', 'mt-7 w-full sm:w-auto')}><IconUserPlus size={20} aria-hidden />{state === 'sending' ? 'Guardando…' : member ? 'Registrar' : 'Registrarme'}</button>
           <p role="alert" className="mt-3 text-sm text-bad">{typeof state === 'object' ? state.error : ''}</p>
         </div>
       </form>
@@ -190,18 +201,34 @@ function Register({ visitor, privacy, onDone }: { visitor?: string; privacy: str
   );
 }
 
-const Welcome = () => (
-  <div className="receipt">
-    <h2 tabIndex={-1} className={`max-w-[20ch] ${HEADING}`}>¡Felicidades! Ya eres parte de ATHENEA+</h2>
-    <p className="mt-4 max-w-[48ch] text-lead text-pretty">Ya puedes empezar a vender. Mira lo que tenemos y escríbenos cuando tengas tu primer cliente. ¡Mucha suerte!</p>
-    <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-      <Link href="/catalogo" className={siteButton('ink', 'group')}>Ver catálogo<Arrow /></Link>
-      <Contact message="Hola ATHENEA+, ya me registré para vender." className={siteButton('outline')}>Escríbenos</Contact>
+/** `name`: la persona que se registró en el equipo de otra. Lo suyo se abre en su propio celular, con su cédula. */
+function Welcome({ name, onAnother }: { name?: string; onAnother: () => void }) {
+  const again = <button type="button" onClick={onAnother} className={siteButton(name ? 'ink' : 'outline', 'max-sm:w-full')}><IconUserPlus size={20} aria-hidden />Registrar a otra persona</button>;
+  if (name) return (
+    <div className="receipt">
+      <h2 tabIndex={-1} className={`max-w-[22ch] [overflow-wrap:anywhere] ${HEADING}`}>{name.split(/\s+/)[0]} ya hace parte de ATHENEA+</h2>
+      <p className="mt-4 max-w-[48ch] text-lead text-pretty">Para ver las capacitaciones en su celular, entra a esta página, toca «Ya me registré en otro equipo» y escribe su cédula.</p>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{again}<Link href="/capacitaciones" className={siteButton('outline', 'group')}>Ver capacitaciones<Arrow /></Link></div>
     </div>
-    <div className="mt-10 border-t border-line pt-7">
-      <h3 className="font-display text-item text-ink">Ya tienes abiertas las capacitaciones</h3>
-      <p className="mt-1.5 max-w-[48ch] text-pretty">Ahí queda la que acabas de ver, y las que vayamos publicando para vender más y conseguir clientes. Son opcionales.</p>
-      <Link href="/capacitaciones" className={siteButton('outline', 'group mt-5 max-sm:w-full')}>Ver capacitaciones<Arrow /></Link>
+  );
+  return (
+    <div className="receipt">
+      <h2 tabIndex={-1} className={`max-w-[20ch] ${HEADING}`}>¡Felicidades! Ya eres parte de ATHENEA+</h2>
+      <p className="mt-4 max-w-[48ch] text-lead text-pretty">Ya puedes empezar a vender. Mira lo que tenemos y escríbenos cuando tengas tu primer cliente. ¡Mucha suerte!</p>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <Link href="/catalogo" className={siteButton('ink', 'group')}>Ver catálogo<Arrow /></Link>
+        <Contact message="Hola ATHENEA+, ya me registré para vender." className={siteButton('outline')}>Escríbenos</Contact>
+      </div>
+      <div className="mt-10 border-t border-line pt-7">
+        <h3 className="font-display text-item text-ink">Ya tienes abiertas las capacitaciones</h3>
+        <p className="mt-1.5 max-w-[48ch] text-pretty">Ahí queda la que acabas de ver, y las que vayamos publicando para vender más y conseguir clientes. Son opcionales.</p>
+        <Link href="/capacitaciones" className={siteButton('outline', 'group mt-5 max-sm:w-full')}>Ver capacitaciones<Arrow /></Link>
+      </div>
+      <div className="mt-8 border-t border-line pt-7">
+        <h3 className="font-display text-item text-ink">¿Alguien más quiere empezar?</h3>
+        <p className="mt-1.5 mb-5 max-w-[48ch] text-pretty">Puedes registrar a más personas desde este mismo equipo.</p>
+        {again}
+      </div>
     </div>
-  </div>
-);
+  );
+}

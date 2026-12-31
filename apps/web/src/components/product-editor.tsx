@@ -18,7 +18,7 @@ import { useMe } from '@/lib/taste';
 import { useTaken, useThere } from '@/lib/together';
 import { flatten } from '@/lib/tree';
 import type { PStatus, ProductFull } from '@/lib/types';
-import { fromSaved, newVariant, toSaved, type Variant } from '@/lib/variants';
+import { fromSaved, isSingle, newVariant, toSaved, type Variant } from '@/lib/variants';
 import { PRODUCT_STATUS } from './labels';
 import { Picker } from './picker';
 import { LeaveDialog, useSubmitKey } from './leave';
@@ -68,6 +68,7 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
   const [uploading, setUploading] = useState(false);
   const goOn = useUnsavedGuard(dirty, setLeaving);
   const patch = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
+  const inside = (at: number, change: Partial<Variant>) => setForm((f) => ({ ...f, variants: f.variants.map((v, i) => (i === at ? { ...v, ...change } : v)) }));
 
   // Sin revisar, sin foto, sin precio y los borradores son colas: al resolver uno se pasa al siguiente
   const draft = saved.status === 'DRAFT';
@@ -192,7 +193,13 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
           <Field label="Formulario" error={errors.formUrl} hint="Para planes de telefonía, bancos y trámites. En la página sale como un botón, en lugar de la cantidad.">{(p) => <Input {...p} type="url" inputMode="url" value={form.formUrl} maxLength={2000} placeholder="https://docs.google.com/forms/…" onChange={(e) => patch({ formUrl: e.target.value })} />}</Field>
           <Description key={round} value={form.description} error={errors.description} onChange={(description) => patch({ description })} />
           <div className="border-t border-line pt-5">
-            <Field label="Código (SKU)" error={errors.sku} hint={id ? 'La carga masiva reconoce el producto por este código. Si lo cambias, creará otro.' : 'Si lo dejas vacío, se crea solo.'} className="max-w-96">{(p) => <Input {...p} value={form.sku} maxLength={80} onChange={(e) => patch({ sku: e.target.value })} />}</Field>
+            <h2 className="text-base">Datos internos</h2><p className="mt-0.5 text-muted">Solo se ven aquí. En la página no salen.</p>
+            <div className={cx('mt-4 grid items-start gap-4', isSingle(form.variants) && '@lg:grid-cols-3')}>
+              <Field label="Código (SKU)" error={errors.sku} hint={id ? 'La carga masiva reconoce el producto por este código. Si lo cambias, creará otro.' : 'Si lo dejas vacío, se crea solo.'}>{(p) => <Input {...p} value={form.sku} maxLength={80} onChange={(e) => patch({ sku: e.target.value })} />}</Field>
+              {isSingle(form.variants) ? <><Field label="Proveedor" error={errors['variants.0.supplier']}>{(p) => <Input {...p} value={form.variants[0]!.supplier} maxLength={80} onChange={(e) => inside(0, { supplier: e.target.value })} />}</Field>
+                <Field label="Bodega" error={errors['variants.0.warehouse']}>{(p) => <Input {...p} value={form.variants[0]!.warehouse} maxLength={160} onChange={(e) => inside(0, { warehouse: e.target.value })} />}</Field></> : null}
+            </div>
+            {!isSingle(form.variants) && form.variants.some((v) => v.sku || v.supplier || v.warehouse) ? <Offers variants={form.variants} own={form.sku} errors={errors} onChange={inside} /> : null}
             {id ? <div className="mt-5 -ml-3 flex flex-wrap gap-1">
               {saved.status === 'ARCHIVED' ? null : <Button variant="ghost" onClick={() => submit('ARCHIVED')}><IconArchive size={16} aria-hidden />Archivar</Button>}
               <Button variant="ghost" className="hover:text-bad" onClick={() => setDeleting(true)}><IconTrash size={16} aria-hidden />Eliminar producto</Button>
@@ -216,6 +223,22 @@ function Editor({ product, latest = product, gone = false }: { product?: Product
       <LeaveDialog to={leaving} busy={save.isPending || uploading} name={saved.name || 'Este producto'} onStay={() => setLeaving(undefined)} onDiscard={(to) => { setLeaving(undefined); setForm(saved); goOn(to); }} onSave={(to) => { setLeaving(undefined); submit(form.status, to); }} />
       <Confirm open={deleting} title={`¿Eliminar ${saved.name}?`} action="Eliminar" loading={remove.isPending} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate(undefined)}>Desaparece de la página y no se puede recuperar. Si solo quieres dejar de venderlo, archívalo. Las consultas anteriores se conservan.</Confirm>
     </article>
+  );
+}
+
+/** De quién es cada opción: la página solo dice Opción 1, Opción 2… */
+function Offers({ variants, own, errors, onChange }: { variants: Variant[]; own: string; errors: Record<string, string>; onChange: (at: number, change: Partial<Variant>) => void }) {
+  const COLUMNS = [['supplier', 'Proveedor', 80], ['warehouse', 'Bodega', 160], ['sku', 'SKU', 80]] as const;
+  return (
+    <div className="mt-5">
+      <h3 className="text-sm font-medium text-ink">De quién es cada opción</h3>
+      <div aria-hidden className="mt-2 hidden grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)_7.5rem] gap-2 text-xs text-muted @lg:grid"><span />{COLUMNS.map(([, title]) => <span key={title}>{title}</span>)}</div>
+      <ul className="mt-1.5 space-y-2 max-@lg:space-y-4">
+        {variants.map((v, i) => { const name = v.label.trim() || `Opción ${i + 1}`; return (
+          <li key={v.key} className="grid items-center gap-2 @lg:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)_7.5rem]"><span className="truncate font-medium text-ink">{name}</span>
+            {COLUMNS.map(([part, title, most]) => <Input key={part} aria-label={`${title} de ${name}`} aria-invalid={errors[`variants.${i}.${part}`] ? true : undefined} title={v[part]} value={v[part]} maxLength={most} placeholder={part === 'sku' ? own || 'El del producto' : title} onChange={(e) => onChange(i, { [part]: e.target.value })} />)}</li>); })}
+      </ul>
+    </div>
   );
 }
 

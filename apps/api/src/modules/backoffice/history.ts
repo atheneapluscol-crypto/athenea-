@@ -25,6 +25,7 @@ const READ: Partial<Record<HistoryKind, (db: Db, id: string) => Promise<Sheet | 
     return p && { subject: p.name, facts: [
       fact('Nombre', p.name), fact('Estado', STATUS[p.status]), fact('Categoría', p.category.name),
       ...p.variants.map((v) => ({ ...fact('Precio', `${money(v.price)}${v.available ? '' : ', agotado'}`), of: v.label })),
+      ...p.variants.flatMap((v) => (v.sku || v.supplier || v.warehouse ? [{ ...fact('De quién es', [v.sku, v.supplier, v.warehouse].filter(Boolean).join(' · ')), of: v.label }] : [])),
       fact('Fotos', many(p.imageUrls.length, 'foto', 'fotos'), p.imageUrls), fact('Descripción', p.description), fact('Qué cambia entre las opciones', p.optionName), fact('Formulario', p.formUrl),
       fact('Código (SKU)', p.sku), fact('Orden', String(p.position)), fact('Revisado', yes(p.reviewedAt !== null)),
     ] };

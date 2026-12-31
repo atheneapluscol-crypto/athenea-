@@ -10,6 +10,8 @@ import { dayOf, since, startOfDay, TREND, trendRange } from './periods.js';
 import { orderMessage, orderTotal } from './message.js';
 
 const WITH_ITEMS = { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' as const } } };
+/** De quién es lo que se pide, para quien atiende. En la página no sale. Sin proveedor ni bodega no hay nada que aclarar. */
+const sourceOf = (v: { sku: string | null; supplier: string | null; warehouse: string | null; product: { sku: string } }) => (v.supplier || v.warehouse ? [v.sku ?? v.product.sku, v.supplier, v.warehouse].filter(Boolean).join(' · ') : null);
 /** Antes de la primera consulta. */
 const EVER = startOfDay(0);
 type Counts = Record<z.output<typeof OrderPeriod> | 'ALL', number>;
@@ -28,7 +30,7 @@ export class OrdersService {
       if (unavailable.length) throw new ConflictException({ statusCode: 409, message: 'Hay productos que ya no están disponibles', unavailable });
       const items = input.items.map(({ variantId, quantity }) => {
         const v = variants.get(variantId)!;
-        return { variantId, quantity, productName: v.product.name, variantLabel: v.label, unitPrice: v.price };
+        return { variantId, quantity, productName: v.product.name, variantLabel: v.label, unitPrice: v.price, source: sourceOf(v) };
       });
       const { idempotencyKey } = input;
       try {

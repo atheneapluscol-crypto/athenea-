@@ -3,7 +3,7 @@ import { IconPlus, IconX } from '@tabler/icons-react';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { sentenceCase } from '@/lib/copy';
 import { cop, count, parseCop } from '@/lib/format';
-import { addTerm, inTiles, isSingle, missingTerms, newVariant, perMonth, type Variant } from '@/lib/variants';
+import { addTerm, inTiles, isSingle, missingTerms, newVariant, perMonth, without, type Variant } from '@/lib/variants';
 import { Picker } from './picker';
 import { Button, Switch, cx } from './ui';
 
@@ -17,7 +17,7 @@ export function ProductPrices({ variants, reason, errors, onReason, onChange }: 
   const single = isSingle(variants), tiles = inTiles(variants), terms = missingTerms(variants);
   const patch = (key: string, change: Partial<Variant>) => onChange((all) => all.map((v) => (v.key === key ? { ...v, ...change } : v)));
   const term = (days: number) => { onChange((all) => addTerm(all, days)); if (single && !reason) onReason('Duración'); };
-  const drop = (v: Variant, name: string) => <button type="button" aria-label={`Quitar ${name}`} title="Quitar" disabled={single} onClick={() => onChange((all) => all.filter((x) => x.key !== v.key))} className="relative shrink-0 rounded text-muted before:absolute before:-inset-2 hover:text-bad"><IconX size={15} /></button>;
+  const drop = (v: Variant, name: string) => <button type="button" aria-label={`Quitar ${name}`} title="Quitar" disabled={single} onClick={() => onChange((all) => without(all, v.key))} className="relative shrink-0 rounded text-muted before:absolute before:-inset-2 hover:text-bad"><IconX size={15} /></button>;
   return (
     <section aria-label="Precios">
       <div className="mb-2 flex min-h-9 flex-wrap items-center gap-x-1">
@@ -42,6 +42,7 @@ export function ProductPrices({ variants, reason, errors, onReason, onChange }: 
                 <input aria-label={`Precio de ${name}`} aria-invalid={errors[`variants.${i}.price`] ? true : undefined} inputMode="numeric" placeholder="Consultar" value={v.price === null ? '' : count(v.price)} onChange={(e) => patch(v.key, { price: parseCop(e.target.value.slice(0, 13)) })}
                   className={cx(BARE, 'tnum py-1 font-semibold placeholder:font-normal', tiles ? 'text-lg!' : 'text-base!', !v.available && 'text-muted')} />
               </label>
+              {!single && v.supplier ? <p title={[v.supplier, v.warehouse].filter(Boolean).join(' · ')} className={cx('truncate text-xs text-muted', !tiles && 'max-w-40')}>{v.supplier}</p> : null}
               {tiles && variants.some((x) => perMonth(variants, x)) ? <p className={cx('tnum min-h-[1.1rem] text-xs', each?.dear ? 'text-warn' : 'text-muted')}>{each ? each.dear ? `${cop(each.each)} al mes: más caro que de a 30` : `${cop(each.each)} cada 30 días` : null}</p> : null}
               <span className={cx('flex items-center gap-2', tiles ? 'mt-2' : 'ml-auto shrink-0')}><Switch checked={v.available} onChange={(available) => patch(v.key, { available })} label={`${v.label.trim() || `Opción ${i + 1}`} disponible`} /><span className={cx('text-xs', !tiles && 'w-12', v.available ? 'text-text' : 'text-muted')}>{v.available ? tiles ? 'Disponible' : null : 'Agotado'}</span></span>
               {tiles ? null : drop(v, name)}

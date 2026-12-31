@@ -1,19 +1,20 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { catalogTag, type AdminProductQuery, type BulkProductPatch, type CategoryInput, type CategoryOrder, type ProductInput, type ProductSave } from '@athenea/contracts';
+import { catalogTag, storeLabel, type AdminProductQuery, type BulkProductPatch, type CategoryInput, type CategoryOrder, type ProductInput, type ProductSave } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { normalize, pathKey, sha256, slugify } from '../../platform/text.js';
-import { ORDER_BY, searchWhere } from './catalog.service.js';
+import { ORDER_BY, searchWords, wordWhere } from './catalog.service.js';
+import { mergeOptions, type BulkOption } from './options.js';
 import { createsCycle } from './tree.js';
 
 export interface BulkProduct {
   sku: string; name: string; categoryPath: string[]; description: string | null; optionName: string | null; formUrl: string | null;
-  imageUrls: string[]; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; variants: { label: string; price: number | null }[];
+  imageUrls: string[]; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; variants: BulkOption[];
 }
-/** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. */
-export type BulkColumns = Record<'description' | 'optionName' | 'formUrl' | 'imageUrls' | 'status', boolean>;
+/** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. Las que son `?` no venían en las cargas de antes. */
+export type BulkColumns = Record<'description' | 'optionName' | 'formUrl' | 'status', boolean> & { variants?: boolean; warehouse?: boolean; supplier?: boolean; optionSku?: boolean };
 
 const CHUNK = 1000, EXPORT_CHUNK = 5000;
 /** Lo que se rehace en la web: solo el árbol, que va en todas las listas; o todo. */
@@ -25,7 +26,12 @@ const onSale = (tx: Tx, ids: string[]): Promise<OnSale[]> => tx.product.findMany
 const takeTurn = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(4201)`;
 /** El sufijo sale del SKU: es estable y distingue productos con el mismo nombre. */
 export const productSlug = (name: string, sku: string) => `${slugify(name)}-${sha256(sku).slice(0, 6)}`;
-const searchText = (name: string, sku: string) => normalize(`${name} ${sku}`);
+/** Con lo que se busca en la página: el SKU es interno y no va. */
+const searchText = (name: string) => normalize(name);
+/** En el panel se busca también por SKU, proveedor y bodega: por como empieza cada palabra, o por cualquier pedazo que lleve un número. */
+const panelWhere = (q?: string): Prisma.ProductWhereInput => ({
+  AND: searchWords(q ?? '').map((word) => ({ OR: [wordWhere(word), { internalText: { contains: /\d/.test(word) ? word : ` ${word}` } }] })),
+});
 
 @Injectable()
 export class CatalogWriteService {
@@ -35,7 +41,7 @@ export class CatalogWriteService {
   /** `counts` alimenta las pestañas del panel con los mismos filtros que la lista. */
   async list({ q, category, status, issue, sort, page, pageSize }: z.output<typeof AdminProductQuery>) {
     const base: Prisma.ProductWhereInput = {
-      AND: [searchWhere(q), issue === 'no_review' ? { reviewedAt: null, status: { not: 'ARCHIVED' } } : {}],
+      AND: [panelWhere(q), issue === 'no_review' ? { reviewedAt: null, status: { not: 'ARCHIVED' } } : {}],
       ...(category ? { categoryId: { in: await this.branchIds(category) } } : {}),
       ...(issue === 'no_price' ? { variants: { some: { price: null } } } : {}),
       ...(issue === 'no_image' ? { imageUrls: { isEmpty: true } } : {}),
@@ -43,7 +49,7 @@ export class CatalogWriteService {
     const [items, groups] = await Promise.all([
       this.db.product.findMany({
         where: { ...base, status }, orderBy: ORDER_BY[sort], skip: (page - 1) * pageSize, take: pageSize,
-        omit: { searchText: true, description: true }, include: { category: { select: { id: true, name: true } } },
+        omit: { searchText: true, internalText: true, description: true }, include: { category: { select: { id: true, name: true } } },
       }),
       this.db.product.groupBy({ by: ['status'], where: base, _count: true }),
     ]);
@@ -59,7 +65,7 @@ export class CatalogWriteService {
   }
 
   get(id: string) {
-    return this.db.product.findUniqueOrThrow({ where: { id }, omit: { searchText: true }, include: { variants: { orderBy: { position: 'asc' } } } });
+    return this.db.product.findUniqueOrThrow({ where: { id }, omit: { searchText: true, internalText: true }, include: { variants: { orderBy: { position: 'asc' } } } });
   }
 
   async create(input: z.output<typeof ProductInput>, by: string) {
@@ -67,7 +73,7 @@ export class CatalogWriteService {
     const sku = input.sku ?? slugify(input.name).toUpperCase();
     const ids: string[] = [];
     await this.write(ids, async (tx) => {
-      const { id } = await tx.product.create({ data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name, sku), updatedBy: by }, select: { id: true } });
+      const { id } = await tx.product.create({ data: { ...data, sku, slug: productSlug(input.name, sku), searchText: searchText(input.name), updatedBy: by }, select: { id: true } });
       ids.push(id);
       await this.setVariants(tx, ids, variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
@@ -82,7 +88,7 @@ export class CatalogWriteService {
       if (seen && current.updatedAt.getTime() !== Date.parse(seen)) throw new ConflictException(`${current.updatedBy ?? 'Alguien'} guardó este producto mientras lo editabas`);
       const sku = newSku ?? current.sku;
       // El slug no cambia: los enlaces compartidos por WhatsApp y Google siguen sirviendo
-      await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name, sku), updatedBy: by, ...(reviewed ? { reviewedAt: new Date(), reviewedBy: by } : {}) } });
+      await tx.product.update({ where: { id }, data: { ...data, sku, searchText: searchText(data.name), updatedBy: by, ...(reviewed ? { reviewedAt: new Date(), reviewedBy: by } : {}) } });
       await this.setVariants(tx, [id], variants.map((v, position) => ({ ...v, position, product_id: id })));
     });
     return this.get(id);
@@ -165,20 +171,26 @@ export class CatalogWriteService {
   }
 
   // ---- Carga masiva ----
-  /** Quien llama abre la transacción y, tras confirmarla, llama a published(). */
-  async applyBulk(tx: Tx, products: BulkProduct[], columns: BulkColumns) {
+  /**
+   * Quien llama abre la transacción y, tras confirmarla, llama a published().
+   * `append`: el archivo es solo una parte del catálogo. Lo nuevo va después de lo que hay, y lo que ya estaba no cambia de lugar.
+   */
+  async applyBulk(tx: Tx, products: BulkProduct[], columns: BulkColumns, append = false) {
     await takeTurn(tx);
     // Hasta que se vuelvan a contar, la base cree que las tablas miden lo de antes, y en un catálogo que crece de golpe buscaría de uno en uno:
     // 18 s en lo que toma 20 ms. Se cuentan cada vez que se duplica lo guardado, y al final para los que siguen
     const count = () => tx.$executeRaw`ANALYZE categories, products, variants`;
     let next = 0;
+    const start = append ? ((await tx.product.aggregate({ _max: { position: true } }))._max.position ?? -1) + 1 : 0;
+    const mentioned = columns.variants === false ? new Set(products.flatMap((p) => p.variants.flatMap((v) => [v.sku ?? p.sku, ...(v.also ?? [])]))) : undefined;
+    if (mentioned) await this.release(tx, products, [...mentioned]);
     const categoryIds = await this.ensureCategories(tx, products.map((p) => p.categoryPath));
     for (let i = 0; i < products.length; i += CHUNK) {
       const chunk = products.slice(i, i + CHUNK);
       const rows = chunk.map((p, n) => ({
         sku: p.sku, slug: productSlug(p.name, p.sku), name: p.name, description: p.description, image_urls: p.imageUrls,
-        category_id: categoryIds.get(pathKey(p.categoryPath)), option_name: p.optionName, form_url: p.formUrl, status: p.status, position: i + n,
-        search_text: searchText(p.name, p.sku),
+        category_id: categoryIds.get(pathKey(p.categoryPath)), option_name: p.optionName, form_url: p.formUrl, status: p.status, position: start + i + n,
+        search_text: searchText(p.name),
       }));
       const saved = await tx.$queryRaw<{ id: string; sku: string }[]>`
         INSERT INTO products AS p (id, sku, slug, name, description, image_urls, category_id, option_name, form_url, status, position, search_text, updated_at)
@@ -187,16 +199,22 @@ export class CatalogWriteService {
         FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(
           sku text, slug text, name text, description text, image_urls jsonb, category_id uuid, option_name text, form_url text, status text, position int, search_text text)
         ON CONFLICT (sku) DO UPDATE SET
-          name = EXCLUDED.name, category_id = EXCLUDED.category_id, search_text = EXCLUDED.search_text, position = EXCLUDED.position, updated_at = now(),
+          name = EXCLUDED.name, category_id = EXCLUDED.category_id, search_text = EXCLUDED.search_text, position = CASE WHEN ${append} THEN p.position ELSE EXCLUDED.position END, updated_at = now(),
           description = CASE WHEN ${columns.description} THEN EXCLUDED.description ELSE p.description END,
           option_name = CASE WHEN ${columns.optionName} THEN EXCLUDED.option_name ELSE p.option_name END,
           form_url = CASE WHEN ${columns.formUrl} THEN EXCLUDED.form_url ELSE p.form_url END,
-          image_urls = CASE WHEN ${columns.imageUrls} THEN EXCLUDED.image_urls ELSE p.image_urls END,
+          -- Una casilla vacía no borra las fotos que ya se le habían puesto
+          image_urls = CASE WHEN EXCLUDED.image_urls <> '{}' THEN EXCLUDED.image_urls ELSE p.image_urls END,
           status = CASE WHEN ${columns.status} THEN EXCLUDED.status ELSE p.status END
         RETURNING id, sku`;
       if (i >= next) { await count(); next = 2 * i + CHUNK; }
       const idBySku = new Map(saved.map((r) => [r.sku, r.id]));
-      await this.setVariants(tx, [...idBySku.values()], chunk.flatMap((p) => p.variants.map((v, position) => ({ ...v, position, product_id: idBySku.get(p.sku)! }))));
+      if (!mentioned) {
+        await this.setVariants(tx, [...idBySku.values()], chunk.flatMap((p) => p.variants.map((v, position) => ({ ...v, position, product_id: idBySku.get(p.sku)! }))), { sku: columns.optionSku, supplier: columns.supplier, warehouse: columns.warehouse });
+        continue;
+      }
+      const before = Map.groupBy(await tx.variant.findMany({ where: { productId: { in: [...idBySku.values()] } }, orderBy: { position: 'asc' } }), (v) => v.productId);
+      await this.setVariants(tx, [...idBySku.values()], chunk.flatMap((p) => { const id = idBySku.get(p.sku)!; return mergeOptions(p.sku, before.get(id) ?? [], p.variants, mentioned).map((v, position) => ({ ...v, position, product_id: id })); }));
     }
     await count();
   }
@@ -211,6 +229,23 @@ export class CatalogWriteService {
         SELECT unnest(image_urls) AS url, updated_at, position FROM products UNION ALL SELECT image_url, now(), 0 FROM categories WHERE image_url IS NOT NULL) all_of_them
       GROUP BY url ORDER BY max(updated_at) DESC, min(position)`;
     return rows.map((r) => r.url);
+  }
+
+  /** Pone fotos por SKU: las nuevas van primero, y detrás las que tuviera. */
+  async addPhotos(items: { sku: string; imageUrls: string[] }[], by: string) {
+    const known = await this.db.product.findMany({ where: { sku: { in: items.map((i) => i.sku) } }, select: { id: true } });
+    if (!known.length) return { updated: 0 };
+    return this.write(known.map((p) => p.id), async (tx) => ({ updated: await tx.$executeRaw`
+      UPDATE products p SET updated_at = now(), updated_by = ${by}, image_urls = (ARRAY(
+        SELECT u.url FROM unnest(ARRAY(SELECT jsonb_array_elements_text(x."imageUrls")) || p.image_urls) WITH ORDINALITY u(url, n) GROUP BY u.url ORDER BY min(u.n)))[1:12]
+      FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS x(sku text, "imageUrls" jsonb) WHERE p.sku = x.sku` }));
+  }
+
+  /** Los que podrían ser dueños de unas fotos: por su SKU, el de una de sus opciones o su nombre. */
+  namesOf(skus: string[], names: string[]) {
+    return this.db.$queryRaw<{ sku: string; name: string; skus: string[] }[]>`
+      SELECT p.sku, p.search_text AS name, ARRAY(SELECT v.sku FROM variants v WHERE v.product_id = p.id AND v.sku IS NOT NULL) AS skus FROM products p
+      WHERE p.id IN (SELECT id FROM products WHERE upper(sku) = ANY(${skus}::text[]) OR search_text = ANY(${names}::text[]) UNION SELECT product_id FROM variants WHERE upper(sku) = ANY(${skus}::text[]))`;
   }
 
   /** Cambia cada enlace por el nuestro, sin tocar el orden ni lo que alguien haya editado mientras tanto. */
@@ -236,21 +271,19 @@ export class CatalogWriteService {
     return row!.n;
   }
 
-  /** Rutas "PADRE > HIJA" existentes, para avisar en la vista previa cuáles se crearían. */
-  async categoryPaths(): Promise<Map<string, string>> {
-    return pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).ids;
-  }
+  /** Las categorías que hay: `ids`, por su ruta "PADRE > HIJA"; `labels`, esa ruta por su id. */
+  async categoryIndex() { return pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })); }
 
   /** Todo el catálogo, una fila por variante, de a pocos miles de productos y en texto: ni la base ni este proceso cargan con todo a la vez. */
   async *exportRows(): AsyncGenerator<string> {
-    const labels = Object.fromEntries(pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })).labels);
+    const labels = Object.fromEntries((await this.categoryIndex()).labels);
     // Cada tanda sigue desde el último de la anterior: contando filas, borrar uno mientras tanto dejaría otro por fuera
     let last = { position: -1, id: '00000000-0000-0000-0000-000000000000' };
     for (;;) {
       const [page] = await this.db.$queryRaw<{ rows: string | null; position: number | null; id: string }[]>`
         WITH page AS (SELECT * FROM products WHERE (position, id) > (${last.position}, ${last.id}::uuid) ORDER BY position, id LIMIT ${EXPORT_CHUNK}),
           last AS (SELECT position, id FROM page ORDER BY position DESC, id DESC LIMIT 1)
-        SELECT (SELECT position FROM last) AS position, (SELECT id FROM last) AS id, json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status, p.form_url)
+        SELECT (SELECT position FROM last) AS position, (SELECT id FROM last) AS id, json_agg(json_build_array(p.sku, p.name, ${labels}::jsonb ->> p.category_id::text, p.description, p.option_name, v.label, v.price, array_to_string(p.image_urls, ' '), p.status, p.form_url, v.warehouse, v.supplier, v.sku)
                         ORDER BY p.position, p.id, v.position)::text AS rows
         FROM page p JOIN variants v ON v.product_id = p.id`;
       if (page?.position == null) return;
@@ -260,8 +293,11 @@ export class CatalogWriteService {
   }
 
   private async ensureCategories(tx: Tx, paths: string[][]) {
-    const categories = await tx.category.findMany({ select: { id: true, name: true, parentId: true, slug: true } });
+    const categories = await tx.category.findMany({ select: { id: true, name: true, parentId: true, slug: true, position: true } });
     const { ids } = pathIndex(categories), slugs = new Set(categories.map((c) => c.slug));
+    // Las nuevas van después de sus hermanas, en el orden del archivo
+    const last = new Map<string | null, number>();
+    for (const c of categories) last.set(c.parentId, Math.max(last.get(c.parentId) ?? -1, c.position));
     for (const path of new Map(paths.map((p) => [pathKey(p), p])).values()) {
       for (let depth = 1; depth <= path.length; depth++) {
         const key = pathKey(path.slice(0, depth));
@@ -271,32 +307,63 @@ export class CatalogWriteService {
         const long = slugify(path.slice(0, depth).join(' '), 150);
         let slug = slugify(name);
         for (let n = 1; slugs.has(slug); n++) slug = n === 1 ? long : `${long}-${n}`;
-        const created = await tx.category.create({ data: { name, slug, parentId: depth > 1 ? ids.get(pathKey(path.slice(0, depth - 1))) : null } });
-        ids.set(key, created.id); slugs.add(slug);
+        const parentId = depth > 1 ? ids.get(pathKey(path.slice(0, depth - 1)))! : null, position = (last.get(parentId) ?? -1) + 1;
+        const created = await tx.category.create({ data: { name, slug, parentId, position } });
+        ids.set(key, created.id); slugs.add(slug); last.set(parentId, position);
       }
     }
     return ids;
   }
 
-  /** Deja esos productos con estas variantes, ni una más. Sin `available`, como en un archivo, conserva la que tenían. */
-  private async setVariants(tx: Tx, ids: string[], variants: { product_id: string; label: string; price: number | null; position: number; available?: boolean }[]) {
+  /** Una opción que en el archivo quedó en otro producto deja el suyo, si ese producto no viene en el archivo. Si era la única, el producto se archiva: no se borra nada. */
+  private async release(tx: Tx, products: BulkProduct[], skus: string[]) {
+    const left = await tx.$queryRaw<{ id: string; product_id: string; last: boolean }[]>`
+      SELECT v.id, v.product_id, NOT EXISTS (SELECT 1 FROM variants o WHERE o.product_id = v.product_id AND (o.sku IS NULL OR o.sku <> ALL(${skus}::text[]))) AS last
+      FROM variants v JOIN products p ON p.id = v.product_id WHERE v.sku = ANY(${skus}::text[]) AND p.sku <> ALL(${products.map((p) => p.sku)}::text[])`;
+    if (!left.length) return;
+    const [gone, moved] = [left.filter((v) => v.last), left.filter((v) => !v.last)];
+    await tx.variant.deleteMany({ where: { id: { in: moved.map((v) => v.id) } } });
+    await tx.variant.updateMany({ where: { id: { in: gone.map((v) => v.id) } }, data: { sku: null } });
+    // La que queda sola deja de numerarse
+    await tx.$executeRaw`UPDATE variants v SET label = ${storeLabel(0, 1)} WHERE product_id = ANY(${moved.map((v) => v.product_id)}::uuid[]) AND label ~ '^Opción \\d+$' AND NOT EXISTS (SELECT 1 FROM variants o WHERE o.product_id = v.product_id AND o.id <> v.id)`;
+    await tx.product.updateMany({ where: { id: { in: gone.map((v) => v.product_id) } }, data: { status: 'ARCHIVED' } });
+    await this.refreshDerived(tx, left.map((v) => v.product_id));
+  }
+
+  /** De qué producto es cada SKU del catálogo, y qué hay en esa línea: el nombre y la categoría de cada uno, en su orden. */
+  async stocked(line?: string) {
+    const { labels } = await this.categoryIndex(), root = line && labels.get(line);
+    const inside = new Map([...labels].filter(([, label]) => root && (label === root || label.startsWith(`${root} > `))).map(([id, label]) => [id, label.split(' > ')]));
+    const [[row], products] = await Promise.all([
+      this.db.$queryRaw<{ owners: Record<string, string> | null }[]>`
+        SELECT jsonb_object_agg(sku, owner ORDER BY own) AS owners FROM (SELECT sku, sku AS owner, 0 AS own FROM products UNION ALL SELECT v.sku, p.sku, 1 FROM variants v JOIN products p ON p.id = v.product_id WHERE v.sku IS NOT NULL) s`,
+      this.db.$queryRaw<{ sku: string; name: string; category: string; archived: boolean }[]>`SELECT sku, name, category_id::text AS category, status = 'ARCHIVED' AS archived FROM products WHERE category_id = ANY(${[...inside.keys()]}::uuid[]) ORDER BY position, id`,
+    ]);
+    return { owners: row!.owners ?? {}, products: products.map(({ category, ...p }) => ({ ...p, path: inside.get(category)! })) };
+  }
+
+  /** Deja esos productos con estas variantes, ni una más. Lo que no viene, como `available` en un archivo, se conserva; `given` dice qué datos internos sí vienen. */
+  private async setVariants(tx: Tx, ids: string[], variants: (BulkOption & { product_id: string; position: number; available?: boolean })[], given: { sku?: boolean; supplier?: boolean; warehouse?: boolean } = { sku: true, supplier: true, warehouse: true }) {
     const rows = JSON.stringify(variants);
     await tx.$executeRaw`
       DELETE FROM variants v WHERE v.product_id = ANY(${ids}::uuid[]) AND NOT EXISTS (
         SELECT 1 FROM jsonb_to_recordset(${rows}::jsonb) AS x(product_id uuid, label text) WHERE x.product_id = v.product_id AND x.label = v.label)`;
     await tx.$executeRaw`
-      INSERT INTO variants AS v (id, product_id, label, price, available, position)
-      SELECT gen_random_uuid(), x.product_id, x.label, x.price, COALESCE(x.available, true), x.position
-      FROM jsonb_to_recordset(${rows}::jsonb) AS x(product_id uuid, label text, price int, available boolean, position int)
+      INSERT INTO variants AS v (id, product_id, label, price, available, position, sku, supplier, warehouse)
+      SELECT gen_random_uuid(), x.product_id, x.label, x.price, COALESCE(x.available, true), x.position, nullif(x.sku, p.sku), x.supplier, x.warehouse
+      FROM jsonb_to_recordset(${rows}::jsonb) AS x(product_id uuid, label text, price int, available boolean, position int, sku text, supplier text, warehouse text) JOIN products p ON p.id = x.product_id
       ON CONFLICT (product_id, label) DO UPDATE SET price = EXCLUDED.price, position = EXCLUDED.position,
-        available = CASE WHEN ${variants[0]?.available === undefined} THEN v.available ELSE EXCLUDED.available END`;
+        available = CASE WHEN ${variants[0]?.available === undefined} THEN v.available ELSE EXCLUDED.available END,
+        sku = CASE WHEN ${given.sku ?? false} THEN EXCLUDED.sku ELSE v.sku END, supplier = CASE WHEN ${given.supplier ?? false} THEN EXCLUDED.supplier ELSE v.supplier END,
+        warehouse = CASE WHEN ${given.warehouse ?? false} THEN EXCLUDED.warehouse ELSE v.warehouse END`;
     await this.refreshDerived(tx, ids);
   }
 
   private async refreshDerived(tx: Tx, ids: string[]) {
     await tx.$executeRaw`
-      UPDATE products p SET min_price = v.lo, max_price = v.hi, variant_count = v.total
-      FROM (SELECT product_id, min(price) FILTER (WHERE available) lo, max(price) FILTER (WHERE available) hi, count(*)::int total
+      UPDATE products p SET min_price = v.lo, max_price = v.hi, variant_count = v.total, internal_text = ' ' || regexp_replace(translate(lower(p.sku || v.inside), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9]+', ' ', 'g')
+      FROM (SELECT product_id, min(price) FILTER (WHERE available) lo, max(price) FILTER (WHERE available) hi, count(*)::int total,
+              coalesce(string_agg(DISTINCT ' ' || concat_ws(' ', sku, supplier, warehouse), ''), '') AS inside
             FROM variants WHERE product_id = ANY(${ids}::uuid[]) GROUP BY product_id) v
       WHERE p.id = v.product_id`;
   }

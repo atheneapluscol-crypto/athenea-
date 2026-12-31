@@ -57,7 +57,8 @@ const Row = ({ order }: { order: Order }) => (
     <ul className="min-w-0 space-y-1.5">
       {order.items.map((i) => (
         <li key={i.id}><span className="block font-medium text-ink [overflow-wrap:anywhere]">{i.productName}</span>
-          <span className="tnum block text-xs text-muted">{[i.variantLabel === 'Único' ? '' : i.variantLabel, i.quantity > 1 ? `${i.quantity} unidades` : ''].filter(Boolean).join(', ')}</span></li>
+          <span className="tnum block text-xs text-muted">{[i.variantLabel === 'Único' ? '' : i.variantLabel, i.quantity > 1 ? `${i.quantity} unidades` : ''].filter(Boolean).join(', ')}</span>
+          {i.source ? <span title="Solo se ve en el panel" className="block text-xs text-ink [overflow-wrap:anywhere]">{i.source}</span> : null}</li>
       ))}
     </ul>
     <div className="text-right"><span className="tnum block text-ink">{order.total ? cop(order.total) : <span className="text-muted">Sin precio</span>}</span><span className="tnum block text-xs tracking-wide text-muted max-sm:hidden">{order.code}</span></div>

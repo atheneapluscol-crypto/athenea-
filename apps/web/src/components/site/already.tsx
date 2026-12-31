@@ -9,7 +9,7 @@ export const DOCUMENT_ERROR = 'Escribe el número, sin letras';
 export const isDocument = (text: string) => /^\d{5,12}$/.test(text.replace(/[\s.]/g, ''));
 
 /** Quien se registró en otro equipo: con su cédula se le abre todo aquí también. Sin cuentas ni claves. */
-export function Already({ dark = false }: { dark?: boolean }) {
+export function Already({ dark = false, onKnown }: { dark?: boolean; onKnown?: () => void }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
@@ -23,7 +23,7 @@ export function Already({ dark = false }: { dark?: boolean }) {
     setError(undefined); setBusy(true);
     try {
       const { registered } = await api<{ registered: boolean }>('/applicants/known', { method: 'POST', body: { document: value } });
-      if (registered) joined(); else fail('No encontramos esa cédula. Revísala, o regístrate: toma pocos minutos.');
+      if (registered) { onKnown?.(); joined(); } else fail('No encontramos esa cédula. Revísala, o regístrate: toma pocos minutos.');
     } catch (e) { fail(e instanceof ApiError ? e.message : 'No pudimos revisarla. Intenta de nuevo.'); }
     setBusy(false);
   }

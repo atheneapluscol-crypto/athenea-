@@ -77,10 +77,10 @@ const Doors = ({ nodes }: { nodes: CategoryNode[] }) => (
   </ul>
 );
 
-/** En computador, las secciones de una línea, para pasar de una a otra. */
+/** En computador, las secciones de una línea, para pasar de una a otra. Si ya hay con qué, las que siguen vacías no estorban. */
 const Sections = ({ of, active }: { of: CategoryNode; active: CategoryNode }) => (
   <Wrap className="pt-6 max-lg:hidden"><nav aria-label={`Secciones de ${sentenceCase(of.name)}`}><ul className="flex flex-wrap gap-2">
-    {[of, ...of.children].map((c) => (
+    {[of, ...of.children.filter((c) => c.productCount || c.id === active.id || !of.productCount)].map((c) => (
       <li key={c.id}><Link href={`/categoria/${c.slug}`} aria-current={c.id === active.id ? 'page' : undefined} className="inline-flex h-10 items-center rounded-full border border-line-strong px-4 whitespace-nowrap transition-colors duration-150 hover:border-ink aria-[current]:border-ink aria-[current]:bg-ink aria-[current]:text-white">{c === of ? 'Todo ' : ''}{sentenceCase(c.name)}</Link></li>
     ))}
   </ul></nav></Wrap>
@@ -97,7 +97,8 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 0;
   if (!result || (page > pages && !failed)) notFound();
 
-  const inside = category?.children ?? [];
+  // Las que ya tienen qué vender van primero; las que se están llenando, detrás
+  const inside = (category?.children ?? []).toSorted((a, b) => Number(!a.productCount) - Number(!b.productCount));
   // Las líneas y las puertas son la entrada: en una búsqueda o en la segunda página ya se sabe qué se quiere
   const entry = !q && page === 1, index = entry && !category, doors = entry && inside.length > 0;
   const first = index || doors;

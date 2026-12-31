@@ -215,10 +215,10 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 | `identity` | Quiénes entran al panel: códigos de acceso, perfil y personalización |
 | `live` | Quién más está en el panel, su cursor y el aviso de que algo cambió |
 | `catalog` | Categorías, productos, variantes, edición en lote |
-| `imports` | Excel/CSV: plantilla, vista previa, aplicar, exportar |
+| `imports` | Excel/CSV: plantillas, revisar producto por producto, fotos por SKU, aplicar, exportar |
 | `training` | Capacitaciones: videos (YouTube o Bunny), guías (PDF o texto), cuánta gente las ve, la encuesta del final y sesiones en línea |
 | `tasks` | Pendientes en el calendario del panel; no salen en la página |
-| `applicants` | Aspirantes: quienes hicieron la capacitación inicial en `/unirme` y dejaron sus datos, con lo que respondieron |
+| `applicants` | Aspirantes: quienes se registraron en `/unirme`, solos o en el equipo de otra persona, con lo que respondieron |
 | `referrals` | Personas que presentan los distribuidores, y cómo va cada una |
 | `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
@@ -233,7 +233,12 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 - Los precios son pesos enteros; `null` es "Consultar". El servidor nunca confía en precios del navegador.
 - Lo que un visitante puede inventar (búsquedas, páginas) se guarda en la caché solo con tope: `{ local: true }`.
 - Tras escribir en el catálogo, el sitio o las capacitaciones hay que invalidar su espacio de caché. En el catálogo, `write()` ya lo hace, y dice qué páginas.
-- En una carga masiva, las filas de un SKU son la lista completa de sus variantes: las que no estén se eliminan.
+- En una carga masiva, las filas de un SKU son la lista completa de sus variantes: las que no estén se eliminan. Si el archivo no trae la columna de variantes, se conservan. Una celda de imagen vacía nunca borra una foto.
+- La plantilla de la Tienda es `SKU, CATEGORIA, NOMBRE, BODEGA, PRECIO, NOMBRE BODEGA, PROVEEDOR` (e `IMAGEN`, si se quiere; las de cinco columnas también sirven). Se reconoce por tener `BODEGA`, que ahí es la ciudad, y no `VARIANTE` ni `ESTADO`: cada categoría va dentro de Tienda y se crea si no existe. Nada cambia hasta aplicarla; antes se le ponen fotos, se deja un producto por fuera o se separan sus opciones (`import_jobs.edits`).
+- En esa plantilla cada fila es lo que ofrece un proveedor. Las que se llaman igual son un solo producto con `Opción 1`, `Opción 2`… de la más barata a la más cara (`imports/store.ts`); si repiten proveedor, bodega y precio son una sola. Lo que ya está manda: cada SKU vuelve a su producto, los que se separaron siguen separados, y la lista de otro proveedor se suma al que ya se llama así.
+- Al volver a subirla, cada opción conserva su número y las nuevas van al final (`catalog/options.ts`). Lo que el archivo no menciona se queda: puede ser la lista de un solo proveedor.
+- El SKU, el proveedor y la bodega son internos: van en cada opción, no salen de la API pública ni buscando por ellos. El panel sí los busca (`products.internal_text`), y cada consulta guarda de quién era la opción ese día (`order_items.source`).
+- Las fotos se reconocen por su nombre: el SKU (`SKU-2` es la segunda), o el nombre completo del producto si no se repite; sirve el SKU de cualquiera de sus opciones (`imports/photos.ts`).
 - Detrás de un proxy o CDN define `TRUSTED_PROXIES`; si no, todos los usuarios comparten un mismo límite.
 
 ## Skills de Claude Code

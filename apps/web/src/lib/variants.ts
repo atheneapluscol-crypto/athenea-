@@ -1,11 +1,15 @@
+import { storeLabel } from '@athenea/contracts';
 import { daysOf, monthly, optionLabel } from './product';
 
 /** `raw` es el texto guardado ("30 DIAS"). Se edita como se lee ("30 días") y, si no se tocó, vuelve tal como estaba. */
-export interface Variant { key: string; raw?: string; label: string; price: number | null; available: boolean }
+export interface Variant { key: string; raw?: string; label: string; price: number | null; available: boolean; /** Lo interno: su SKU si no es el del producto, quién la ofrece y de qué bodega sale. */ sku: string; supplier: string; warehouse: string }
+type Saved = { id: string; label: string; price: number | null; available: boolean; sku?: string | null; supplier?: string | null; warehouse?: string | null };
 
-export const newVariant = (label = '', price: number | null = null): Variant => ({ key: crypto.randomUUID(), label, price, available: true });
-export const fromSaved = ({ id, label, price, available }: { id: string; label: string; price: number | null; available: boolean }): Variant => ({ key: id, raw: label, label: optionLabel(label), price, available });
-export const toSaved = ({ raw, label, price, available }: Variant) => ({ label: raw !== undefined && label === optionLabel(raw) ? raw : label, price, available });
+export const newVariant = (label = '', price: number | null = null): Variant => ({ key: crypto.randomUUID(), label, price, available: true, sku: '', supplier: '', warehouse: '' });
+export const fromSaved = ({ id, label, price, available, sku, supplier, warehouse }: Saved): Variant => ({ key: id, raw: label, label: optionLabel(label), price, available, sku: sku ?? '', supplier: supplier ?? '', warehouse: warehouse ?? '' });
+export const toSaved = ({ raw, label, price, available, sku, supplier, warehouse }: Variant) => ({ label: raw !== undefined && label === optionLabel(raw) ? raw : label, price, available, sku, supplier, warehouse });
+/** Sin una de ellas, las que se llaman Opción 1, Opción 2… se vuelven a contar: en la página no puede faltar un número. */
+export const without = (variants: Variant[], key: string) => variants.filter((v) => v.key !== key).map((v, i, all) => (/^Opción \d+$/i.test(v.label.trim()) ? { ...v, label: storeLabel(i, all.length) } : v));
 
 /** Un solo precio, sin nada que elegir: no hace falta mostrar el nombre de la opción. */
 export const isSingle = (variants: Variant[]) => variants.length === 1 && /^(único|unico|única|unica|principal|estándar|estandar)$/i.test(variants[0]!.label.trim());

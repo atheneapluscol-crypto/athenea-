@@ -27,7 +27,8 @@ function titleCase(text: string): string {
 
 /** "BORDERLANDS 3 / PS5 / PS4" -> nombre "Borderlands 3" y detalle "PS5 / PS4". "500 / 900 MB" es una medida: no se parte. */
 export function productName(raw: string): { title: string; detail: string | null; full: string } {
-  const full = titleCase(raw.replace(/\s+/g, ' ').trim());
+  // Los de un proveedor traen emojis y empiezan en minúscula: "combo cepillo⚡". "iPhone" y las medidas se quedan como están
+  const tidy = titleCase((plain(raw) || raw).replace(/\s+/g, ' ').trim()), full = /^\p{Ll}+(?![\p{L}\d])/u.test(tidy) ? tidy.charAt(0).toLocaleUpperCase('es') + tidy.slice(1) : tidy;
   const match = /^(.+?)(?:\s+\/\s+(?!\d+\s*(?:MB|GB|MEGAS)\b)(.+)|\s+\(([^()]+)\))$/i.exec(full);
   const title = match?.[1], detail = match?.[2] ?? match?.[3];
   if (!title || !detail || (title.match(/\(/g)?.length ?? 0) !== (title.match(/\)/g)?.length ?? 0)) return { title: full, detail: null, full };
@@ -56,6 +57,8 @@ export function optionsLine(options: string[], fit = 3): string {
   const join = (parts: (string | number)[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : String(parts[0] ?? ''));
   if (options.length > 1 && days.every((d) => d !== null)) return `${join(days.toSorted((a, b) => a - b))} días`;
   const labels = options.map(optionLabel);
+  // De varios proveedores: "Opción 1, Opción 2 y Opción 3" no dice más que cuántas son
+  if (labels.length > 1 && labels.every((l) => /^Opción \d+$/.test(l))) return `${labels.length} opciones`;
   // Una opción larga ("1 Pant Netflix / WIN+, Salud") no dice nada recortada: se cuenta
   if (labels.some((l) => l.length > 18)) return `${labels.length} opciones`;
   return labels.length > fit ? `${labels.slice(0, fit - 1).join(', ')} y ${labels.length - fit + 1} más` : join(labels);

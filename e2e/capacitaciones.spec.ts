@@ -199,10 +199,24 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await visit.getByRole('checkbox').check();
   await visit.getByRole('button', { name: 'Registrarme' }).click();
   await expect(visit.getByRole('heading', { name: '¡Felicidades! Ya eres parte de ATHENEA+' })).toBeFocused();
-  await visit.reload();
-  await expect(visit.getByRole('heading', { name: '¡Felicidades! Ya eres parte de ATHENEA+' })).toBeVisible();
+  // Desde el mismo equipo se registra a alguien más, con la hoja en blanco: quien consigue gente en persona lo hace uno detrás de otro
+  const friend = `Mario ${mark}`, another = String(Number(number) + 1).padStart(7, '0');
+  await visit.goto(SITIO);
+  await visit.getByRole('link', { name: 'Unirme', exact: true }).click();
+  await expect(visit.getByRole('heading', { name: 'Registra a otra persona' })).toBeVisible();
+  await expect(visit.getByRole('textbox', { name: 'Nombre completo' })).toHaveValue('');
+  await pick('cuenta de streaming', 'De lo que cobro de más'); await pick('plan de internet', 'El viernes de la semana siguiente'); await pick('un crédito', 'Nada');
+  await visit.getByRole('textbox', { name: 'Nombre completo' }).fill(friend);
+  await visit.getByRole('textbox', { name: 'WhatsApp' }).fill(`316 ${another}`);
+  await visit.getByRole('textbox', { name: 'Cédula' }).fill(`2${another}`);
+  await visit.getByRole('checkbox').check();
+  await visit.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(visit.getByRole('heading', { name: 'Mario ya hace parte de ATHENEA+' })).toBeFocused();
+  await visit.getByRole('button', { name: 'Registrar a otra persona' }).click();
+  await expect(visit.getByRole('textbox', { name: 'Nombre completo' })).toHaveValue('');
+  await expect(visit.getByRole('checkbox')).not.toBeChecked();
   // Y le quedan abiertas, con la que acaba de ver
-  await visit.getByRole('link', { name: 'Ver capacitaciones' }).click();
+  await visit.goto(`${SITIO}/capacitaciones`);
   await expect(visit.locator(`a[href="/capacitaciones/${slug}"]`)).toBeVisible();
   expect(bad).toEqual([]);
 
@@ -224,4 +238,8 @@ test('como capacitación inicial: quien quiere vender la ve, responde, deja sus 
   await expect(page.getByRole('img', { name: 'No acertó' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Ya lo contacté' }).click();
   await saved(page, 'Estado actualizado');
+  // De quien se registró en el equipo de otra persona no se afirma que la haya visto
+  await page.goto(`${PANEL}/panel/aspirantes?q=${encodeURIComponent(friend)}`);
+  await page.getByRole('button', { name: friend }).click();
+  await expect(page.getByText('No la vio completa')).toBeVisible();
 });

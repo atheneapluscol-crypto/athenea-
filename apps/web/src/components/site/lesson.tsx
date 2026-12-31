@@ -27,12 +27,14 @@ const afterIn = (course: CourseCard, lesson: LessonCard, member: boolean | null)
 
 /** Siempre a la vista, aunque el video no avise que terminó: nadie se queda sin cómo seguir. En una guía escrita, seguir es haberla leído. */
 export function NextStep({ course, lesson }: { course: CourseCard; lesson: LessonCard }) {
-  const { href, title } = afterIn(course, lesson, useMember())!;
+  const member = useMember(), { href, title } = afterIn(course, lesson, member)!, last = course.lessons.at(-1)?.id === lesson.id;
   return (
     <Wrap className="py-12 md:py-16">
       <section aria-label="Lo que sigue" className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-3xl bg-ice p-6 md:p-10">
         <div><p>Lo que sigue</p><h2 className="mt-1 max-w-[26ch] font-display text-part text-balance text-ink">{title}</h2></div>
         <Link href={href} onClick={() => (lesson.kind === 'guide' && !lesson.hasDocument ? mark(lesson.id, true) : pass(lesson.id))} className={siteButton('ink', 'group')}>Continuar<Arrow /></Link>
+        {/* Quien se la mostró a alguien más vuelve de aquí a la hoja */}
+        {member && last ? <p className="w-full border-t border-line pt-5">¿Se la mostraste a alguien más? <Link href="/unirme#datos" className="font-medium text-brand hover:text-ink hover:underline">Regístralo aquí</Link></p> : null}
       </section>
     </Wrap>
   );

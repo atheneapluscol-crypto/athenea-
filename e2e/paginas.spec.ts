@@ -207,7 +207,7 @@ test('en celular se navega desde abajo, y en el catálogo se escoge todo a la vi
   await expect(page).toHaveURL(`${SITIO}/`);
 });
 
-test('la invitación a unirse va justo después de la portada, y quien ya hace parte no la ve ni un instante', async ({ page, browser }) => {
+test('la invitación a unirse va justo después de la portada, también para quien ya hace parte: puede registrar a alguien más', async ({ page, browser }) => {
   await page.goto(SITIO);
   await expect(page.locator('#contenido h2').first()).toHaveText('Empieza a vender con ATHENEA+');
   await expect(page.locator('#contenido h2:visible').nth(1)).toHaveText('¿Qué quieres vender?');
@@ -217,7 +217,7 @@ test('la invitación a unirse va justo después de la portada, y quien ya hace p
   await member.route('**/_next/static/**/*.js', (route) => route.abort());
   await member.goto(SITIO);
   await expect(member.getByRole('heading', { name: '¿Qué quieres vender?' })).toBeVisible();
-  await expect(member.getByRole('heading', { name: 'Empieza a vender con ATHENEA+' })).toBeHidden();
+  await expect(member.getByRole('heading', { name: 'Empieza a vender con ATHENEA+' })).toBeVisible();
   await expect(member.locator('.members')).toHaveCSS('display', 'block');
   await expect(page.locator('.members')).toHaveCSS('display', 'none');
   await member.context().close();

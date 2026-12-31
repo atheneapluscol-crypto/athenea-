@@ -95,9 +95,17 @@ export const AdminProductQuery = ProductQuery.extend({
   status: ProductStatus.optional(),
   issue: z.enum(['no_price', 'no_image', 'no_review']).optional(),
 });
-export const VariantInput = z.object({ label: text(160), price: Price, available: z.boolean().default(true) });
+/** Cómo se llaman las opciones de lo que tienen varios proveedores o bodegas: la página no dice cuáles son. */
+export const storeLabel = (at: number, total: number) => (total > 1 ? `Opción ${at + 1}` : 'Único');
+/** El código con el que la empresa maneja el producto. Solo se ve en el panel. */
+const Sku = text(80).regex(/^[A-Za-z0-9._-]+$/, 'Solo letras, números, punto, guion');
+/** `sku`, `supplier` y `warehouse` son internos: quién la ofrece y de dónde sale. Sin `sku`, es el del producto. */
+export const VariantInput = z.object({
+  label: text(160), price: Price, available: z.boolean().default(true),
+  sku: z.union([z.literal('').transform(() => null), Sku]).nullish().transform((v) => v ?? null), supplier: optionalText(80), warehouse: optionalText(160),
+});
 export const ProductInput = z.object({
-  sku: text(80).regex(/^[A-Za-z0-9._-]+$/, 'Solo letras, números, punto, guion').optional(),
+  sku: Sku.optional(),
   name: text(200),
   description: optionalText(10_000),
   categoryId: z.uuid(),
@@ -131,6 +139,42 @@ export const CategoryOrder = z.object({
   parentId: z.uuid().nullable(),
   ids: z.array(z.uuid()).min(1).max(500).refine((ids) => new Set(ids).size === ids.length, 'Hay categorías repetidas'),
 });
+
+// ---------- Carga masiva ----------
+/** Con qué se puede separar lo que trae un archivo antes de aplicarlo. */
+/** `options`: lo ofrecen varios. `far`: entre sus opciones, una vale más del doble que otra. `odd`: por el nombre, no parece un producto. */
+export const IMPORT_SHOWS = ['new', 'changed', 'no_price', 'no_image', 'options', 'far', 'odd', 'skipped'] as const;
+export type ImportShow = (typeof IMPORT_SHOWS)[number];
+/**
+ * `section` es la clave que viene en `sections`; `warehouse` y `supplier`, el nombre tal como está en el archivo.
+ * Se avanza por el lugar en el archivo (`after`), no por páginas: mientras se revisa se quitan productos y se les pone foto, y una página se correría.
+ */
+export const ImportItemsQuery = z.object({ after: z.coerce.number().int().min(0).max(20_000_000).default(0), pageSize: intParam(60, 100), q: Search, section: clean().max(1300).optional(), warehouse: clean().max(160).optional(), supplier: clean().max(80).optional(), show: z.enum(IMPORT_SHOWS).optional() });
+/** Lo que ofrece un proveedor o una bodega. `also`: otros SKU con los que venía repetida en el archivo. */
+export interface ImportOption { label: string; price: number | null; sku: string | null; supplier: string | null; warehouse: string | null; also?: string[] }
+/** Un producto del archivo, como va a quedar. `before`: lo que hoy dice el catálogo, si ya estaba. */
+export interface ImportItem {
+  /** Su lugar en la lista. */
+  at: number; sku: string; name: string; description: string | null; category: string[]; options: ImportOption[]; minPrice: number | null; maxPrice: number | null; imageUrls: string[];
+  before: { name: string; category: string; minPrice: number | null; maxPrice: number | null } | null;
+  changed: boolean; noPrice: boolean; skipped: boolean;
+  /** Se separó de otros que se llaman igual: el SKU del que los juntaba. */ from: string | null;
+}
+export interface ImportItems {
+  items: ImportItem[]; total: number; /** Desde dónde sigue la lista. `null`: no hay más. */ next: number | null;
+  /** De todo el archivo, sin contar lo que se dejó por fuera. */
+  counts: Record<'all' | ImportShow, number>;
+  sections: { key: string; path: string[]; count: number; isNew: boolean }[]; warehouses: { name: string; count: number }[]; suppliers: { name: string; count: number }[];
+}
+const photos = z.array(HttpUrl).max(12);
+/** Lo que se decide al revisar una carga: la foto de un producto, dejarlo por fuera, o que cada una de sus opciones sea un producto aparte. */
+export const ImportEdits = z.object({ items: z.array(z.object({ sku: Sku, imageUrls: photos.optional(), skipped: z.boolean().optional(), split: z.boolean().optional() })).min(1).max(500) });
+/** Los nombres de unos archivos, para saber de qué producto es cada foto. */
+export const PhotoNames = z.object({ names: z.array(clean().max(300)).min(1).max(1000) });
+/** `at`: su lugar entre las fotos del producto, si el nombre lo dice ("SKU-2.jpg"). */
+export type PhotoMatch = { sku: string; at: number } | null;
+export const CatalogPhotos = z.object({ items: z.array(z.object({ sku: Sku, imageUrls: photos.min(1) })).min(1).max(500) });
+
 export interface CategoryNode {
   id: string; slug: string; name: string; description: string | null; imageUrl: string | null;
   productCount: number; children: CategoryNode[];

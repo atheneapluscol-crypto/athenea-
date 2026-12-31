@@ -201,7 +201,97 @@ const reader = (): Drawing => ({
   ...Object.fromEntries([92, 113, 134].map((y, row): [string, Part] => { const keys = [75, 100, 125].flatMap((x, i) => gem(x, y, 9, 8, 0.6, row === 2 && i === 2 ? '#e6fdff' : '#14b4f4')); return [`keys-${row + 1}`, { faces: keys, lit: glow(keys, 4), step: row }]; })),
   card: { faces: [face([[70, 160], [130, 160], [130, 196], [70, 196]], '#1fe0f8'), face([[130, 160], [130, 196], [94, 196]], '#0bd4f9'), face(box(78, 172, 94, 184), '#0766bd')], to: [0, 12] },
 });
+// Las secciones de la Tienda que llegaron con su catálogo
+const at = (x: number, y: number, k: number, points: Point[]) => points.map(([px, py]): Point => [x + px * k, y + py * k]);
+/** La tapa se levanta y sale vapor. */
+const pot = (): Drawing => ({
+  ...Object.fromEntries([66, 100, 134].map((x, i): [string, Part] => [`steam-${i + 1}`, { lit: gem(x, 26, 8, 8, 0.6), to: [0, -10 - (i % 2) * 6], step: i + 1 }])),
+  body: { faces: [...slab([[6, 100], [34, 100], [34, 116], [6, 116]], 5, '#0a4f9e'), ...slab([[166, 100], [194, 100], [194, 116], [166, 116]], 5, '#0a4f9e'), ...slab([[30, 88], [170, 88], [170, 160], [152, 184], [48, 184], [30, 160]], 11, '#0a8fea'), face([[41, 99], [84, 99], [41, 146]], '#14b4f4')] },
+  lid: { faces: [face([[24, 86], [46, 58], [100, 58], [100, 86]], '#6df1ff'), face([[100, 58], [154, 58], [176, 86], [100, 86]], '#0bd4f9'), ...gem(100, 46, 15, 8)], to: [6, -14, 9] },
+});
+/** La huella: los cuatro dedos, uno tras otro. */
+const paw = (): Drawing => ({
+  pad: { faces: slab([[100, 92], [132, 106], [158, 142], [152, 172], [126, 182], [100, 172], [74, 182], [48, 172], [42, 142], [68, 106]], 13), to: [0, 4] },
+  ...Object.fromEntries(([[34, 88, 19], [72, 48, 23], [128, 48, 23], [166, 88, 19]] as const).map(([x, y, r], i): [string, Part] => [`toe-${i + 1}`, { faces: gem(x, y, r, 10, 0.64), lit: glow(gem(x, y, r, 10, 0.64)), to: [0, -7, 0, 1.08], step: i }])),
+});
+/** El árbol se enciende de arriba abajo. */
+const tree = (): Drawing => {
+  const tier = (top: number, base: number, half: number): Face[] => [face([[100, top], [100, base], [100 - half, base]], '#1fe0f8'), face([[100, top], [100 + half, base], [100, base]], '#0766bd'), face([[100, base - 10], [100, base], [100 - half, base]], '#0a8fea')];
+  const balls: [number, number][] = [[84, 84], [122, 122], [68, 128], [138, 160], [92, 158]];
+  return { trunk: { faces: [face(box(86, 166, 100, 194), '#0a8fea'), face(box(100, 166, 114, 194), '#0a4f9e')] }, tree: { faces: [...tier(92, 172, 74), ...tier(60, 130, 58), ...tier(30, 88, 42)] }, star: { faces: star(100, 24, 23), lit: glow(star(100, 24, 23)), to: [0, -4, 90, 1.25] },
+    ...Object.fromEntries(balls.map(([x, y], i): [string, Part] => [`ball-${i + 1}`, { faces: gem(x, y, 7, 8, 0.6, '#e6fdff'), lit: gem(x, y, 7, 8, 0.6, '#ffffff'), to: [0, 0, 0, 1.4], step: i }])) };
+};
+/** El sofá y sus cojines. */
+const sofa = (): Drawing => ({
+  back: { faces: [face(box(42, 164, 56, 184), '#0a4f9e'), face(box(144, 164, 158, 184), '#0a4f9e'), ...slab([[42, 38], [158, 38], [170, 50], [170, 128], [30, 128], [30, 50]], 11, '#0a8fea')] },
+  left: { faces: [...star(72, 86, 23)], lit: glow(star(72, 86, 23)), to: [-3, -6, -14], step: 1 }, right: { faces: slab(ring(132, 88, 27, 4, 0), 7, '#8feeff'), to: [3, -6, 12] },
+  seat: { faces: [...slab([[34, 112], [166, 112], [166, 168], [34, 168]], 10), ...slab([[10, 84], [30, 84], [42, 96], [42, 170], [10, 170]], 8, '#0bd4f9'), ...slab([[158, 96], [170, 84], [190, 84], [190, 170], [158, 170]], 8, '#0766bd')], to: [0, 3] },
+});
+/** Tres cubos que se separan. */
+const blocks = (): Drawing => {
+  const cube = (x: number, y: number, r: number): Face[] => { const h = r * 0.5; return [face([[x, y - r], [x + r * 0.87, y - h], [x, y], [x - r * 0.87, y - h]], '#6df1ff'), face([[x - r * 0.87, y - h], [x, y], [x, y + r], [x - r * 0.87, y + h]], '#14b4f4'), face([[x + r * 0.87, y - h], [x + r * 0.87, y + h], [x, y + r], [x, y]], '#0766bd')]; };
+  return { left: { faces: cube(54, 138, 50), to: [-7, 5] }, right: { faces: cube(146, 138, 50), to: [7, 5] }, top: { faces: cube(100, 58, 50), lit: glow(cube(100, 58, 50), 1), to: [0, -10, 8], step: 1 } };
+};
+/** El libro abierto, y las hojas que se levantan. */
+const book = (): Drawing => ({
+  cover: { faces: [face([[8, 52], [100, 72], [100, 176], [8, 154]], '#0766bd'), face([[192, 52], [100, 72], [100, 176], [192, 154]], '#0a4f9e')] },
+  left: { faces: [face([[20, 38], [100, 60], [100, 162], [20, 140]], '#d9f1fc'), face([[20, 38], [100, 60], [20, 92]], '#eefaff'), ...[74, 94, 114].map((y) => face([[34, y - 6], [86, y + 8], [86, y + 16], [34, y + 2]], '#8fc6ee'))], to: [-3, -3] },
+  right: { faces: [face([[180, 38], [100, 60], [100, 162], [180, 140]], '#8feeff'), face([[180, 38], [180, 92], [100, 60]], '#1fe0f8')], to: [3, -3] }, star: { faces: star(140, 98, 24), lit: glow(star(140, 98, 24)), to: [3, -12, 90, 1.25], step: 1 },
+});
+/** El regalo se destapa. */
+const gift = (): Drawing => ({
+  ...Object.fromEntries(([[64, 66, 9], [100, 56, 13], [138, 66, 9]] as const).map(([x, y, r], i): [string, Part] => [`gem-${i + 1}`, { lit: gem(x, y, r, 8, 0.6), to: [(i - 1) * 6, -16], step: i + 1 }])),
+  box: { faces: [...slab([[26, 92], [174, 92], [174, 188], [26, 188]], 11, '#0a8fea'), face(box(86, 92, 100, 188), '#8feeff'), face(box(100, 92, 114, 188), '#1fe0f8')], to: [0, 4] },
+  lid: { faces: [...slab([[14, 62], [186, 62], [186, 98], [14, 98]], 9), face(box(86, 62, 100, 98), '#d5fbff'), face(box(100, 62, 114, 98), '#8feeff'), ...slab([[100, 60], [52, 50], [40, 24], [66, 12], [92, 32]], 8, '#0a8fea'), ...slab([[100, 60], [108, 32], [134, 12], [160, 24], [148, 50]], 8, '#0766bd'), ...gem(100, 50, 12, 8)], to: [10, -26, 9] },
+});
+/** La llama, y otra que crece por dentro. */
+const flame = (): Drawing => {
+  const out = at(100, 104, 2.66, [[3, -36], [15, -18], [23, -3], [23, 12], [14, 27], [0, 32], [-14, 27], [-23, 12], [-22, -4], [-14, -17], [-8, -5], [1, -15]]), core = at(100, 104, 2.66, [[2, -7], [11, 8], [9, 20], [0, 26], [-10, 20], [-11, 8]]), c: Point = [100, 112];
+  return { flame: { faces: out.map((a, i) => { const b = out[(i + 1) % out.length]!; return face([a, b, c], tone(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2)); }), to: [0, -3, 0, 1.03] }, core: { faces: [...bevel(core, core.map((p) => mid(p, [100, 136]))), face(core.map((p) => mid(p, [100, 136])), '#e6fdff')], lit: [face(core, '#e6fdff')], to: [0, -5, 0, 1.18], step: 1 } };
+};
+/** La hoja y sus nervios. */
+const leaf = (): Drawing => {
+  const spine: Point[] = [[176, 20], [138, 62], [104, 98], [66, 138]], up: Point[] = [[176, 20], [124, 22], [76, 42], [44, 82], [40, 126], [66, 138]], down: Point[] = [[176, 20], [178, 74], [160, 122], [120, 156], [76, 162], [66, 138]];
+  return {
+    stem: { faces: link([66, 138], [24, 184], 6), to: [-3, 3] },
+    up: { faces: [face([up[0]!, up[1]!, spine[1]!], '#6df1ff'), face([up[1]!, up[2]!, spine[2]!, spine[1]!], '#1fe0f8'), face([up[2]!, up[3]!, spine[3]!, spine[2]!], '#0bd4f9'), face([up[3]!, up[4]!, up[5]!], '#14b4f4')], to: [-4, -4] },
+    down: { faces: [face([down[0]!, spine[1]!, down[1]!], '#0a8fea'), face([down[1]!, spine[1]!, spine[2]!, down[2]!], '#037fe1'), face([down[2]!, spine[2]!, spine[3]!, down[3]!], '#0766bd'), face([down[3]!, spine[3]!, down[4]!], '#0a4f9e')], to: [4, 4] },
+    dew: { faces: gem(98, 66, 9, 8, 0.6, '#e6fdff'), lit: gem(98, 66, 9, 8, 0.6, '#ffffff'), to: [-14, 16, 0, 1.2], step: 1 },
+  };
+};
+/** La cruz y su pulso. */
+const health = (): Drawing => ({
+  cross: { faces: plus(100, 100, 90, 34, 14), to: [0, 0, 0, 0.96] },
+  pulse: { faces: link([40, 100], [76, 100], 5).concat(link([76, 100], [92, 70], 5), link([92, 70], [110, 130], 5), link([110, 130], [124, 100], 5), link([124, 100], [160, 100], 5)).map((f) => ({ ...f, fill: '#06204a' })), lit: link([40, 100], [76, 100], 5).concat(link([76, 100], [92, 70], 5), link([92, 70], [110, 130], 5), link([110, 130], [124, 100], 5), link([124, 100], [160, 100], 5)).map((f) => ({ ...f, fill: '#ffffff' })), step: 1 },
+});
+/** El escudo, y la estrella que guarda. */
+const shield = (): Drawing => {
+  const edge: Point[] = [[100, 8], [140, 28], [182, 34], [178, 104], [150, 154], [100, 192], [50, 154], [22, 104], [18, 34], [60, 28]];
+  return { shield: { faces: [...slab(edge, 14, '#0a8fea'), face([...inset(edge, 14).slice(5), inset(edge, 14)[0]!], '#14b4f4')], to: [0, 3] }, star: { faces: star(100, 96, 44), lit: glow(star(100, 96, 44)), to: [0, -3, 90, 1.12], step: 1 } };
+};
+/** La carpa se abre. */
+const tent = (): Drawing => ({
+  moon: { faces: gem(158, 38, 18, 10, 0.7), lit: gem(158, 38, 18, 10, 0.7, '#e6fdff'), to: [4, -6, 0, 1.15], step: 1 },
+  tent: { faces: [face([[92, 30], [92, 176], [6, 176]], '#1fe0f8'), face([[92, 30], [158, 96], [194, 164], [150, 176]], '#0766bd'), face([[92, 30], [150, 176], [92, 176]], '#0a8fea'), face([[92, 30], [6, 176], [36, 176]], '#6df1ff'), face([[92, 74], [122, 176], [62, 176]], '#06204a')] },
+  flap: { faces: [face([[92, 74], [92, 176], [62, 176]], '#0bd4f9')], to: [-9, 0, 4] }, light: { lit: gem(100, 152, 12, 8, 0.6, '#e6fdff'), step: 1 },
+});
+/** La calabaza se enciende por dentro. */
+const pumpkin = (): Drawing => {
+  const grin = [[[60, 90], [88, 96], [66, 112]], [[140, 90], [112, 96], [134, 112]], [[52, 126], [76, 134], [88, 126], [100, 136], [112, 126], [124, 134], [148, 126], [126, 158], [74, 158]]] as Point[][];
+  return { stem: { faces: [face([[92, 48], [90, 22], [108, 12], [116, 20], [108, 48]], '#1fe0f8')], to: [2, -3, 8] }, body: { faces: [...gem(48, 116, 46, 12, 0.7, '#0766bd'), ...gem(152, 116, 46, 12, 0.7, '#0766bd'), ...slab([[70, 48], [130, 48], [160, 82], [164, 134], [136, 180], [64, 180], [36, 134], [40, 82]], 13, '#0a8fea')] },
+    face: { faces: grin.map((p) => face(p, '#06204a')), lit: grin.map((p) => face(p, '#e6fdff')), step: 1 } };
+};
+/** El carro arranca. */
+const car = (): Drawing => {
+  const wheel = (x: number) => [...gem(x, 148, 27, 12, 0.7, '#06204a'), ...gem(x, 148, 10, 8)];
+  return {
+    ...Object.fromEntries([92, 112, 132].map((y, i): [string, Part] => [`wind-${i + 1}`, { lit: [face([[2, y], [18 - i * 3, y - 2], [18 - i * 3, y + 3]], '#6df1ff')], to: [-8, 0], step: i }])),
+    body: { faces: [...slab([[50, 88], [72, 44], [130, 44], [158, 88]], 9, '#0a4f9e'), face([[64, 84], [80, 54], [98, 54], [98, 84]], '#8feeff'), face([[106, 54], [125, 54], [143, 84], [106, 84]], '#1fe0f8'), ...slab([[14, 96], [28, 84], [160, 84], [188, 100], [192, 146], [10, 146]], 11, '#0a8fea')], to: [4, -2] },
+    light: { faces: [face([[176, 104], [189, 108], [190, 120], [176, 118]], '#e6fdff')], lit: [face([[176, 104], [200, 98], [200, 128], [176, 118]], '#ffffff')], to: [4, -2], step: 1 }, back: { faces: wheel(56), to: [4, 0, 90] }, front: { faces: wheel(146), to: [4, 0, 90] },
+  };
+};
 const PIECES = {
+  pot: pot(), paw: paw(), tree: tree(), sofa: sofa(), blocks: blocks(), book: book(), gift: gift(), flame: flame(), leaf: leaf(), health: health(), shield: shield(), tent: tent(), pumpkin: pumpkin(), car: car(),
   signal: signal(), coin: coin(), pad: pad(), plane: plane(), parcel: parcel(), network: network(), screen: screen(), diamond: diamond(), star: star(100, 100, 92), bubble: bubble(), horn: horn(), board: board(), cap: cap(), coming: coming(),
   shirt: shirt(), drop: drop(), heart: heart(), gem: gem(100, 100, 94, 8), phone: phone(), laptop: laptop(), speaker: speaker(), camera: camera(), home: home(), bulb: bulb(), washer: washer(), spray: spray(), gear: gear(), bike: bike(), suitcase: suitcase(), reader: reader(),
 } satisfies Record<string, Drawing>;

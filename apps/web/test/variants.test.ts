@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { neighbours } from '../src/lib/product-list';
-import { addTerm, fromSaved, inTiles, isSingle, missingTerms, newVariant, perMonth, toSaved } from '../src/lib/variants';
+import { addTerm, fromSaved, inTiles, isSingle, missingTerms, newVariant, perMonth, toSaved, without } from '../src/lib/variants';
 
 const saved = (label: string, price: number | null = null) => fromSaved({ id: label, label, price, available: true });
 
@@ -8,9 +8,15 @@ describe('opciones de un producto', () => {
   it('se editan como se leen y lo que no se toca vuelve igual', () => {
     const v = saved('30 DIAS', 9000);
     expect(v.label).toBe('30 días');
-    expect(toSaved(v)).toEqual({ label: '30 DIAS', price: 9000, available: true });
+    expect(toSaved(v)).toEqual({ label: '30 DIAS', price: 9000, available: true, sku: '', supplier: '', warehouse: '' });
     expect(toSaved({ ...v, label: '45 días' }).label).toBe('45 días');
     expect(toSaved(newVariant('60 días')).label).toBe('60 días');
+  });
+  it('al quitar una de las numeradas, las demás se vuelven a contar', () => {
+    const [a, b, c] = [saved('Opción 1'), saved('Opción 2'), saved('Opción 3')];
+    expect(without([a, b, c], a.key).map((v) => v.label)).toEqual(['Opción 1', 'Opción 2']);
+    expect(without([a, b], a.key).map((v) => v.label)).toEqual(['Único']);
+    expect(without([saved('30 DIAS'), saved('60 DIAS')], '30 DIAS').map((v) => v.label)).toEqual(['60 días']);
   });
   it('un precio único no muestra el nombre de la opción', () => {
     expect(isSingle([saved('ÚNICO')])).toBe(true);

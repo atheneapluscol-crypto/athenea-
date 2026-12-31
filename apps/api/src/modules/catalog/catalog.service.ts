@@ -27,8 +27,8 @@ const PAGE_SIZES = new Set([5, 24, 48, 100]);
 export const SLUGS_PER_PART = 10_000;
 export const searchWords = (q: string) => normalize(q).split(' ').filter(Boolean);
 /** Una o dos letras buscan el comienzo de una palabra: "tv" es TV, no las de en medio de otra. Y así la base las encuentra por su índice. */
-export const searchWhere = (q?: string): Prisma.ProductWhereInput =>
-  q ? { AND: searchWords(q).map((word) => (word.length > 2 ? { searchText: { contains: word } } : { OR: [{ searchText: { startsWith: word } }, { searchText: { contains: ` ${word}` } }] })) } : {};
+export const wordWhere = (word: string): Prisma.ProductWhereInput => (word.length > 2 ? { searchText: { contains: word } } : { OR: [{ searchText: { startsWith: word } }, { searchText: { contains: ` ${word}` } }] });
+export const searchWhere = (q?: string): Prisma.ProductWhereInput => (q ? { AND: searchWords(q).map(wordWhere) } : {});
 
 /** Lo que la tarjeta dice de las variantes: qué se puede elegir y si queda algo disponible. */
 const summary = (variants: { label: string; available: boolean }[]) => ({
@@ -93,7 +93,7 @@ export class CatalogService {
     const visible = collectIds(await this.tree());
     return this.db.variant.findMany({
       where: { id: { in: ids }, available: true, product: { status: 'ACTIVE', categoryId: { in: visible } } },
-      select: { id: true, label: true, price: true, product: { select: { name: true } } },
+      select: { id: true, label: true, price: true, sku: true, supplier: true, warehouse: true, product: { select: { name: true, sku: true } } },
     });
   }
 

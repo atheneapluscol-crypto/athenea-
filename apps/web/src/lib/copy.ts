@@ -11,9 +11,11 @@ export const BRANDS: Record<string, string> = Object.fromEntries(
 BRANDS.bogota = 'Bogotá';
 // En mayúsculas se escribieron sin tilde; en minúsculas la tilde sí hace falta
 export const ACCENTS: Record<string, string> = Object.fromEntries(
-  'música fotografía electrodomésticos más días día móvil básico gestión crédito genérico turísticos académicos asesorías clásico portátil audífonos cámara diseño telefonía teléfono televisión electrónico pokémon púrpura capitán estándar unión'.split(' ').map((w) => [w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), w]),
+  'música fotografía electrodomésticos más días día móvil básico gestión crédito genérico turísticos académicos asesorías clásico portátil audífonos cámara diseño telefonía teléfono televisión electrónico pokémon púrpura capitán estándar unión tecnología juguetería vehículos bisutería bebé'.split(' ').map((w) => [w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), w]),
 );
 ACCENTS.gamming = 'gaming';
+// Al quitar las tildes también se iba la de la eñe
+ACCENTS.piñateria = 'piñatería';
 /** Una palabra en mayúsculas, en minúscula y con su tilde. */
 export const softWord = (word: string) => { const lower = word.toLocaleLowerCase('es'); return ACCENTS[lower] ?? lower.replace(/([^s])([cs])ion$/, '$1$2ión'); };
 

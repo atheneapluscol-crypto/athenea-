@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { AdminProductQuery, BulkProductPatch, CategoryInput, CategoryOrder, ProductInput, ProductQuery, ProductSave, ReviewInput, type SessionUser } from '@athenea/contracts';
+import { AdminProductQuery, BulkProductPatch, CatalogPhotos, CategoryInput, CategoryOrder, ProductInput, ProductQuery, ProductSave, ReviewInput, type SessionUser } from '@athenea/contracts';
 import { z } from 'zod';
 import { Access, CurrentUser, JSON_TYPE, PUBLIC_CACHE, slugParam, uuid, zod } from '../../platform/http.js';
 import { CatalogWriteService } from './catalog-write.service.js';
@@ -28,6 +28,7 @@ class AdminCatalogController {
   @Put('products/:id') update(@Param('id', uuid) id: string, @Body(zod(ProductSave)) body: z.output<typeof ProductSave>, @CurrentUser() user: SessionUser) { return this.catalog.update(id, body, user.name); }
   @Put('products/:id/review') review(@Param('id', uuid) id: string, @Body(zod(ReviewInput)) { reviewed }: z.output<typeof ReviewInput>, @CurrentUser() user: SessionUser) { return this.catalog.review(id, reviewed, user.name); }
   @Delete('products/:id') @HttpCode(204) remove(@Param('id', uuid) id: string) { return this.catalog.remove(id); }
+  @Put('photos') photos(@Body(zod(CatalogPhotos)) { items }: z.output<typeof CatalogPhotos>, @CurrentUser() user: SessionUser) { return this.catalog.addPhotos(items, user.name); }
   @Get('categories') categories() { return this.catalog.listCategories(); }
   @Post('categories') createCategory(@Body(zod(CategoryInput)) body: z.output<typeof CategoryInput>) { return this.catalog.createCategory(body); }
   @Put('categories/order') @HttpCode(204) orderCategories(@Body(zod(CategoryOrder)) body: z.output<typeof CategoryOrder>) { return this.catalog.orderCategories(body); }
@@ -43,3 +44,4 @@ class AdminCatalogController {
 export class CatalogModule {}
 export { CatalogService, CatalogWriteService };
 export type { BulkColumns, BulkProduct } from './catalog-write.service.js';
+export type { BulkOption } from './options.js';

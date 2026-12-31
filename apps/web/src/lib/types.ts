@@ -13,7 +13,7 @@ export interface ProductRow {
   category: { id: string; name: string };
 }
 export interface ProductFull extends Omit<ProductRow, 'category'> {
-  description: string | null; formUrl: string | null; variants: { id: string; label: string; price: number | null; available: boolean }[];
+  description: string | null; formUrl: string | null; variants: { id: string; label: string; price: number | null; available: boolean; sku: string | null; supplier: string | null; warehouse: string | null }[];
 }
 export interface Category {
   id: string; slug: string; name: string; description: string | null; imageUrl: string | null; parentId: string | null;
@@ -21,7 +21,7 @@ export interface Category {
 }
 export interface Order {
   id: string; code: string; total: number; createdAt: string;
-  items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number }[];
+  items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number; source: string | null }[];
 }
 export interface Referral {
   id: string; code: string; referrerName: string; referrerPhone: string; name: string; phone: string; city: string | null; note: string | null; status: RStatus; createdAt: string;
@@ -38,7 +38,8 @@ export interface Applicant {
 }
 export interface ImportJob {
   id: string; fileName: string; status: 'INVALID' | 'READY' | 'QUEUED' | 'DONE' | 'FAILED'; failure: string | null; createdAt: string; finishedAt: string | null;
-  summary: { rows: number; products: number; created: number; updated: number; newCategories: string[] };
+  /** `store`: es la plantilla de la Tienda. `skipped`: los que se dejaron por fuera al revisarla. */
+  summary: { rows: number; products: number; created: number; updated: number; newCategories: string[]; store?: boolean; several?: number; same?: number; skipped?: number };
   errors?: { row: number; column: string; message: string }[];
 }
 export interface Lesson {

@@ -12,7 +12,7 @@ export function Members({ children, otherwise, wait = <div className="min-h-[60s
   return member === null ? wait : member ? children : otherwise;
 }
 
-/** Va antes que el contenido y corre apenas se lee: marca la página de quien ya hace parte antes de pintarla. Así lo que es solo para unos (`.newcomers`, `.members`) sale bien desde el primer instante, sin aparecer tarde ni empujar lo demás. */
+/** Va antes que el contenido y corre apenas se lee: marca la página de quien ya hace parte antes de pintarla. Así lo que es solo para unos (`.members`, `.undecided`) sale bien desde el primer instante, sin aparecer tarde ni empujar lo demás. */
 export const MemberMark = () => <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('${MEMBER}')!==null)document.documentElement.dataset.member=''}catch{}` }} />;
 
 /** En el lugar de una capacitación, para quien todavía no hace parte. */

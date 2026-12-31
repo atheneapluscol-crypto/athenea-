@@ -24,14 +24,16 @@ test('sin sesión, el panel solo muestra la entrada; con un código equivocado, 
 test('el dueño sube un archivo con errores, lo corrige y lo aplica', async ({ page }) => {
   await entrar(page);
   await page.goto(`${PANEL}/panel/carga`);
-  const send = (price: string) => page.locator('input[type=file]').setInputFiles({ name: 'catalogo.csv', mimeType: 'text/csv', buffer: Buffer.from(
+  const send = (price: string) => page.getByLabel('Archivo de productos').setInputFiles({ name: 'catalogo.csv', mimeType: 'text/csv', buffer: Buffer.from(
     `sku,nombre,categoria,descripcion,opcion,variante,precio,estado\n${mark},${name},STREAMING,Para probar,Duración,30 DIAS,${price},ACTIVO\n${mark},${name},STREAMING,Para probar,Duración,60 DIAS,18000,ACTIVO\n`) });
   await send('caro');
-  await expect(page.getByText('Corrige estas filas en tu archivo')).toBeVisible();
+  await expect(page.getByText('Hay filas por corregir')).toBeVisible();
+  await page.getByRole('link', { name: 'Carga masiva' }).last().click();
   await send('10000');
-  await page.getByRole('button', { name: 'Aplicar 1 producto' }).click();
+  await expect(page.getByRole('button', { name: `Ver ${name}` })).toContainText('10.000');
+  await page.getByRole('button', { name: 'Subir 1 producto' }).click();
   // Lo aplica el proceso de tareas: si no estuviera andando, se quedaría en cola
-  await expect(page.getByText('Los cambios ya están en el catálogo.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('1 producto ya está en el catálogo')).toBeVisible({ timeout: 30_000 });
 });
 
 test('cambia un precio y la página lo muestra', async ({ page }) => {

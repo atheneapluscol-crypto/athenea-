@@ -1,9 +1,10 @@
 import { Worker } from 'node:worker_threads';
 import { PayloadTooLargeException } from '@nestjs/common';
 import type { RowError } from './parse.js';
+import type { Stocked } from './store.js';
 
-export type SheetTask = { do: 'read'; file: Uint8Array; name: string } | { do: 'write' };
-export type Reading = { unreadable: true } | { unreadable: false; rows: number; errors: RowError[]; skus: string[]; paths: string[][]; payload: string };
+export type SheetTask = { do: 'read'; file: Uint8Array; name: string; line?: string; stocked?: Stocked } | { do: 'write'; headers?: string[] };
+export type Reading = { unreadable: true } | { unreadable: false; rows: number; store: boolean; errors: RowError[]; several: number; same: number; skus: string[]; paths: string[][]; payload: string };
 
 /** En las pruebas corre el ya compilado: un hilo no pasa por el traductor de Vitest. */
 const FILE = new URL('./sheet.worker.js', import.meta.url.replace(/\/src\/(modules\/.*\.ts)$/, '/dist/$1'));

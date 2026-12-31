@@ -36,7 +36,7 @@ async function send(calls: { method: Method; url: string; body?: unknown; cookie
 it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const { cookie } = await h.admin(), post = async (url: string, body: unknown) => (await h.call('POST', url, { cookie, body })).body;
   const category = (await post('/admin/catalog/categories', { name: 'C' })).id;
-  const variants = [{ label: 'a', price: 1000, available: true }], product = { name: 'P', sku: 'P-1', description: 'd', categoryId: category, optionName: 'PLAZO', imageUrls: ['https://a.co/a.jpg'], status: 'ACTIVE', position: 1, variants };
+  const variants = [{ label: 'a', price: 1000, available: true, sku: 'P-2', supplier: 'Uno', warehouse: 'CALI' }], product = { name: 'P', sku: 'P-1', description: 'd', categoryId: category, optionName: 'PLAZO', imageUrls: ['https://a.co/a.jpg'], status: 'ACTIVE', position: 1, variants };
   const saved = await post('/admin/catalog/products', product);
   const course = await post('/admin/training/courses', { title: 'T', published: true }), lesson = await post(`/admin/training/courses/${course.id}/lessons`, { title: 'L' });
   const live = (await post('/admin/training/live', { title: 'S', startsAt: '2030-01-01T10:00:00Z', minutes: 60 }))[0], task = await post('/admin/tasks', { title: 'x', day: '2026-01-01' });
@@ -48,6 +48,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const applicantId = (await h.db.applicant.findFirstOrThrow()).id;
   const courseBody = { title: 'T', slug: 't', description: 'd', coverUrl: 'https://a.co/a.jpg', published: true, position: 1, initial: true }, lessonBody = { title: 'L', summary: 's', body: 'b', videoId: 'dQw4w9WgXcQ', documentUrl: 'https://a.co/a.pdf', durationSeconds: 3, resources: [{ title: 'r', url: 'https://a.co' }] };
   const session = { title: 'S', description: 'd', host: 'h', startsAt: '2030-01-01T10:00:00Z', minutes: 60, joinUrl: 'https://a.co' };
+  const batch = (await h.upload('/admin/imports', cookie, 'p.csv', 'SKU;CATEGORIA;NOMBRE;BODEGA;PRECIO\nAT1;Aseo;Trapero;CALI;1000')).body.id;
   /** Un cuerpo válido por ruta. Una ruta nueva sin el suyo rompe esta prueba. */
   const BODIES: Record<string, [url: string, body: unknown][]> = {
     'POST /orders': [['/orders', { idempotencyKey: randomUUID(), items: [{ variantId: saved.variants[0].id, quantity: 1 }] }]],
@@ -66,6 +67,10 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'PATCH /admin/catalog/products': [['/admin/catalog/products', { ids: [saved.id], status: 'ACTIVE', categoryId: category, priceChangePercent: 10 }]],
     'PUT /admin/catalog/products/:id': [[`/admin/catalog/products/${saved.id}`, { ...product, reviewed: true }]],
     'PUT /admin/catalog/products/:id/review': [[`/admin/catalog/products/${saved.id}/review`, { reviewed: true }]],
+    'PUT /admin/catalog/photos': [['/admin/catalog/photos', { items: [{ sku: 'P-1', imageUrls: ['https://a.co/b.jpg'] }] }]],
+    'POST /admin/imports/photos': [['/admin/imports/photos', { names: ['P-1.jpg'] }]],
+    'POST /admin/imports/:id/photos': [[`/admin/imports/${batch}/photos`, { names: ['AT1.jpg'] }]],
+    'PUT /admin/imports/:id/products': [[`/admin/imports/${batch}/products`, { items: [{ sku: 'AT1', imageUrls: ['https://a.co/b.jpg'], skipped: true }] }]],
     'POST /admin/people': [['/admin/people', { name: 'Ana' }]],
     'POST /admin/catalog/categories': [['/admin/catalog/categories', { name: 'H', slug: 'h', description: 'd', imageUrl: 'https://a.co', parentId: category, position: 1, isActive: true }]],
     'PUT /admin/catalog/categories/:id': [[`/admin/catalog/categories/${category}`, { name: 'C', description: 'd', parentId: null, position: 0, isActive: true }]],
@@ -99,7 +104,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
 it('ninguna dirección absurda tumba ninguna ruta', async () => {
   const { cookie } = await h.admin();
   const ids = ['%00', '%', '%ff', '..%2f..', 'x'.repeat(300), '-1', '0', randomUUID(), 'null', '%F0%9F%9A%80', "'"], values = ['%00', '%25%5F%5C', 'x'.repeat(5_000), '-1', '1e3', '0x10', 'NaN', '__proto__', '', '%F0%9F%9A%80', '999999999999999999999', '10000'];
-  const names = ['q', 'page', 'pageSize', 'sort', 'category', 'status', 'issue', 'period', 'by', 'following', 'constructor', 'q[]', 'q[a]'];
+  const names = ['q', 'page', 'pageSize', 'sort', 'category', 'status', 'issue', 'period', 'by', 'following', 'after', 'section', 'warehouse', 'supplier', 'show', 'constructor', 'q[]', 'q[a]'];
   const calls = h.routes().filter((r) => ['GET', 'DELETE'].includes(r.method)).flatMap(({ method, path }) => {
     const plain = path.replace(/:\w+/g, randomUUID());
     return [...(path.includes(':') ? ids.map((id) => path.replace(/:\w+/g, () => id)) : []), ...(method === 'GET' ? names.flatMap((n) => [...values.map((v) => `${plain}?${n}=${v}`), `${plain}?${n}=1&${n}=2`]) : [])].map((url) => ({ method, url, cookie }));
