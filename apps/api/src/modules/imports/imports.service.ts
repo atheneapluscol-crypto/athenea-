@@ -8,7 +8,7 @@ import { PrismaService } from '../../platform/prisma.service.js';
 import { normalize, pathKey } from '../../platform/text.js';
 import { CatalogWriteService, type BulkColumns, type BulkOption, type BulkProduct } from '../catalog/index.js';
 import { matchPhotos, wanted } from './photos.js';
-import { inThread, type Reading } from './sheets.js';
+import { inThread, type Listing, type Reading } from './sheets.js';
 
 export const IMPORT_QUEUE = 'catalog-import';
 const QUEUE_TIMEOUT_MS = 3000;
@@ -43,10 +43,22 @@ export class ImportsService {
     @InjectQueue(IMPORT_QUEUE) private readonly queue: Queue<{ id: string }>,
   ) {}
 
+  /** La línea de la Tienda, donde entra lo de los proveedores. */
+  line() { return this.db.category.findFirst({ where: { slug: STORE, parentId: null }, select: { id: true, name: true } }); }
+
+  /** La lista completa que manda el bot, sin guardarla. */
+  async readList(file: Buffer, fileName: string) {
+    const read = await inThread<Listing | null>({ do: 'list', file, name: fileName, line: (await this.line())?.name });
+    if (!read) throw new BadRequestException('No es la plantilla de la Tienda: SKU, CATEGORIA, NOMBRE, BODEGA, PRECIO, NOMBRE BODEGA y PROVEEDOR');
+    // Con una fila mala no se sabe si falta un producto o si no se pudo leer
+    if (read.errors.length) throw new BadRequestException(`La lista tiene filas que no se entienden. Fila ${read.errors[0]!.row}, ${read.errors[0]!.column}: ${read.errors[0]!.message}`);
+    return read;
+  }
+
   /** Lee y valida, sin tocar el catálogo. El dueño revisa el resumen y confirma. */
   async preview(file: Buffer, fileName: string, userId: string) {
     if (!/\.(xlsx|csv)$/i.test(fileName)) throw new BadRequestException('Sube un archivo .xlsx o .csv');
-    const line = await this.db.category.findFirst({ where: { slug: STORE, parentId: null }, select: { id: true, name: true } });
+    const line = await this.line();
     const read = await inThread<Reading>({ do: 'read', file, name: fileName, line: line?.name, stocked: await this.catalog.stocked(line?.id) });
     if (read.unreadable) throw new BadRequestException('No se pudo leer el archivo. ¿Está dañado o protegido?');
     const { rows, store, errors, several, same, skus, paths, payload } = read;

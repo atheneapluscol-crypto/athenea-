@@ -20,7 +20,8 @@ class AuditInterceptor implements NestInterceptor {
   async intercept(ctx: ExecutionContext, next: CallHandler) {
     const req = ctx.switchToHttp().getRequest<Req>();
     const path = req.url.split('?')[0]!;
-    if (req.method === 'GET' || !req.user || !path.startsWith('/admin/')) return next.handle();
+    // Hablar con el asistente no cambia nada del catálogo
+    if (req.method === 'GET' || !req.user || !path.startsWith('/admin/') || path.startsWith('/admin/assistant/talk')) return next.handle();
     const body = req.body;
     const fields = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body).slice(0, 50) : [];
     const { id: actorId, name: actorName } = req.user, conn = req.headers[LIVE_HEADER];

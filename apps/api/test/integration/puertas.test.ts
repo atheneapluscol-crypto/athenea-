@@ -21,13 +21,14 @@ const all = () => h.routes().map((r) => ({ ...r, url: r.path.replace(/:\w+/g, ra
 it('desde la página, ninguna ruta del panel existe: ni con la sesión del dueño ni diciendo venir del panel', async () => {
   const routes = all().filter((r) => inPanel(r.path));
   expect(routes.length).toBeGreaterThan(40);
-  await Promise.all(routes.map(async ({ method, url }) => {
+  // En serie: con los módulos nuevos ya son más de MAX_IN_FLIGHT (80) y en paralelo el servidor responde 503.
+  for (const { method, url } of routes) {
     for (const headers of DOORS) {
       const { status, body } = await h.call(method, url, { cookie, headers });
       expect([status, body], `${method} ${url}`).toEqual([404, { statusCode: 404, error: 'Not Found', message: `Cannot ${method} ${url}` }]);
     }
     expect((await h.call(method, url, { headers: { host: PANEL } })).status, `${method} ${url} por su puerta`).not.toBe(404);
-  }));
+  }
 });
 
 it('fuera del panel no queda ninguna ruta que pida sesión', async () => {

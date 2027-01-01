@@ -23,6 +23,10 @@ x-api-env: &api-env
   BUNNY_LIBRARY_ID: ${BUNNY_LIBRARY_ID:-}
   BUNNY_TOKEN_KEY: ${BUNNY_TOKEN_KEY:-}
   BUNNY_CDN_HOST: ${BUNNY_CDN_HOST:-}
+  BOT_KEY: ${BOT_KEY:-}
+  BOT_URL: ${BOT_URL:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  CHAT_PER_DAY: ${CHAT_PER_DAY:-300}
 x-web: &web
   <<: *app
   image: athenea-web

@@ -16,6 +16,14 @@ const Env = z.object({
   WEB_URL: z.string().default('').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)).pipe(z.array(z.url({ protocol: /^https?$/ }))),
   /** La comparte el servidor web: sus lecturas de páginas no cuentan contra el límite por IP. */
   WEB_SERVER_KEY: z.string().min(24).optional().or(z.literal('').transform(() => undefined)),
+  /** La comparte el bot que mira Dropi: con ella deja su lista y cuenta lo que le respondieron. Sin ella, esas direcciones no existen. */
+  BOT_KEY: z.string().min(32).optional().or(z.literal('').transform(() => undefined)),
+  /** Dónde contesta ese bot: lo que se le pide desde el panel sale para allá. Sin ella, el panel solo recibe. */
+  BOT_URL: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin).optional().or(z.literal('').transform(() => undefined)),
+  /** La llave de Claude, para preguntarle al asistente escribiendo. Sin ella, lo que se escribe le llega tal cual al bot. */
+  ANTHROPIC_API_KEY: optional,
+  /** Cuántas preguntas se le pueden hacer al día entre todos: cada una cuesta. */
+  CHAT_PER_DAY: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(600),
   /** Solicitudes atendidas a la vez. A la siguiente se le responde 503 al instante, en vez de dejarlas a todas esperando. */
   MAX_IN_FLIGHT: z.coerce.number().int().min(1).default(2_000),

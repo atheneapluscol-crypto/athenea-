@@ -13,6 +13,7 @@ import { count } from '@/lib/format';
 import { useDashboard } from '@/lib/hooks';
 import { GROUPS, SECTION_NAMES, useMe, visible, wear } from '@/lib/taste';
 import { useTogether } from '@/lib/together';
+import { Assistant } from './assistant';
 import { Avatar } from './avatar';
 import { Cursors, Present } from './together';
 import { Button, Failed, cx } from './ui';
@@ -143,6 +144,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main id="contenido" className="min-h-[calc(100dvh-4rem)] rounded-t-2xl border border-line bg-sheet px-5 pt-6 shadow-sheet sm:px-8 sm:pt-7 lg:my-2.5 lg:mr-2.5 lg:min-h-[calc(100dvh-1.25rem)] lg:rounded-2xl">
         <div className="mx-auto max-w-[80rem] pb-8">{children}</div>
       </main>
+      <Assistant />
       <Cursors />
     </div>
   );

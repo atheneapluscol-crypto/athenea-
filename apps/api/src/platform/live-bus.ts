@@ -11,7 +11,9 @@ export type LiveNews =
   | { t: 'move'; conn: string; path: string; spot: Spot | null; touch: boolean }
   | { t: 'changed'; path: string; by: string; conn: string | null }
   /** A esa persona se le acabó la sesión: se le cambió el código o se quitó. */
-  | { t: 'kick'; userId: string };
+  | { t: 'kick'; userId: string }
+  /** Le llegó algo a su conversación con el asistente. */
+  | { t: 'said'; userId: string };
 type Listener = (news: LiveNews, from: string) => void;
 
 /** Cada noticia se entrega aquí mismo y, por Redis, a las demás copias. Sin Redis, cada copia sigue con los suyos. */

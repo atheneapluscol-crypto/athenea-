@@ -8,7 +8,9 @@ import { groupStore, type Stocked } from './store.js';
 export const HEADERS = ['sku', 'nombre', 'categoria', 'descripcion', 'opcion', 'variante', 'precio', 'imagenes', 'estado', 'formulario', 'bodega', 'proveedor', 'sku opcion'] as const;
 /** En la plantilla de la Tienda, `bodega` es la ciudad y esta, cómo se llama. */
 const PLACE = 'nombre bodega';
-type Header = (typeof HEADERS)[number] | typeof PLACE;
+/** Cuántas unidades quedan. Solo la trae la lista del bot, para el asistente. */
+const STOCK = 'existencias';
+type Header = (typeof HEADERS)[number] | typeof PLACE | typeof STOCK;
 /** Otras formas de llamar a la misma columna. */
 const ALSO: Partial<Record<string, string>> = { imagenes: 'imagen' };
 const REQUIRED: Header[] = ['nombre', 'categoria', 'precio'];
@@ -54,12 +56,12 @@ export async function readTable(file: Buffer, name: string): Promise<unknown[][]
  * Una fila por variante. Filas con el mismo SKU forman un solo producto.
  * La plantilla de la Tienda (SKU, CATEGORIA, NOMBRE, BODEGA, PRECIO, NOMBRE BODEGA, PROVEEDOR) trae la bodega y ni variantes ni estado. En ella cada categoría
  * es una sección de la línea `line`, cada fila es lo que ofrece un proveedor, y las que se llaman igual son un solo producto con varias opciones.
- * `stocked`: lo que ya hay en el catálogo.
+ * `stocked`: lo que ya hay en el catálogo. `loose`: cada fila por su lado, sin juntar las que se llaman igual.
  */
-export function parseTable(table: unknown[][], line = 'TIENDA', stocked?: Stocked): ParsedImport {
+export function parseTable(table: unknown[][], line = 'TIENDA', stocked?: Stocked, loose = false): ParsedImport {
   const errors: RowError[] = [];
   const header = (table[0] ?? []).map((h) => normalize(String(h ?? '')));
-  const index = new Map([...HEADERS, PLACE].map((h) => [h, header.findIndex((name) => name === h || name === ALSO[h as keyof typeof ALSO])] as const));
+  const index = new Map([...HEADERS, PLACE, STOCK].map((h) => [h, header.findIndex((name) => name === h || name === ALSO[h as keyof typeof ALSO])] as const));
   const has = (h: Header) => index.get(h)! >= 0;
   const store = has('bodega') && !has('variante') && !has('estado');
   const columns: BulkColumns = { variants: has('variante'), warehouse: has('bodega'), supplier: has('proveedor'), optionSku: has('sku opcion'), description: has('descripcion'), optionName: has('opcion'), formUrl: has('formulario'), status: has('estado') };
@@ -106,7 +108,7 @@ export function parseTable(table: unknown[][], line = 'TIENDA', stocked?: Stocke
     if (optionSku && !SKU.test(optionSku)) fail('sku opcion', 'Solo letras, números, punto y guion (máximo 80)');
     if (!status) fail('estado', 'Usa: activo, borrador o archivado');
 
-    const variant = { label, price: price ?? null, sku: optionSku === sku && has('variante') ? null : optionSku, supplier, warehouse };
+    const variant = { label, price: price ?? null, sku: optionSku === sku && has('variante') ? null : optionSku, supplier, warehouse, ...(has(STOCK) && cell(STOCK) ? { stock: Math.max(0, Math.trunc(Number(cell(STOCK)) || 0)) } : {}) };
     const existing = bySku.get(sku);
     if (!existing) {
       bySku.set(sku, { sku, name, categoryPath, description: str('descripcion') || null, optionName: str('opcion') || null, formUrl, imageUrls, status: status ?? 'DRAFT', variants: [variant] });
@@ -120,6 +122,6 @@ export function parseTable(table: unknown[][], line = 'TIENDA', stocked?: Stocke
     else existing.variants.push(variant);
   }
   if (rows === 0) errors.push({ row: 1, column: '', message: 'El archivo no tiene productos' });
-  if (!store) return { same: 0, products: [...bySku.values()], columns, errors, rows, store };
+  if (!store || loose) return { same: 0, products: [...bySku.values()], columns, errors, rows, store };
   return { ...groupStore([...bySku.values()], stocked), columns, errors, rows, store };
 }

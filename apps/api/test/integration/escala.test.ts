@@ -18,8 +18,9 @@ const COUNTS_ALL = new Set(['/admin/training/stats']);
 let h: Harness, cookie: string, asked: { text: string; values: unknown[] }[] = [];
 const original = pg.Client.prototype.query as (...args: unknown[]) => unknown;
 
+const KEY = 'llave-del-bot-solo-para-estas-pruebas';
 beforeAll(async () => {
-  h = await startApp(); await h.reset();
+  process.env.BOT_KEY = KEY; h = await startApp(); await h.reset();
   ({ cookie } = await h.admin());
   // Con su propia conexión: la de la API corta a los 5 s
   const fill = new pg.Client({ connectionString: process.env.DATABASE_URL }), run = (sql: string) => fill.query(sql);
@@ -38,6 +39,12 @@ beforeAll(async () => {
   await run(`INSERT INTO courses (id, slug, title, published) VALUES (gen_random_uuid(), 'curso', 'Curso', true)`);
   await run(`INSERT INTO lessons (id, course_id, title, position) SELECT gen_random_uuid(), id, 'Pieza ' || n, n FROM courses, generate_series(1, 4) n`);
   await run(`INSERT INTO lesson_views (lesson_id, visitor_id) SELECT l.id, gen_random_uuid() FROM lessons l, generate_series(1, ${PEOPLE / 4})`);
+  // La mitad de lo que dijo Dropi sigue por decidir, y la otra mitad ya se decidió en tandas
+  await run(`UPDATE variants SET supplier = 'Proveedor ' || (price % 40), warehouse = 'CALI' WHERE price IS NOT NULL`);
+  await run(`INSERT INTO supply_reports (id, stocked, rows) SELECT gen_random_uuid(), true, ${PRODUCTS} FROM generate_series(1, 50)`);
+  await run(`INSERT INTO supply_changes (id, kind, state, sku, name, supplier, product_id, odd, undo, batch, decided_by, decided_at)
+    SELECT gen_random_uuid(), (ARRAY['gone', 'price', 'sold_out', 'moved'])[1 + n % 4], s, p.sku, p.name, 'Proveedor ' || n % 40, p.id, n % 90 = 0, CASE WHEN s = 'APPLIED' THEN '{}'::jsonb END, CASE WHEN s = 'APPLIED' THEN md5((n / 100)::text)::uuid END, 'Ana', CASE WHEN s = 'APPLIED' THEN now() - (n / 100) * interval '1 day' END
+    FROM (SELECT *, position AS n FROM products) p, unnest(ARRAY['PENDING', 'APPLIED']) s`);
   await new DaysCounter(h.db).run();
   // También pone al día los índices de búsqueda, como hace sola la base en producción
   await run('VACUUM ANALYZE'); await fill.end();
@@ -48,8 +55,8 @@ beforeAll(async () => {
   } as never;
 });
 afterAll(async () => {
-  pg.Client.prototype.query = original as never;
-  await h.db.$executeRawUnsafe('TRUNCATE orders, order_days, products, categories, applicants, referrals, courses CASCADE');
+  delete process.env.BOT_KEY; pg.Client.prototype.query = original as never;
+  await h.db.$executeRawUnsafe('TRUNCATE orders, order_days, products, categories, applicants, referrals, courses, supply_reports, supply_changes CASCADE');
   await h.app.close();
 });
 
@@ -59,7 +66,7 @@ const flat = (node: Node): Node[] => [node, ...(node.Plans ?? []).flatMap(flat)]
 /** Lo que leyó de más cada consulta que hizo una pantalla. */
 async function excess(url: string) {
   asked = [];
-  const { status, body } = await h.call('GET', url, { cookie });
+  const { status, body } = await h.call('GET', url, { cookie, headers: { 'x-bot-key': KEY } });
   expect(status, `${url} ${JSON.stringify(body)?.slice(0, 200)}`).toBe(200);
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL }), found: string[] = [], queries = asked;
   // Con tan pocos datos leer de corrido sale barato, y con millones no: aquí solo lo hace si no tiene otro camino
@@ -93,6 +100,7 @@ it('ninguna pantalla lee la base entera', async () => {
     ...['TODAY', 'WEEK', 'MONTH'].flatMap((p) => [`/admin/orders?period=${p}`, `/admin/orders/top?period=${p}`]), ...['DAY', 'WEEK', 'MONTH'].map((by) => `/admin/orders/trend?by=${by}`),
     ...['C0004321', 'PRODUCTO+99', 'nada'].map((q) => `/admin/orders?q=${q}`),
     ...['status=NEW', 'q=Persona+3210', 'q=3000791', 'q=nadie'].flatMap((q) => [`/admin/applicants?${q}`, `/admin/referrals?${q}`]),
+    ...['kind=gone', 'kind=price&odd=true', 'kind=moved&supplier=Proveedor+7', 'page=9'].map((q) => `/admin/assistant/changes?${q}`),
     `/training/courses/${course.slug}`, `/training/lessons/${course.lessons[0]!.id}`, `/admin/training/courses/${course.id}/survey`,
   ];
   const urls = [...new Set([...plain, ...more])], bad: string[] = [];

@@ -6,7 +6,7 @@ import { CacheService } from '../../platform/cache.service.js';
 import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { normalize, pathKey, sha256, slugify } from '../../platform/text.js';
 import { ORDER_BY, searchWords, wordWhere } from './catalog.service.js';
-import { mergeOptions, type BulkOption } from './options.js';
+import { mergeOptions, numbered, type BulkOption, type SavedOption } from './options.js';
 import { createsCycle } from './tree.js';
 
 export interface BulkProduct {
@@ -15,6 +15,9 @@ export interface BulkProduct {
 }
 /** Columnas opcionales presentes en el archivo. Si una falta, se conserva lo que ya tenía el producto. Las que son `?` no venían en las cargas de antes. */
 export type BulkColumns = Record<'description' | 'optionName' | 'formUrl' | 'status', boolean> & { variants?: boolean; warehouse?: boolean; supplier?: boolean; optionSku?: boolean };
+
+/** Lo que se le hace a la opción de un SKU: cambiarle datos, quitarla (`null`), o devolverla completa si ya no estaba. */
+export interface OptionEdit { productId: string; sku: string; set: Partial<SavedOption> | null }
 
 const CHUNK = 1000, EXPORT_CHUNK = 5000;
 /** Lo que se rehace en la web: solo el árbol, que va en todas las listas; o todo. */
@@ -219,6 +222,51 @@ export class CatalogWriteService {
     await count();
   }
 
+  // ---- Lo que el asistente pone al día, una vez aprobado ----
+  /** Dónde está hoy la opción de cada SKU. */
+  async optionsOf(tx: Tx, skus: string[]) {
+    const rows = await tx.$queryRaw<(SavedOption & { sku: string; productId: string; product: string; status: string; alone: boolean })[]>`
+      SELECT coalesce(v.sku, p.sku) AS sku, v.label, v.price, v.available, v.supplier, v.warehouse, p.id AS "productId", p.name AS product, p.status::text AS status, p.variant_count < 2 AS alone
+      FROM products p JOIN variants v ON v.product_id = p.id WHERE v.sku = ANY(${skus}::text[]) OR (v.sku IS NULL AND p.sku = ANY(${skus}::text[]))`;
+    return new Map(rows.map((r) => [r.sku, r]));
+  }
+
+  /**
+   * Cambia, quita o devuelve opciones, y a las demás del mismo producto no les pasa nada. Nunca deja un producto vacío: el que se
+   * quedaría sin ninguna conserva las suyas y se archiva. Devuelve cuáles.
+   */
+  async reshape(tx: Tx, edits: OptionEdit[], by: string): Promise<Set<string>> {
+    const empty = new Set<string>(), groups = [...Map.groupBy(edits, (e) => e.productId)];
+    for (let i = 0; i < groups.length; i += CHUNK) {
+      const wanted = new Map(groups.slice(i, i + CHUNK).map(([id, list]) => [id, new Map(list.map((e) => [e.sku, e.set]))]));
+      const found = await tx.product.findMany({ where: { id: { in: [...wanted.keys()] } }, select: { id: true, sku: true, variants: { orderBy: { position: 'asc' } } } });
+      const rows: (SavedOption & { product_id: string; position: number })[] = [], heads: { id: string; sku: string }[] = [];
+      for (const p of found) {
+        const sets = wanted.get(p.id)!, had = p.variants.map(({ label, price, available, sku, supplier, warehouse }) => ({ label, price, available, sku: sku ?? p.sku, supplier, warehouse })), known = new Set(had.map((o) => o.sku));
+        const kept = had.flatMap((o) => { const set = sets.get(o.sku); return set === null ? [] : [{ ...o, ...set }]; });
+        const next = numbered([...kept, ...[...sets].flatMap(([sku, set]) => (set?.label && !known.has(sku) ? [{ ...(set as SavedOption), sku }] : []))]);
+        if (!next.length) { empty.add(p.id); continue; }
+        // El SKU del producto es el de una de sus opciones: si se va esa, lo toma la que quede de primera
+        if (!next.some((o) => o.sku === p.sku)) heads.push({ id: p.id, sku: next[0]!.sku! });
+        rows.push(...next.map((o, position) => ({ ...o, position, product_id: p.id })));
+      }
+      const ids = [...new Set(rows.map((r) => r.product_id))];
+      if (!ids.length) continue;
+      await tx.$executeRaw`UPDATE products p SET sku = coalesce(h.sku, p.sku), updated_at = now(), updated_by = ${by} FROM unnest(${ids}::uuid[]) i(id) LEFT JOIN jsonb_to_recordset(${JSON.stringify(heads)}::jsonb) AS h(id uuid, sku text) ON h.id = i.id WHERE p.id = i.id`;
+      await this.setVariants(tx, ids, rows);
+    }
+    await this.setStatus(tx, [...empty], 'ARCHIVED', by);
+    return empty;
+  }
+
+  async setStatus(tx: Tx, ids: string[], status: 'ACTIVE' | 'ARCHIVED', by: string) {
+    if (ids.length) await tx.$executeRaw`UPDATE products SET status = ${status}::"ProductStatus", updated_at = now(), updated_by = ${by} WHERE id = ANY(${ids}::uuid[])`;
+  }
+  async rename(tx: Tx, names: { id: string; name: string }[], by: string) {
+    const rows = names.map((n) => ({ ...n, search: searchText(n.name) }));
+    if (rows.length) await tx.$executeRaw`UPDATE products p SET name = x.name, search_text = x.search, updated_at = now(), updated_by = ${by} FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(id uuid, name text, search text) WHERE p.id = x.id`;
+  }
+
   published(tags?: string[]) { return this.cache.invalidate('catalog', tags); }
 
   // ---- Imágenes ----
@@ -272,7 +320,7 @@ export class CatalogWriteService {
   }
 
   /** Las categorías que hay: `ids`, por su ruta "PADRE > HIJA"; `labels`, esa ruta por su id. */
-  async categoryIndex() { return pathIndex(await this.db.category.findMany({ select: { id: true, name: true, parentId: true } })); }
+  async categoryIndex(db: Tx | PrismaService = this.db) { return pathIndex(await db.category.findMany({ select: { id: true, name: true, parentId: true } })); }
 
   /** Todo el catálogo, una fila por variante, de a pocos miles de productos y en texto: ni la base ni este proceso cargan con todo a la vez. */
   async *exportRows(): AsyncGenerator<string> {
@@ -331,13 +379,13 @@ export class CatalogWriteService {
   }
 
   /** De qué producto es cada SKU del catálogo, y qué hay en esa línea: el nombre y la categoría de cada uno, en su orden. */
-  async stocked(line?: string) {
-    const { labels } = await this.categoryIndex(), root = line && labels.get(line);
+  async stocked(line?: string, db: Tx | PrismaService = this.db) {
+    const { labels } = await this.categoryIndex(db), root = line && labels.get(line);
     const inside = new Map([...labels].filter(([, label]) => root && (label === root || label.startsWith(`${root} > `))).map(([id, label]) => [id, label.split(' > ')]));
     const [[row], products] = await Promise.all([
-      this.db.$queryRaw<{ owners: Record<string, string> | null }[]>`
+      db.$queryRaw<{ owners: Record<string, string> | null }[]>`
         SELECT jsonb_object_agg(sku, owner ORDER BY own) AS owners FROM (SELECT sku, sku AS owner, 0 AS own FROM products UNION ALL SELECT v.sku, p.sku, 1 FROM variants v JOIN products p ON p.id = v.product_id WHERE v.sku IS NOT NULL) s`,
-      this.db.$queryRaw<{ sku: string; name: string; category: string; archived: boolean }[]>`SELECT sku, name, category_id::text AS category, status = 'ARCHIVED' AS archived FROM products WHERE category_id = ANY(${[...inside.keys()]}::uuid[]) ORDER BY position, id`,
+      db.$queryRaw<{ sku: string; name: string; category: string; archived: boolean }[]>`SELECT sku, name, category_id::text AS category, status = 'ARCHIVED' AS archived FROM products WHERE category_id = ANY(${[...inside.keys()]}::uuid[]) ORDER BY position, id`,
     ]);
     return { owners: row!.owners ?? {}, products: products.map(({ category, ...p }) => ({ ...p, path: inside.get(category)! })) };
   }
@@ -369,13 +417,13 @@ export class CatalogWriteService {
   }
 
   /** `touched`: los productos que cambian, y de ahí sale qué páginas hay que rehacer; o directamente cuáles son. */
-  private async write<T>(touched: string[] | { tags?: string[] }, run: (tx: Tx) => Promise<T>): Promise<T> {
+  async write<T>(touched: string[] | { tags?: string[] }, run: (tx: Tx) => Promise<T>, limits?: { timeout: number; maxWait: number }): Promise<T> {
     const { result, tags } = await this.db.$transaction(async (tx) => {
       await takeTurn(tx);
       if (!Array.isArray(touched)) return { result: await run(tx), tags: touched.tags };
       const before = await onSale(tx, touched), result = await run(tx);
       return { result, tags: await this.pagesOf(tx, before, await onSale(tx, touched)) };
-    });
+    }, limits);
     await this.published(tags);
     return result;
   }

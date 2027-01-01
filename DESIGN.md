@@ -34,7 +34,9 @@ Dos superficies: el **panel** (claro y denso) y el **sitio público** (la noche 
 - Los menús son propios (`picker.tsx`): con muchas opciones se busca escribiendo. Nada de `select` del sistema en lo que se rediseñe.
 - Los avisos salen arriba al centro: abajo están los botones de guardar. En el calendario, abajo, para no tapar los nombres de los días.
 - Un gráfico por pregunta (`trend-chart.tsx`): un solo color, `brand`, y `ink` en lo señalado. La trama de cuadros es textura; la altura de la columna es el dato exacto. Se lee también con el teclado y siempre dice contra qué se compara.
-- Movimiento de 150 a 200 ms y solo para indicar un cambio de estado.
+- El asistente es un búho, el de Atenea (`components/owl.tsx` el dibujo, `lib/owl.ts` cómo se mueve). Solo, escribe en su portátil y a ratos busca con la lupa; si alguien mueve el cursor o escribe, lo mira; al acercarse saluda, al abrir el chat vuela hasta él y guarda el portátil, mientras piensa vuelve a trabajar, y cuando algo queda aprobado se alegra. Cada gesto es una meta con resortes, no una animación grabada: se puede interrumpir siempre. Toma el color del panel; el portátil es siempre la noche. Solo va a 30 cuadros y con movimiento reducido se queda quieto.
+- El chat del asistente muestra una cosa a la vez: el resumen, la conversación, o los cambios de una clase en toda la ventana, con una sola lista que se desplaza y los botones abajo. Nada de tarjetas dentro de tarjetas. Abre en el resumen; la conversación es otra pantalla, y se entra de una si llegó algo que no se ha visto. Una hoja trae su comparación en el mismo sitio, y solo el último mensaje tiene sus opciones abiertas. Con el chat cerrado, el búho avisa con una frase: "Ya está tu hoja".
+- Movimiento de 150 a 200 ms y solo para indicar un cambio de estado. La excepción es el búho.
 - Diálogos solo para confirmar lo que no se puede deshacer, o al salir con cambios sin guardar.
 
 ## Sitio público

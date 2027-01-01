@@ -19,6 +19,7 @@
     "load": "node load/run.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@athenea/contracts": "^0.1.0",
     "@fastify/cookie": "^11.1.6",
     "@fastify/etag": "^6.2.2",

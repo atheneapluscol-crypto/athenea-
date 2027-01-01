@@ -58,6 +58,7 @@ model User {
   updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions     Session[]
   resets       PasswordReset[]
+  messages     AssistantMessage[]
 
   @@map("users")
 }
@@ -156,6 +157,8 @@ model Variant {
 
   // Además, un índice solo con las que no tienen precio (migración 0013)
   @@unique([productId, label])
+  /// El asistente mira qué tiene cada proveedor
+  @@index([supplier])
   @@map("variants")
 }
 
@@ -174,6 +177,76 @@ model ImportJob {
   finishedAt DateTime?    @map("finished_at") @db.Timestamptz(3)
 
   @@map("import_jobs")
+}
+
+/// Cada lista de lo que hay en Dropi que manda el bot. La lista no se guarda: solo lo que salió de compararla
+model SupplyReport {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// Dice cuántas unidades quedan de cada uno
+  stocked    Boolean
+  rows       Int
+  /// De cuándo es el dato más viejo de la lista
+  seenAt     DateTime? @map("seen_at") @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("supply_reports")
+}
+
+/// Una diferencia entre el catálogo y Dropi. No le hace nada al catálogo hasta que una persona la aprueba
+model SupplyChange {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  /// gone, sold_out, back, price, moved, renamed o new
+  kind      String
+  /// PENDING, APPLIED, REJECTED o UNDONE
+  state     String    @default("PENDING")
+  sku       String
+  name      String
+  supplier  String
+  productId String?   @map("product_id") @db.Uuid
+  before    Json      @default("{}")
+  after     Json      @default("{}")
+  /// Se sale de lo normal: un precio que salta, o un proveedor que pierde casi todo de un día para otro
+  odd       Boolean   @default(false)
+  /// Desde qué lista se sabe. Lo que se contesta por WhatsApp vale solo para lo que ya estaba cuando se preguntó
+  since     DateTime  @default(now()) @db.Timestamptz(3)
+  /// La fila de la lista, para lo que entra como producto
+  row       Json?
+  /// Cómo estaba la opción antes de aplicarlo. Sin esto no se puede deshacer
+  undo      Json?
+  /// Lo que se decidió de una sola vez
+  batch     String?   @db.Uuid
+  decidedBy String?   @map("decided_by")
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+  /// En qué hojas del bot salió, para mirarlas por aparte (`AssistantMessage`)
+  docs      String[]  @default([]) @db.Uuid
+
+  // Además, uno solo de cada diferencia por decidir (migración 0022)
+  @@index([state, kind, supplier, id])
+  @@index([sku, kind])
+  @@index([batch])
+  @@index([docs], type: Gin)
+  @@map("supply_changes")
+}
+
+/// Un mensaje con el asistente. Cada persona del panel tiene su conversación
+model AssistantMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// El que le puso el bot: si lo manda dos veces, entra una
+  key       String?  @unique @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// me, bot o ai
+  who       String
+  /// Lo que dice y lo que ofrece (`Said` en la API)
+  body      Json
+  /// Falta algo por llegar después de este
+  working   Boolean  @default(false)
+  /// La hoja que trajo, comprimida
+  file      Bytes?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, id])
+  @@map("assistant_messages")
 }
 
 model Course {

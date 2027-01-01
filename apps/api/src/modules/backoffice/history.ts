@@ -66,7 +66,7 @@ const ROUTES = ([
   [`catalog/products(?:/${ID})?(?:/review)?`, 'product'], [`catalog/categories(?:/${ID}|/order)?`, 'category'],
   [`training/courses/${ID}/lessons/order`, 'course'], [`training/courses/[^/]+/lessons`, 'lesson'], [`training/lessons/${ID}`, 'lesson'],
   [`training/courses(?:/${ID}|/order)?`, 'course'], [`training/live(?:/${ID})?`, 'live'], [`tasks(?:/${ID})?`, 'task'],
-  [`referrals/${ID}`, 'referral'], [`applicants/${ID}`, 'applicant'], [`people(?:/${ID})?(?:/code)?`, 'person'], [`imports/${ID}/confirm`, 'import'],
+  [`referrals/${ID}`, 'referral'], [`applicants/${ID}`, 'applicant'], [`people(?:/${ID})?(?:/code)?`, 'person'], [`imports/${ID}/confirm`, 'import'], ['assistant/(?:decisions|undo)', 'supply'],
 ] as [string, HistoryKind][]).map(([path, kind]) => [new RegExp(`^/admin/${path}$`, 'i'), kind] as const);
 
 /** De un texto largo, el pedazo donde empieza a ser distinto. */
@@ -95,6 +95,7 @@ export async function watch(db: Db, method: string, path: string): Promise<((res
   const { kind } = route, known = route.found![1], read = READ[kind]!, before = known ? await read(db, known) : null;
   const tell = (action: HistoryAction, subject: string, facts: HistoryChange[] = [], id = known): Told => ({ action, kind, subject, subjectId: id, changes: facts as unknown as Prisma.InputJsonValue[] });
   return async (result, sent) => {
+    if (kind === 'supply') { const { count } = result as { count: number }; return count && (sent as { approve?: boolean }).approve !== false ? tell(path.endsWith('/undo') ? 'undone' : 'approved', String(count)) : undefined; }
     if (path.endsWith('/order')) return tell('ordered', before?.subject ?? '');
     if (method === 'PATCH' && !known) return { ...tell('edited', String((result as { updated?: number } | undefined)?.updated ?? (sent as Body)?.ids?.length ?? 0), await inBulk(db, sent as Body)), kind: 'products' };
     if (method === 'DELETE') return before ? tell('deleted', before.subject, compare(before.facts, [])) : undefined;

@@ -114,7 +114,7 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
       for (const seat of this.seats.values()) if (seat.peer.path === path && seat.peer.conn !== news.conn && !seat.peer.away) this.send(seat, move);
     } else if (news.t === 'changed') {
       for (const seat of this.seats.values()) if (seat.peer.conn !== news.conn) this.send(seat, news);
-    } else for (const seat of this.seats.values()) if (seat.peer.id === news.userId) void this.check(seat);
+    } else for (const seat of this.seats.values()) if (seat.peer.id === news.userId) { if (news.t === 'said') this.send(seat, { t: 'said' }); else void this.check(seat); }
   };
 
   /** Si su sesión ya no vale, se va ya. Si la acaba de renovar, vuelve a entrar con la nueva. */

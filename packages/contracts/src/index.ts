@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isVideoId, JOIN_QUESTIONS } from './navegador.js';
+import { isVideoId, JOIN_QUESTIONS, SUPPLY_KINDS } from './navegador.js';
 import { transcriptLines, transcriptText, type TranscriptLine } from './transcript.js';
 
 export * from './navegador.js';
@@ -364,8 +364,8 @@ export type Spot = z.infer<typeof Spot>;
 /** Lo que cuenta cada navegador. */
 // ---- Qué cambió cada persona ----
 export const HistoryQuery = z.object({ person: z.uuid().optional(), before: z.uuid().optional() });
-export type HistoryAction = 'created' | 'edited' | 'deleted' | 'reviewed' | 'unreviewed' | 'ordered' | 'imported' | 'code';
-export type HistoryKind = 'product' | 'products' | 'category' | 'course' | 'lesson' | 'live' | 'task' | 'referral' | 'applicant' | 'person' | 'import';
+export type HistoryAction = 'created' | 'edited' | 'deleted' | 'reviewed' | 'unreviewed' | 'ordered' | 'imported' | 'code' | 'approved' | 'undone';
+export type HistoryKind = 'product' | 'products' | 'category' | 'course' | 'lesson' | 'live' | 'task' | 'referral' | 'applicant' | 'person' | 'import' | 'supply';
 /** Un dato, antes y después, ya en palabras. `of`: la opción del producto. Vacío es que no había, o que ya no está. */
 export interface HistoryChange { field: string; of?: string; from: string; to: string }
 export interface HistoryItem { id: string; at: string; person: { id: string; name: string }; action: HistoryAction; kind: HistoryKind; subjectId: string | null; subject: string; changes: HistoryChange[] }
@@ -383,4 +383,68 @@ export type LiveOutput =
   | { t: 'hello'; conn: string }
   | { t: 'people'; people: LivePeer[] }
   | { t: 'move'; conn: string; spot: Spot | null; touch: boolean }
-  | { t: 'changed'; path: string; by: string; conn: string | null };
+  | { t: 'changed'; path: string; by: string; conn: string | null }
+  /** Llegó algo a la conversación con el asistente. */
+  | { t: 'said' };
+
+// ---------- Asistente: el catálogo al día con Dropi ----------
+export type SupplyKind = (typeof SUPPLY_KINDS)[number];
+const Kind = z.enum(SUPPLY_KINDS);
+/** Lo que importa de una opción en cada diferencia. Solo viene lo que cambia. */
+export interface SupplySide { name?: string; price?: number | null; supplier?: string; warehouse?: string | null }
+export interface SupplyChange { id: string; kind: SupplyKind; sku: string; name: string; supplier: string; productId: string | null; before: SupplySide; after: SupplySide; odd: boolean }
+export interface SupplyGroup { kind: SupplyKind; count: number; odd: number; suppliers: { name: string; count: number }[] }
+/** Lo último que se aplicó y todavía se puede deshacer. */
+export interface SupplyBatch { id: string; by: string; at: string; count: number }
+export interface SupplyOverview {
+  /** `seenAt`: de cuándo es el dato más viejo que trae. */
+  report: { id: string; at: string; seenAt: string | null; rows: number; stocked: boolean } | null;
+  pending: number; groups: SupplyGroup[];
+  /** Proveedores que se quedarían sin nada en el catálogo, y cuánto tienen hoy. */
+  empty: { name: string; count: number }[];
+  last: SupplyBatch | null;
+  /** Con quién se habla al escribir: con la inteligencia artificial, con el bot de Dropi, o todavía con nadie. */
+  talks: 'ai' | 'bot' | null;
+  /** El bot está conectado: se le pueden pedir hojas. */
+  bot: boolean;
+}
+export const SupplyQuery = z.object({ kind: Kind.optional(), supplier: Search, q: Search, odd: z.stringbool().optional(), /** Solo lo que salió en esa hoja. */ doc: z.uuid().optional(), page: intParam(1, 10_000), pageSize: intParam(20, 100) });
+/** Lo que se decide: un grupo entero, o solo esas. `report`: la lista que se estaba mirando; si llegó otra, no se aplica a ciegas. Lo de una hoja (`doc`) ya dice cuáles son. */
+export const SupplyDecision = z.object({
+  report: z.uuid().optional(), doc: z.uuid().optional(), approve: z.boolean(), kind: Kind.optional(), supplier: Search, ids: z.array(z.uuid()).min(1).max(500).optional(),
+  /** Las que se salen de lo normal, que se deciden aparte. Con `ids`, esas sean como sean. */
+  odd: z.boolean().default(false),
+}).refine((d) => d.report || d.doc, { path: ['report'], message: 'Falta qué lista se estaba mirando' });
+export const SupplyUndo = z.object({ batch: z.uuid() });
+export interface SupplyDone { count: number; left: number; batch: string | null }
+const PanelId = z.string().regex(/^panel-[0-9a-f-]{36}$/).transform((v) => v.slice(6)).pipe(z.uuid());
+/** Lo que le contestaron al bot. `de`: quién, si fue desde el panel. */
+export const BotAnswer = z.object({ report: z.uuid(), approve: z.boolean(), by: text(80), de: PanelId.optional() });
+/** Lo que el bot le contesta a una persona del panel, con la forma de un mensaje de WhatsApp. `a: null`: un aviso de la cuenta, para todas. `sigue`: falta algo por llegar. */
+export const BotMessage = z.object({
+  id: z.uuid(), a: PanelId.nullable(), tipo: z.string().max(20), payload: z.unknown(), sigue: z.boolean().default(false),
+  doc: z.object({ fmt: z.string().max(20).transform(storable), total: z.number().int().min(0).nullish(), titulo: z.string().max(200).transform(storable).default(''), entero: z.boolean().default(false) }).nullish(),
+});
+/** `fresh`: cuántas no se habían contado antes. `message`: el texto para WhatsApp; `null` si no hay nada por decidir. `asks`: se contesta con sí o no; si no, hay que verlo en el panel. */
+export interface BotNotice { report: string; pending: number; fresh: number; message: string | null; asks: boolean }
+/** Lo que se le escribe, o el botón que se tocó. */
+export const ChatInput = z.object({ text: text(2_000), option: z.string().min(1).max(256).optional() });
+export interface ChatCard { kind: SupplyKind; supplier?: string }
+/** Una hoja que armó el bot. `state`: se puede comparar, es de otro formato, ya está vieja, o no se alcanzó a traer. */
+export interface ChatFile {
+  name: string; title: string; size: number; rows: number | null; state: 'ready' | 'plain' | 'old' | 'lost';
+  /** Lo que dio al compararla. `same`: las que están igual; `kept`: las que ya se decidió dejar como están; `out`: no se proponen, por agotadas o repetidas. `groups` es lo que falta por decidir ahora. */
+  compared: { at: string; seenAt: string | null; rows: number; same: number; kept: number; out: number; found: number; groups: { kind: SupplyKind; count: number; odd: number }[] } | null;
+}
+export interface ChatMessage {
+  id: string; at: string; who: 'me' | 'bot' | 'ai'; text: string;
+  /** Botones y listas: se contestan tocándolos. */
+  options?: { id: string; title: string; detail?: string }[];
+  link?: { url: string; title: string }; cards?: ChatCard[]; file?: ChatFile;
+  /** Es el resultado de comparar la página con Dropi. */
+  news?: boolean;
+  /** Falta algo por llegar después de este. */
+  working?: boolean;
+}
+/** Cada renglón de lo que va contestando. `card`: le muestra esos cambios, con sus botones. */
+export type ChatPiece = { t: 'text'; text: string } | { t: 'doing'; text: string } | ({ t: 'card' } & ChatCard) | { t: 'end' } | { t: 'error'; text: string };

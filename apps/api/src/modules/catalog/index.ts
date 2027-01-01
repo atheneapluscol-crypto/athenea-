@@ -43,5 +43,5 @@ class AdminCatalogController {
 })
 export class CatalogModule {}
 export { CatalogService, CatalogWriteService };
-export type { BulkColumns, BulkProduct } from './catalog-write.service.js';
-export type { BulkOption } from './options.js';
+export type { BulkColumns, BulkProduct, OptionEdit } from './catalog-write.service.js';
+export type { BulkOption, SavedOption } from './options.js';

@@ -22,7 +22,7 @@ export async function startApp(trustedProxies: string[] = []) {
       method, url, payload: options.body as object | undefined, ...(options.ip ? { remoteAddress: options.ip } : {}),
       headers: { ...(options.cookie ? { cookie: options.cookie } : {}), ...options.headers },
     });
-    const isJson = String(res.headers['content-type']).includes('json');
+    const isJson = /^application\/(problem\+)?json/.test(String(res.headers['content-type']));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return { status: res.statusCode, headers: res.headers, raw: res.rawPayload, body: (isJson && res.payload ? JSON.parse(res.payload) : res.payload) as any };
   };
@@ -33,7 +33,7 @@ export async function startApp(trustedProxies: string[] = []) {
     async reset() {
       // Con tablas casi vacías, borrar cuesta 1 ms y TRUNCATE 37
       // Limpiar no es lo que se prueba: si el equipo está ahogado y la conexión no llega a tiempo, se intenta otra vez
-      await vi.waitFor(() => db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql))), { timeout: 20_000, interval: 200 });
+      await vi.waitFor(() => db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals', 'supply_changes', 'supply_reports'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql))), { timeout: 20_000, interval: 200 });
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };
@@ -65,13 +65,14 @@ export async function startApp(trustedProxies: string[] = []) {
       const res = await call('POST', '/auth/login', { body: { code: CODE } });
       return { id: user.id, cookie: cookieOf(res.headers) };
     },
-    upload(url: string, cookie: string, filename: string, content: Buffer | string, type = 'application/octet-stream') {
+    upload(url: string, cookie: string, filename: string, content: Buffer | string, type = 'application/octet-stream', headers: Record<string, string> = {}, fields: Record<string, string> = {}) {
       const boundary = 'X-LIMITE';
       const payload = Buffer.concat([
+        ...Object.entries(fields).map(([name, value]) => Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`)),
         Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${type}\r\n\r\n`),
         Buffer.from(content), Buffer.from(`\r\n--${boundary}--\r\n`),
       ]);
-      return call('POST', url, { cookie, body: payload, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } });
+      return call('POST', url, { cookie, body: payload, headers: { ...headers, 'content-type': `multipart/form-data; boundary=${boundary}` } });
     },
   };
 }

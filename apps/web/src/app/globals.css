@@ -181,6 +181,12 @@ dialog[open] { animation: aparecer 180ms var(--ease-out); }
 @keyframes aparecer { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 
+/* El búho del asistente, en el color que tenga el panel. El portátil es siempre la noche de la marca */
+.owl {
+  --owl-core: oklch(from var(--color-brand) 0.66 calc(c * 1.1) calc(h - 8)); --owl-mid: oklch(from var(--color-brand) 0.74 calc(c * 0.95) calc(h - 16)); --owl-soft: oklch(from var(--color-brand) 0.85 calc(c * 0.55) calc(h - 20)); --owl-rim: oklch(from var(--color-brand) 0.965 calc(c * 0.16) calc(h - 20));
+  --owl-light: oklch(from var(--color-brand) 0.92 calc(c * 0.7) calc(h - 45)); --owl-beak: oklch(0.83 0.13 78); --owl-lid: var(--color-night-up); --owl-edge: oklch(1 0 0 / 0.14);
+}
+
 /* Control deslizante propio, para acercar la foto */
 @utility slide {
   appearance: none; height: 1.75rem; background: transparent; cursor: pointer;

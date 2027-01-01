@@ -3,7 +3,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import writeExcel from 'write-excel-file/node';
 import { normalize, pathKey } from '../../platform/text.js';
 import { DEFAULT_VARIANT, HEADERS, STATUS_LABELS, parseTable, readTable } from './parse.js';
-import type { Reading, SheetTask } from './sheets.js';
+import type { Listing, Reading, SheetTask } from './sheets.js';
 
 type Cell = string | number | null;
 const STATUS_NAMES = Object.fromEntries(Object.entries(STATUS_LABELS).map(([es, en]) => [en, es]));
@@ -26,6 +26,17 @@ async function read({ file, name, line, stocked }: Extract<SheetTask, { do: 'rea
   };
 }
 
+/** Cuántas filas de la lista lleva cada consulta: así ninguna tarda más porque el catálogo crezca. */
+const PART = 4_000;
+
+/** Lo que no es la plantilla de la Tienda no es una lista. */
+async function list({ file, name, line }: Extract<SheetTask, { do: 'list' }>): Promise<Listing | null> {
+  const table = await readTable(Buffer.from(file), name).catch(() => null), read = table && parseTable(table, line, undefined, true);
+  if (!read?.store) return null;
+  const all = read.products.map((p) => ({ ...p, ...keyed(p) }));
+  return { rows: read.rows, errors: read.errors.slice(0, 5), stocked: read.products.some((p) => p.variants[0]?.stock !== undefined), list: Array.from({ length: Math.ceil(all.length / PART) }, (_, i) => JSON.stringify(all.slice(i * PART, (i + 1) * PART))) };
+}
+
 /** Las filas llegan por tandas, en texto, y al final un aviso vacío. */
 async function write(headers?: string[]): Promise<Buffer> {
   const rows: Cell[][] = [];
@@ -37,4 +48,4 @@ async function write(headers?: string[]): Promise<Buffer> {
 }
 
 const task = workerData as SheetTask;
-parentPort!.postMessage(task.do === 'read' ? await read(task) : await write(task.headers));
+parentPort!.postMessage(task.do === 'read' ? await read(task) : task.do === 'list' ? await list(task) : await write(task.headers));

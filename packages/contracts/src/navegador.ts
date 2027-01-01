@@ -15,3 +15,7 @@ export const JOIN_QUESTIONS = [
   { id: 'pago', text: 'Vendes un plan de internet. ¿Cuándo te pagamos la comisión?', options: ['El mismo día', 'El viernes de la semana siguiente', 'A fin de mes'], right: 1, why: 'Lo que factures de lunes a domingo se paga el viernes de la semana siguiente.' },
   { id: 'credito', text: 'Tu cliente quiere un crédito. ¿Qué le cobras por adelantado?', options: ['El estudio', 'Un porcentaje', 'Nada'], right: 2, why: 'Nunca se cobra nada por adelantado en un crédito: eso es fraude. Tu ganancia es la comisión que te paga ATHENEA+.' },
 ] as const;
+
+// ---------- Asistente ----------
+/** En qué se puede diferenciar el catálogo de lo que hay en Dropi, en el orden en que se cuenta. */
+export const SUPPLY_KINDS = ['gone', 'sold_out', 'price', 'moved', 'renamed', 'back', 'new'] as const;

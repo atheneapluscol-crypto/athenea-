@@ -223,6 +223,7 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 | `orders` | Consulta por chat: el mensaje, su código, el registro y cómo van en el tiempo |
 | `site` | Barra, hero, contacto, preguntas, legales, centro de gestiones |
 | `media` | Lo que el dueño sube, y video firmado de Bunny |
+| `assistant` | El asistente del panel: compara el catálogo con lo que hay en Dropi, pide permiso para cada cambio y conversa |
 | `backoffice` | Resumen, salud y qué cambió cada persona (`history.ts`, tabla `audit_logs`) |
 
 ## Reglas
@@ -239,6 +240,10 @@ No hay simulacros: la base, Redis, las webs y los almacenes de las pruebas son s
 - Al volver a subirla, cada opción conserva su número y las nuevas van al final (`catalog/options.ts`). Lo que el archivo no menciona se queda: puede ser la lista de un solo proveedor.
 - El SKU, el proveedor y la bodega son internos: van en cada opción, no salen de la API pública ni buscando por ellos. El panel sí los busca (`products.internal_text`), y cada consulta guarda de quién era la opción ese día (`order_items.source`).
 - Las fotos se reconocen por su nombre: el SKU (`SKU-2` es la segunda), o el nombre completo del producto si no se repite; sirve el SKU de cualquiera de sus opciones (`imports/photos.ts`).
+- El bot de Dropi no cambia nada: deja su lista en `POST /bot/lista` y la página guarda las diferencias (`supply_changes`). El catálogo cambia cuando alguien las aprueba, en el panel o contestando por WhatsApp (`POST /bot/respuesta`), y se puede deshacer. Lo que se sale de lo normal solo se aprueba en el panel. Algo "ya no está" solo si el bot lo dice por su código (`retirados`): que falte en la lista no significa nada.
+- El panel es otro canal del bot. Lo que se escribe sale firmado a `BOT_URL/panel` y la respuesta entra por `POST /bot/mensaje`, con la forma de un mensaje de WhatsApp (`whatsapp.ts` lo traduce). Cada persona tiene su conversación (`assistant_messages`, 30 días). Los mensajes llevan número: si el bot repite uno, entra una sola vez.
+- Las hojas se traen apenas llegan, porque su enlace dura 15 minutos, y solo desde `BOT_URL`. Para comparar una se le preguntan al bot las existencias de ese momento (`/panel-estado`); si no contesta, no se compara. Solo sirve la plantilla de la empresa (las demás no traen el código) y de menos de 12 horas.
+- Las herramientas del chat solo leen. Para cambiar algo muestra una tarjeta, y el botón lo presiona una persona.
 - Detrás de un proxy o CDN define `TRUSTED_PROXIES`; si no, todos los usuarios comparten un mismo límite.
 
 ## Skills de Claude Code

@@ -14,11 +14,11 @@ import { Picker } from './picker';
 import { Face } from './together';
 import { Empty, Failed, Frame, SkeletonRows } from './ui';
 
-const VERB: Record<HistoryAction, string> = { created: 'creó', edited: 'cambió', deleted: 'eliminó', reviewed: 'revisó', unreviewed: 'quitó la marca de revisado a', ordered: 'cambió el orden de', imported: 'cargó', code: 'dio otro código a' };
+const VERB: Record<HistoryAction, string> = { created: 'creó', edited: 'cambió', deleted: 'eliminó', reviewed: 'revisó', unreviewed: 'quitó la marca de revisado a', ordered: 'cambió el orden de', imported: 'cargó', code: 'dio otro código a', approved: 'aprobó', undone: 'deshizo' };
 /** Cómo se nombra cada cosa y dónde se abre. */
 const NOUN: Record<HistoryKind, [one: string, href?: (id: string) => string]> = {
   product: ['', (id) => `/panel/productos/${id}`], products: [''], category: ['la categoría', (id) => `/panel/categorias/${id}`], course: ['la capacitación', (id) => `/panel/capacitaciones/${id}`], lesson: ['la lección'],
-  live: ['la sesión', () => '/panel/sesiones'], task: ['el pendiente', () => '/panel/sesiones'], referral: ['al referido', () => '/panel/referidos'], applicant: ['al aspirante', () => '/panel/aspirantes'], person: [''], import: ['el archivo', () => '/panel/carga'],
+  live: ['la sesión', () => '/panel/sesiones'], task: ['el pendiente', () => '/panel/sesiones'], referral: ['al referido', () => '/panel/referidos'], applicant: ['al aspirante', () => '/panel/aspirantes'], person: [''], import: ['el archivo', () => '/panel/carga'], supply: [''],
 };
 const ORDERED: Partial<Record<HistoryKind, string>> = { category: 'las categorías', course: 'las capacitaciones' };
 const DELETED = 'eliminado después';
@@ -54,7 +54,7 @@ const FEW = 4;
 function Row({ item: { at, person, action, kind, subjectId, subject, changes }, who }: { item: HistoryItem; who?: Person }) {
   const [all, setAll] = useState(false);
   const [noun, href] = NOUN[kind], shown = all ? changes : changes.slice(0, action === 'edited' ? 6 : action === 'imported' ? FEW : 0), rest = changes.length - shown.length;
-  const name = kind === 'products' ? plural(Number(subject), 'producto', 'productos') : sentenceCase(subject) || (kind === 'referral' || kind === 'applicant' ? DELETED : '');
+  const name = kind === 'supply' ? plural(Number(subject), 'cambio de Dropi', 'cambios de Dropi') : kind === 'products' ? plural(Number(subject), 'producto', 'productos') : sentenceCase(subject) || (kind === 'referral' || kind === 'applicant' ? DELETED : '');
   const strong = 'font-medium text-ink [overflow-wrap:anywhere]';
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 px-4 py-3">
