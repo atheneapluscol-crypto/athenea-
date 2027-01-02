@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function SoportePage() {
   return (
-    <section className="support-page bg-white">
+    <section className="support-page tile-night bg-night">
       <SupportChat open mode="page" />
     </section>
   );

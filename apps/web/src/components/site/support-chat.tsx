@@ -1,12 +1,12 @@
 'use client';
 import type { SupportMe, SupportMessage, SupportOrder, SupportStatus, SupportSync } from '@athenea/contracts';
-import { IconArrowRight, IconArrowUp, IconBrandWhatsapp, IconLogout, IconMaximize, IconMessageCircle, IconMicrophone, IconPackage, IconX } from '@tabler/icons-react';
+import { IconArrowRight, IconArrowUp, IconBrandWhatsapp, IconCheck, IconClock, IconLogout, IconMaximize, IconMessageCircle, IconMicrophone, IconPackage, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { cop, pastDay, timeOfDay } from '@/lib/format';
 import { joined } from '@/lib/progress';
-import { cleanSystemText, ORDER_STATUS_META, sameTurn, startsNewDay, SUPPORT_STATUS_META } from '@/lib/support';
+import { cleanSystemText, isActiveLicense, ORDER_STATUS_META, sameTurn, startsNewDay } from '@/lib/support';
 import { AttachmentList, MediaButtons, StagedAttachment, uploadSupportFile, useVoiceRecorder, validatePickedFile } from '../support-media';
 import { DOCUMENT_ERROR, isDocument } from './already';
 import { siteButton } from './parts';
@@ -29,17 +29,6 @@ type Tab = 'chat' | 'orders';
 const POLL_MS = 3_000;
 const POLL_JITTER_MS = 1_000;
 const POLL_BACKOFF_MS = 8_000;
-const QUICK_CHIPS = [
-  { label: 'Mis pedidos', text: 'Mis pedidos' },
-  { label: 'Pagos', text: 'Comisiones y pagos' },
-  { label: 'Asesor', text: 'Hablar con un asesor' },
-] as const;
-const SIDEBAR_SHORTCUTS = [
-  { label: 'Ver mis pedidos', text: 'Mis pedidos' },
-  { label: 'Comisiones y pagos', text: 'Comisiones y pagos' },
-  { label: 'Capacitaciones', text: 'Capacitaciones' },
-  { label: 'Hablar con un asesor', text: 'Hablar con un asesor' },
-] as const;
 
 function mergeMessages(prev: SupportMessage[], next: SupportMessage[]) {
   if (!next.length) return prev;
@@ -53,81 +42,118 @@ function StatusPill({ status }: { status: SupportOrder['status'] }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-sm font-medium ${meta.tone}`}>{meta.label}</span>;
 }
 
-function SupportStatusPill({ status }: { status: SupportStatus }) {
-  const meta = SUPPORT_STATUS_META[status];
-  return <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-sm font-medium ${meta.tone}`}>{meta.label}</span>;
-}
-
 function ThreadHeader({
   session,
   isPage,
+  tab,
+  onTab,
   onClose,
   onLogout,
   switching,
 }: {
   session: SupportMe | null;
   isPage: boolean;
+  tab: Tab;
+  onTab: (next: Tab) => void;
   onClose: () => void;
   onLogout: () => void;
   switching: boolean;
 }) {
-  const statusMeta = session ? SUPPORT_STATUS_META[session.status] : null;
+  const activeCount = session ? session.orders.filter(isActiveLicense).length : 0;
   return (
-    <header className={`flex shrink-0 items-center gap-3 px-5 py-3.5 ${isPage ? 'border-b border-line bg-white lg:px-8' : ''}`}>
-      <span className={`grid size-10 shrink-0 place-items-center rounded-full bg-cyan text-night ${isPage && session ? 'lg:hidden' : ''}`}>
-        <IconMessageCircle size={20} aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        {isPage ? (
-          <h1 className="truncate font-display text-base font-semibold text-ink">
-            {session ? 'Conversación de soporte' : 'Soporte ATHENEA+'}
-          </h1>
-        ) : (
-          <h2 className="truncate font-display text-base font-semibold text-ink">Soporte ATHENEA+</h2>
-        )}
-        <p className="truncate text-sm text-muted">
-          {session
-            ? `${session.firstName ? `${session.firstName} · ` : ''}Doc. ${session.documentMask}${statusMeta ? ` · ${statusMeta.label}` : ''}`
-            : 'Consultas y seguimiento de pedidos'}
-        </p>
+    <header className={`flex shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-5 py-3 ${isPage ? `md:px-8 md:py-3.5 lg:px-10 ${session?.registered ? 'md:grid md:grid-cols-[1fr_auto_1fr]' : ''}` : ''}`}>
+      <div className="flex min-w-0 items-center gap-3 md:justify-self-start">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cyan text-night shadow-button">
+          <IconMessageCircle size={20} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          {isPage ? (
+            <h1 className="truncate font-display text-base font-semibold text-ink">
+              Soporte ATHENEA+
+            </h1>
+          ) : (
+            <h2 className="truncate font-display text-base font-semibold text-ink">Soporte ATHENEA+</h2>
+          )}
+          <p className="tnum truncate text-sm text-muted">
+            {session ? `${session.firstName ? `${session.firstName} · ` : ''}Doc. ${session.documentMask}` : 'Atención y seguimiento de pedidos'}
+          </p>
+        </div>
       </div>
-      {isPage && session ? (
-        <div className="hidden lg:block"><SupportStatusPill status={session.status} /></div>
+
+      {isPage && session?.registered ? (
+        <nav aria-label="Secciones de soporte" className="hidden items-center gap-1 rounded-full border border-line bg-wash p-1 md:flex">
+          <button
+            type="button"
+            aria-pressed={tab === 'chat'}
+            onClick={() => onTab('chat')}
+            className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors ${tab === 'chat' ? 'bg-white text-ink shadow-button' : 'text-muted hover:text-ink'}`}
+          >
+            <IconMessageCircle size={16} className={tab === 'chat' ? 'text-brand' : ''} aria-hidden />
+            Conversación
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'orders'}
+            onClick={() => onTab('orders')}
+            className={`tnum inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors ${tab === 'orders' ? 'bg-white text-ink shadow-button' : 'text-muted hover:text-ink'}`}
+          >
+            <IconPackage size={16} className={tab === 'orders' ? 'text-brand' : ''} aria-hidden />
+            Mis pedidos
+            {activeCount > 0 ? (
+              <span className="rounded-full bg-ok-wash px-2 text-sm font-medium text-ok">{activeCount}</span>
+            ) : null}
+          </button>
+        </nav>
       ) : null}
-      {!isPage ? (
-        <Link
-          href="/soporte"
-          onClick={onClose}
-          aria-label="Abrir soporte en página completa"
-          title="Abrir en pestaña completa"
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ice hover:text-ink"
-        >
-          <IconMaximize size={20} aria-hidden />
-        </Link>
-      ) : null}
-      {session ? (
-        <button
-          type="button"
-          onClick={onLogout}
-          disabled={switching}
-          aria-label="Cambiar documento"
-          title="Cambiar documento"
-          className={`grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ice hover:text-ink disabled:opacity-50 ${isPage ? 'lg:hidden' : ''}`}
-        >
-          <IconLogout size={20} aria-hidden />
-        </button>
-      ) : null}
-      {!isPage ? (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar chat de soporte"
-          title="Cerrar"
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ice hover:text-ink"
-        >
-          <IconX size={20} aria-hidden />
-        </button>
-      ) : null}
+
+      <div className="flex shrink-0 items-center gap-1.5 md:justify-self-end">
+        {isPage && session?.registered && session.broadcastUrl ? (
+          <a
+            href={session.broadcastUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden h-9 items-center gap-1.5 rounded-full bg-ok-wash px-3.5 text-sm font-medium whitespace-nowrap text-ok transition-colors hover:bg-ok/15 lg:inline-flex"
+          >
+            <IconBrandWhatsapp size={16} aria-hidden />
+            Novedades
+          </a>
+        ) : null}
+        {!isPage ? (
+          <Link
+            href="/soporte"
+            onClick={onClose}
+            aria-label="Abrir soporte en página completa"
+            title="Abrir en pestaña completa"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-wash hover:text-ink"
+          >
+            <IconMaximize size={20} aria-hidden />
+          </Link>
+        ) : null}
+        {session ? (
+          <button
+            type="button"
+            onClick={onLogout}
+            disabled={switching}
+            aria-label="Cambiar documento"
+            title="Cambiar documento"
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-muted transition-colors hover:bg-wash hover:text-ink disabled:opacity-50 ${isPage ? 'border border-line md:px-3' : 'w-9 justify-center px-0'}`}
+          >
+            <IconLogout size={16} aria-hidden />
+            {isPage ? <span className="hidden lg:inline">Cambiar</span> : null}
+          </button>
+        ) : null}
+        {!isPage ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar chat de soporte"
+            title="Cerrar"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-wash hover:text-ink"
+          >
+            <IconX size={20} aria-hidden />
+          </button>
+        ) : null}
+      </div>
     </header>
   );
 }
@@ -138,6 +164,7 @@ function IdentifyForm({
   busy,
   error,
   value,
+  framed = false,
   onChange,
   onSubmit,
   onHelp,
@@ -148,25 +175,26 @@ function IdentifyForm({
   busy: boolean;
   error: string | null;
   value: string;
+  framed?: boolean;
   onChange: (next: string) => void;
   onSubmit: (e: FormEvent) => void;
   onHelp: () => void;
   onClose: () => void;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center overflow-y-auto px-6 py-8">
+    <div className={framed ? 'w-full rounded-3xl border border-white/10 bg-white p-7 shadow-float sm:p-9' : 'mx-auto flex w-full max-w-sm flex-1 flex-col justify-center overflow-y-auto px-6 py-8'}>
       {pendingOrder ? (
         <div className="mb-6 rounded-2xl bg-brand-wash px-4 py-3 text-sm text-ink">
           <p className="font-medium">Consulta lista: <span className="tnum text-brand">{pendingOrder.code}</span></p>
           <p className="mt-0.5 text-muted">
-            {pendingOrder.total > 0 ? `${cop(pendingOrder.total)} · ` : ''}Identifícate para vincularla a tu documento.
+            {pendingOrder.total > 0 ? `${cop(pendingOrder.total)} · ` : ''}Identifícate para vincularla.
           </p>
         </div>
       ) : null}
 
       <h2 className="font-display text-piece text-ink">Ingresa tu documento</h2>
-      <p className="mt-2.5 text-base leading-relaxed text-muted">
-        Usa la cédula con la que te registraste en la capacitación para ubicar tus pedidos y conversaciones.
+      <p className="mt-2 text-base leading-relaxed text-muted">
+        Usa la cédula con la que te registraste en la capacitación.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
@@ -192,7 +220,7 @@ function IdentifyForm({
       </form>
 
       {unregistered ? (
-        <div className="mt-6 rounded-2xl bg-ice p-4 text-sm text-text">
+        <div className="mt-6 rounded-2xl bg-wash p-4 text-sm text-text">
           <p className="leading-relaxed">{unregistered.message}</p>
           <div className="mt-3.5 flex flex-col gap-2">
             <Link href={unregistered.joinUrl} onClick={onClose} className={siteButton('cyan', 'h-11 w-full text-sm')}>
@@ -207,7 +235,7 @@ function IdentifyForm({
         <p className="mt-6 text-center text-sm text-muted">
           ¿Aún no te has registrado?{' '}
           <Link href="/unirme" onClick={onClose} className="font-medium text-brand underline underline-offset-3 hover:text-ink">
-            Haz la capacitación en Unirme
+            Ir a Unirme
           </Link>
         </p>
       )}
@@ -217,36 +245,40 @@ function IdentifyForm({
 
 function PageEntryIntro() {
   return (
-    <div className="hidden flex-col justify-between bg-night p-12 text-white lg:flex xl:p-16">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-full bg-cyan text-night">
-          <IconMessageCircle size={20} aria-hidden />
+    <div className="hidden flex-col justify-center py-6 text-white lg:flex">
+      <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm text-mist">
+        <span className="grid size-6 place-items-center rounded-full bg-cyan text-night">
+          <IconMessageCircle size={16} aria-hidden />
         </span>
-        <span className="font-display text-item font-semibold text-white">Soporte ATHENEA+</span>
+        Soporte ATHENEA+
       </div>
 
-      <div className="max-w-lg">
+      <div className="mt-7 max-w-lg">
         <h1 className="font-display text-title text-white">Todo tu seguimiento, en un solo chat</h1>
         <p className="mt-5 text-lead text-mist">
-          Resuelve dudas, envía comprobantes o notas de voz y sigue el estado de cada pedido en tiempo real.
+          Resuelve dudas, envía comprobantes o notas de voz y revisa tus licencias activas.
         </p>
         <ul className="mt-10 space-y-5 text-base text-mist">
           <li className="flex items-start gap-3.5">
-            <IconPackage size={24} className="mt-0.5 shrink-0 text-cyan" aria-hidden />
-            <span><strong className="font-medium text-white">Seguimiento real de pedidos.</strong> Cada cambio del equipo te llega al instante en tu conversación.</span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-cyan">
+              <IconPackage size={20} aria-hidden />
+            </span>
+            <span><strong className="block font-medium text-white">Licencias y pedidos</strong>Cada activación aparece al instante en «Mis pedidos».</span>
           </li>
           <li className="flex items-start gap-3.5">
-            <IconMicrophone size={24} className="mt-0.5 shrink-0 text-cyan" aria-hidden />
-            <span><strong className="font-medium text-white">Imágenes y audios privados.</strong> Comparte comprobantes o notas de voz visibles solo para ti y el equipo.</span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-cyan">
+              <IconMicrophone size={20} aria-hidden />
+            </span>
+            <span><strong className="block font-medium text-white">Imágenes y audios privados</strong>Comparte comprobantes visibles solo para ti y el equipo.</span>
           </li>
           <li className="flex items-start gap-3.5">
-            <IconBrandWhatsapp size={24} className="mt-0.5 shrink-0 text-cyan" aria-hidden />
-            <span><strong className="font-medium text-white">Canal de difusión exclusivo.</strong> Al registrarte accedes a novedades y comunicados oficiales.</span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-cyan">
+              <IconBrandWhatsapp size={20} aria-hidden />
+            </span>
+            <span><strong className="block font-medium text-white">Canal de difusión</strong>Acceso directo al registrarte en la plataforma.</span>
           </li>
         </ul>
       </div>
-
-      <p className="text-sm text-mist/80">Identificación segura mediante tu número de documento de capacitación.</p>
     </div>
   );
 }
@@ -263,9 +295,9 @@ function MessageRow({
   if (message.sender === 'SYSTEM') {
     const body = cleanSystemText(message);
     return (
-      <div className="rounded-2xl bg-wash px-4 py-3 text-sm text-text">
+      <div className="mx-auto w-full max-w-lg rounded-2xl border border-line bg-white px-4 py-3 text-sm text-text shadow-button">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="tnum font-medium text-ink">
+          <span className="tnum font-semibold text-ink">
             {message.meta.orderCode ? `Pedido ${message.meta.orderCode}` : 'Actualización'}
           </span>
           <div className="flex items-center gap-2">
@@ -280,7 +312,7 @@ function MessageRow({
 
   const mine = message.sender === 'USER';
   const isAdmin = message.sender === 'ADMIN';
-  const senderLabel = isAdmin ? (message.authorName || 'Equipo ATHENEA+') : 'Asistente';
+  const senderLabel = isAdmin ? (message.authorName || 'Equipo') : 'Horario';
   const hasText = Boolean(message.text.trim());
   const hasAttachments = Boolean(message.meta.attachments?.length);
 
@@ -289,8 +321,12 @@ function MessageRow({
       {!grouped ? (
         <div className={`mb-1 flex items-center gap-1.5 px-1 text-sm text-muted ${mine ? 'flex-row-reverse' : ''}`}>
           {!mine ? (
-            <span className="flex items-center gap-1.5 font-medium text-ink/80">
-              {isAdmin ? <span className="size-1.5 rounded-full bg-brand" aria-hidden /> : null}
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink/80">
+              {isAdmin ? (
+                <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+              ) : (
+                <IconClock size={16} className="text-muted" aria-hidden />
+              )}
               {senderLabel}
             </span>
           ) : null}
@@ -300,17 +336,17 @@ function MessageRow({
 
       {hasText || hasAttachments ? (
         mine ? (
-          <div className="max-w-[82%] rounded-3xl rounded-br-lg bg-azure px-4 py-2.5 text-base leading-relaxed text-white [overflow-wrap:anywhere]">
+          <div className="max-w-[min(84%,32rem)] rounded-2xl rounded-br-sm bg-azure px-4 py-2.5 text-base leading-relaxed text-white shadow-button [overflow-wrap:anywhere]">
             {hasText ? <p className="whitespace-pre-line">{message.text}</p> : null}
             <AttachmentList items={message.meta.attachments} inverted />
           </div>
         ) : isAdmin ? (
-          <div className="max-w-[86%] rounded-3xl rounded-bl-lg bg-brand-wash px-4 py-2.5 text-base leading-relaxed text-ink [overflow-wrap:anywhere]">
+          <div className="max-w-[min(86%,34rem)] rounded-2xl rounded-bl-sm border border-brand/20 bg-brand-wash px-4 py-2.5 text-base leading-relaxed text-ink shadow-button [overflow-wrap:anywhere]">
             {hasText ? <p className="whitespace-pre-line">{message.text}</p> : null}
             <AttachmentList items={message.meta.attachments} />
           </div>
         ) : (
-          <div className="max-w-[92%] px-1 text-base leading-relaxed text-text [overflow-wrap:anywhere]">
+          <div className="max-w-[min(88%,36rem)] rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3 text-base leading-relaxed text-text shadow-button [overflow-wrap:anywhere]">
             {hasText ? <p className="whitespace-pre-line">{message.text}</p> : null}
             <AttachmentList items={message.meta.attachments} />
           </div>
@@ -321,7 +357,7 @@ function MessageRow({
         <Link
           href={message.meta.link.href}
           onClick={onClose}
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-ice px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-brand-wash hover:text-brand"
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-medium text-ink shadow-button transition-colors hover:border-brand/40 hover:bg-brand-wash hover:text-brand"
         >
           {message.meta.link.label}
           <IconArrowRight size={16} aria-hidden />
@@ -331,189 +367,94 @@ function MessageRow({
   );
 }
 
-function OrdersList({ orders, wide = false, onAskOrder }: { orders: SupportOrder[]; wide?: boolean; onAskOrder: (code: string) => void }) {
-  if (!orders.length) {
+function OrdersList({ orders, wide = false }: { orders: SupportOrder[]; wide?: boolean }) {
+  const active = orders.filter(isActiveLicense);
+  const pending = orders.filter((o) => !isActiveLicense(o) && o.status !== 'CANCELLED');
+
+  if (!active.length && !pending.length) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-        <span className="grid size-12 place-items-center rounded-2xl bg-wash text-muted">
+      <div className="flex flex-1 flex-col items-center justify-center bg-canvas/60 px-6 py-12 text-center">
+        <span className="grid size-12 place-items-center rounded-2xl border border-line bg-white text-muted shadow-button">
           <IconPackage size={24} aria-hidden />
         </span>
-        <p className="mt-4 font-display text-base font-semibold text-ink">Aún no tienes pedidos</p>
-        <p className="mt-1.5 max-w-[34ch] text-sm text-muted">
-          Cuando consultes un producto o cuenta desde el catálogo, aparecerá aquí con su estado actualizado.
+        <p className="mt-4 font-display text-item font-semibold text-ink">Aún no tienes licencias activas</p>
+        <p className="mt-1.5 max-w-[38ch] text-base text-muted">
+          Cuando el equipo active una licencia para tu documento, aparecerá aquí automáticamente.
         </p>
-        <Link href="/catalogo" className={siteButton('outline', 'mt-5 h-10 text-sm')}>Ver catálogo</Link>
+        <Link href="/catalogo" className={siteButton('outline', 'mt-6 h-11 bg-white text-sm shadow-button')}>Ver catálogo</Link>
       </div>
     );
   }
+
   return (
-    <ul className={`flex-1 space-y-3 overflow-y-auto px-5 py-5 ${wide ? 'mx-auto w-full max-w-3xl md:px-10' : ''}`}>
-      {orders.map((order) => (
-        <li key={order.id} className="rounded-2xl bg-wash p-4 md:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="tnum font-display text-base font-semibold text-ink select-all">{order.code}</span>
-            <StatusPill status={order.status} />
-          </div>
-          <ul className="mt-2.5 space-y-1 text-sm text-text">
-            {order.items.map((item) => (
-              <li key={item.id} className="leading-snug">
-                {item.quantity} × {item.productName}
-                {item.variantLabel !== 'Único' ? ` (${item.variantLabel})` : ''}
-              </li>
-            ))}
-          </ul>
-          {order.statusNote ? (
-            <p className="mt-2.5 rounded-xl bg-white px-3 py-2 text-sm leading-relaxed text-ink">
-              {order.statusNote}
-            </p>
-          ) : null}
-          <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-            <span className="tnum font-medium text-ink">
-              {order.total > 0 ? cop(order.total) : 'A consultar'}
-              <span className="ml-2 font-normal text-muted">{timeOfDay(order.updatedAt)}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onAskOrder(order.code)}
-              className="font-medium text-brand hover:underline"
-            >
-              Preguntar
-            </button>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PageSidebar({
-  session,
-  tab,
-  sending,
-  switching,
-  onTab,
-  onShortcut,
-  onLogout,
-}: {
-  session: SupportMe;
-  tab: Tab;
-  sending: boolean;
-  switching: boolean;
-  onTab: (next: Tab) => void;
-  onShortcut: (text: string) => void;
-  onLogout: () => void;
-}) {
-  return (
-    <aside className="hidden w-80 shrink-0 flex-col border-r border-line bg-wash/80 lg:flex">
-      <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-cyan text-night">
-          <IconMessageCircle size={20} aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-display text-base font-semibold text-ink">
-            {session.firstName || 'Soporte ATHENEA+'}
-          </p>
-          <p className="tnum truncate text-sm text-muted">Doc. {session.documentMask}</p>
-        </div>
-      </div>
-
-      <div className="flex-1 space-y-6 overflow-y-auto px-4 py-5 [scrollbar-width:thin]">
-        {session.registered ? (
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onTab('chat')}
-              className={`flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition-colors ${tab === 'chat' ? 'bg-white text-ink shadow-button' : 'text-text hover:bg-white/70'}`}
-            >
-              <IconMessageCircle size={20} className={tab === 'chat' ? 'text-brand' : 'text-muted'} aria-hidden />
-              Conversación
-            </button>
-            <button
-              type="button"
-              onClick={() => onTab('orders')}
-              className={`tnum flex h-10 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-medium transition-colors ${tab === 'orders' ? 'bg-white text-ink shadow-button' : 'text-text hover:bg-white/70'}`}
-            >
-              <span className="flex items-center gap-2.5">
-                <IconPackage size={20} className={tab === 'orders' ? 'text-brand' : 'text-muted'} aria-hidden />
-                Mis pedidos
-              </span>
-              <span className="rounded-full bg-ice px-2 py-0.5 text-sm text-muted">{session.orders.length}</span>
-            </button>
-          </div>
-        ) : null}
-
-        {session.registered && session.broadcastUrl ? (
-          <a
-            href={session.broadcastUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 rounded-2xl bg-ok-wash px-3.5 py-3 text-sm text-ok transition-colors hover:bg-ok/15"
-          >
-            <span className="flex min-w-0 items-center gap-2 font-medium">
-              <IconBrandWhatsapp size={20} className="shrink-0" aria-hidden />
-              <span className="truncate">Canal de novedades</span>
-            </span>
-            <span className="shrink-0 underline underline-offset-2">Unirme</span>
-          </a>
-        ) : null}
-
-        {session.registered ? (
-          <div>
-            <p className="mb-2 px-2 text-sm font-medium text-muted">Consultas rápidas</p>
-            <div className="space-y-1">
-              {SIDEBAR_SHORTCUTS.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  disabled={sending}
-                  onClick={() => { onTab('chat'); onShortcut(chip.text); }}
-                  className="block w-full rounded-xl px-3 py-2 text-left text-sm text-text transition-colors hover:bg-white hover:text-brand disabled:opacity-50"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {session.registered && session.orders.length ? (
-          <div>
-            <p className="mb-2 px-2 text-sm font-medium text-muted">Pedidos recientes</p>
-            <ul className="space-y-2">
-              {session.orders.slice(0, 4).map((order) => (
-                <li key={order.id}>
-                  <button
-                    type="button"
-                    onClick={() => { onTab('chat'); onShortcut(`Estado del pedido ${order.code}`); }}
-                    className="block w-full rounded-xl bg-white p-3 text-left transition-colors hover:bg-brand-wash"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="tnum text-sm font-semibold text-ink">{order.code}</span>
-                      <StatusPill status={order.status} />
+    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas/60 [scrollbar-width:thin]">
+      <div className={`space-y-7 px-5 py-6 ${wide ? 'mx-auto w-full max-w-[52rem] md:px-8 md:py-8' : ''}`}>
+        <section aria-label="Licencias activas">
+          <h2 className="mb-3 px-1 text-sm font-medium text-muted">Licencias activas ({active.length})</h2>
+          {active.length ? (
+            <ul className="space-y-3">
+              {active.map((order) => (
+                <li key={order.id} className="rounded-2xl border border-line bg-white p-4 shadow-sheet md:p-5">
+                  <div className="flex items-start gap-3.5">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ok-wash text-ok">
+                      <IconCheck size={20} aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          {order.items.map((item) => (
+                            <p key={item.id} className="text-base font-semibold leading-snug text-ink">
+                              {item.quantity > 1 ? `${item.quantity} × ` : ''}{item.productName}
+                              {item.variantLabel !== 'Único' ? ` · ${item.variantLabel}` : ''}
+                            </p>
+                          ))}
+                          <p className="tnum mt-0.5 text-sm text-muted">{order.code} · {timeOfDay(order.updatedAt)}</p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok-wash px-2.5 py-0.5 text-sm font-medium text-ok">
+                          Activa
+                        </span>
+                      </div>
+                      {order.statusNote ? (
+                        <p className="mt-3 border-t border-line pt-3 text-sm leading-relaxed text-text">{order.statusNote}</p>
+                      ) : null}
                     </div>
-                    <p className="tnum mt-1 text-sm text-muted">
-                      {order.total > 0 ? cop(order.total) : 'A consultar'}
-                    </p>
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>
-          </div>
+          ) : (
+            <p className="rounded-2xl border border-line bg-white px-4 py-5 text-sm text-muted shadow-button">Aún no tienes licencias activas.</p>
+          )}
+        </section>
+
+        {pending.length ? (
+          <section aria-label="En seguimiento">
+            <h2 className="mb-3 px-1 text-sm font-medium text-muted">En seguimiento ({pending.length})</h2>
+            <ul className="space-y-3">
+              {pending.map((order) => (
+                <li key={order.id} className="rounded-2xl border border-line bg-white p-4 shadow-button">
+                  <div className="flex items-start gap-3.5">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-wash text-muted">
+                      <IconPackage size={20} aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="tnum text-base font-semibold text-ink">{order.code}</span>
+                        <StatusPill status={order.status} />
+                      </div>
+                      <p className="mt-1 text-sm text-text">
+                        {order.items.map((item) => `${item.quantity} × ${item.productName}`).join(', ')}
+                      </p>
+                      {order.statusNote ? <p className="mt-1.5 text-sm text-muted">{order.statusNote}</p> : null}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
       </div>
-
-      <div className="border-t border-line p-4">
-        <button
-          type="button"
-          onClick={onLogout}
-          disabled={switching}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm font-medium text-muted transition-colors hover:bg-white hover:text-ink disabled:opacity-50"
-        >
-          <IconLogout size={20} aria-hidden />
-          Cambiar documento
-        </button>
-      </div>
-    </aside>
+    </div>
   );
 }
 
@@ -546,7 +487,7 @@ export function SupportChat({
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<File | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
-  const latestRef = useRef<{ lastId?: string; version?: number }>({});
+  const latestRef = useRef<{ lastId?: string; version?: number; resync?: boolean }>({});
   const hasSession = session !== null;
 
   const pickFile = useCallback((file: File) => {
@@ -562,10 +503,9 @@ export function SupportChat({
   const recorder = useVoiceRecorder(pickFile, setSendError);
 
   useEffect(() => {
-    latestRef.current = {
-      lastId: session?.messages.at(-1)?.id,
-      version: session?.version,
-    };
+    latestRef.current = session
+      ? { ...latestRef.current, lastId: session.messages.at(-1)?.id, version: session.version }
+      : {};
   }, [session]);
 
   useLayoutEffect(() => {
@@ -583,11 +523,19 @@ export function SupportChat({
 
   const applySync = useCallback((sync: SupportSync) => {
     if (!sync.changed) return;
+    const prevVersion = latestRef.current.version;
+    const hasFullSnapshot = sync.orders !== undefined;
+    // Si una respuesta parcial saltó versiones (p. ej. un pedido vinculado o un cambio del panel en paralelo), se re-sincroniza completo.
+    const skippedVersion = !hasFullSnapshot && prevVersion !== undefined && sync.version !== prevVersion + 1;
+    if (hasFullSnapshot) latestRef.current.resync = false;
+    else if (skippedVersion) latestRef.current.resync = true;
+    else latestRef.current.version = sync.version;
+
     setSession((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
-        version: sync.version,
+        version: skippedVersion ? prev.version : sync.version,
         status: (sync.status ?? prev.status) as SupportStatus,
         messages: sync.messages ? mergeMessages(prev.messages, sync.messages) : prev.messages,
         orders: sync.orders ?? prev.orders,
@@ -655,10 +603,12 @@ export function SupportChat({
         schedule(POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS));
         return;
       }
-      const { version, lastId } = latestRef.current;
+      const { version, lastId, resync } = latestRef.current;
       const params = new URLSearchParams();
-      if (lastId) params.set('after', lastId);
-      if (version !== undefined) params.set('v', String(version));
+      if (!resync) {
+        if (lastId) params.set('after', lastId);
+        if (version !== undefined) params.set('v', String(version));
+      }
       let nextMs = POLL_MS + Math.floor(Math.random() * POLL_JITTER_MS);
       try {
         const sync = await api<SupportSync>(`/support/sync?${params.toString()}`);
@@ -766,6 +716,8 @@ export function SupportChat({
     }
   };
 
+  const activeCount = session ? session.orders.filter(isActiveLicense).length : 0;
+
   const conversationBody = session ? (
     <>
       {session.registered && session.broadcastUrl ? (
@@ -773,18 +725,18 @@ export function SupportChat({
           href={session.broadcastUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={`mx-5 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-ok-wash px-3.5 py-2 text-sm text-ok transition-colors hover:bg-ok/15 ${isPage ? 'lg:hidden' : ''}`}
+          className={`mx-4 mt-3 flex items-center justify-between gap-2 rounded-2xl bg-ok-wash px-3.5 py-2 text-sm text-ok transition-colors hover:bg-ok/15 ${isPage ? 'lg:hidden' : ''}`}
         >
           <span className="flex min-w-0 items-center gap-2 font-medium">
             <IconBrandWhatsapp size={20} className="shrink-0" aria-hidden />
-            <span className="truncate">Canal de difusión de novedades</span>
+            <span className="truncate">Canal de novedades</span>
           </span>
           <span className="shrink-0 font-medium underline underline-offset-2">Unirme</span>
         </a>
       ) : null}
 
       {session.registered ? (
-        <div role="tablist" aria-label="Secciones de soporte" className={`grid grid-cols-2 border-b border-line px-5 text-sm ${isPage ? 'lg:hidden' : ''}`}>
+        <div role="tablist" aria-label="Secciones de soporte" className={`grid grid-cols-2 border-b border-line bg-white px-4 text-sm ${isPage ? 'md:hidden' : ''}`}>
           <button
             type="button"
             role="tab"
@@ -792,7 +744,7 @@ export function SupportChat({
             onClick={() => setTab('chat')}
             className={`h-10 border-b-2 font-medium transition-colors ${tab === 'chat' ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}
           >
-            Chat
+            Conversación
           </button>
           <button
             type="button"
@@ -801,28 +753,25 @@ export function SupportChat({
             onClick={() => setTab('orders')}
             className={`tnum h-10 border-b-2 font-medium transition-colors ${tab === 'orders' ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}
           >
-            Mis pedidos ({session.orders.length})
+            Mis pedidos{activeCount > 0 ? ` (${activeCount})` : ''}
           </button>
         </div>
       ) : null}
 
       {tab === 'orders' ? (
-        <OrdersList
-          orders={session.orders}
-          wide={isPage}
-          onAskOrder={(code) => {
-            setTab('chat');
-            void sendMessage(`Estado del pedido ${code}`);
-          }}
-        />
+        <OrdersList orders={session.orders} wide={isPage} />
       ) : (
         <>
-          <div ref={logRef} role="log" aria-live="polite" className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-            <div className={`space-y-5 px-5 py-5 ${isPage ? 'mx-auto w-full max-w-3xl md:px-10 md:py-7' : ''}`}>
-              {session.messages.map((m, i) => (
+          <div ref={logRef} role="log" aria-live="polite" className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas/60 [scrollbar-width:thin]">
+            <div className={`space-y-4 px-5 py-6 ${isPage ? 'mx-auto w-full max-w-[56rem] md:px-8 md:py-7' : ''}`}>
+              {session.messages.length ? session.messages.map((m, i) => (
                 <Fragment key={m.id}>
                   {startsNewDay(session.messages, i) ? (
-                    <p className="py-1 text-center text-sm text-muted">{pastDay(m.at)}</p>
+                    <div className="py-1 text-center">
+                      <span className="inline-flex rounded-full border border-line bg-white px-3 py-0.5 text-sm text-muted shadow-button">
+                        {pastDay(m.at)}
+                      </span>
+                    </div>
                   ) : null}
                   <MessageRow
                     message={m}
@@ -830,65 +779,61 @@ export function SupportChat({
                     onClose={onClose}
                   />
                 </Fragment>
-              ))}
+              )) : (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <span className="grid size-12 place-items-center rounded-2xl border border-line bg-white text-brand shadow-button">
+                    <IconMessageCircle size={24} aria-hidden />
+                  </span>
+                  <p className="mt-4 font-display text-item font-semibold text-ink">¿En qué te ayudamos hoy?</p>
+                  <p className="mt-1.5 max-w-[38ch] text-base text-muted">
+                    Escribe tu consulta, adjunta una imagen o envía una nota de voz.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className={`shrink-0 px-4 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))] ${isPage ? 'mx-auto w-full max-w-3xl md:px-8 md:pb-5' : ''}`}>
-            {session.registered ? (
-              <div className={`mb-2.5 flex items-center gap-1.5 px-1 ${isPage ? 'lg:hidden' : ''}`}>
-                {QUICK_CHIPS.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => void sendMessage(chip.text)}
-                    className="rounded-full bg-wash px-3 py-1 text-sm font-medium whitespace-nowrap text-text transition-colors hover:bg-brand-wash hover:text-brand disabled:opacity-50"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {attachment ? <StagedAttachment file={attachment} onClear={() => setAttachment(null)} /> : null}
-            {sendError ? <p role="alert" className="mb-1.5 px-2 text-sm text-bad">{sendError}</p> : null}
-            <form
-              onSubmit={(e) => { e.preventDefault(); void sendMessage(draft, attachment); }}
-              className="flex items-end gap-1 rounded-2xl border border-line-strong bg-white py-1.5 pr-1.5 pl-2.5 focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15"
-            >
-              <MediaButtons
-                disabled={sending}
-                recording={recorder.recording}
-                seconds={recorder.seconds}
-                onPick={pickFile}
-                onRecordStart={() => void recorder.start()}
-                onRecordFinish={recorder.finish}
-                onRecordCancel={recorder.cancel}
-              />
-              {!recorder.recording ? (
-                <>
-                  <textarea
-                    rows={1}
-                    maxLength={2_000}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={onComposerKey}
-                    placeholder="Escribe tu consulta…"
-                    aria-label="Tu mensaje"
-                    className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base text-ink outline-none placeholder:text-muted"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sending || (!draft.trim() && !attachment)}
-                    aria-label="Enviar mensaje"
-                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-azure text-white transition-opacity disabled:opacity-30"
-                  >
-                    <IconArrowUp size={20} aria-hidden />
-                  </button>
-                </>
-              ) : <div className="flex-1" />}
-            </form>
+          <div className={`shrink-0 border-t border-line bg-white px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] ${isPage ? 'md:px-6 md:py-4' : ''}`}>
+            <div className={isPage ? 'mx-auto w-full max-w-[56rem]' : ''}>
+              {attachment ? <StagedAttachment file={attachment} onClear={() => setAttachment(null)} /> : null}
+              {sendError ? <p role="alert" className="mb-1.5 px-2 text-sm text-bad">{sendError}</p> : null}
+              <form
+                onSubmit={(e) => { e.preventDefault(); void sendMessage(draft, attachment); }}
+                className="flex items-end gap-1 rounded-2xl border border-line-strong bg-wash/50 py-1.5 pr-1.5 pl-2.5 transition-colors focus-within:border-brand focus-within:bg-white focus-within:ring-3 focus-within:ring-brand/15"
+              >
+                <MediaButtons
+                  disabled={sending}
+                  recording={recorder.recording}
+                  seconds={recorder.seconds}
+                  onPick={pickFile}
+                  onRecordStart={() => void recorder.start()}
+                  onRecordFinish={recorder.finish}
+                  onRecordCancel={recorder.cancel}
+                />
+                {!recorder.recording ? (
+                  <>
+                    <textarea
+                      rows={1}
+                      maxLength={2_000}
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={onComposerKey}
+                      placeholder="Escribe tu mensaje…"
+                      aria-label="Tu mensaje"
+                      className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-base text-ink outline-none placeholder:text-muted"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sending || (!draft.trim() && !attachment)}
+                      aria-label="Enviar mensaje"
+                      className="grid size-9 shrink-0 place-items-center rounded-xl bg-azure text-white shadow-button transition-colors hover:bg-ink disabled:opacity-35"
+                    >
+                      <IconArrowUp size={20} aria-hidden />
+                    </button>
+                  </>
+                ) : <div className="flex-1" />}
+              </form>
+            </div>
           </div>
         </>
       )}
@@ -897,20 +842,20 @@ export function SupportChat({
 
   if (isPage) {
     return (
-      <div className="flex h-[calc(100dvh-4rem-var(--top)-var(--tabs))] w-full flex-col overflow-hidden bg-white text-text lg:h-[calc(100dvh-4rem-var(--top))]">
+      <div className="flex h-[calc(100dvh-4rem-var(--top)-var(--tabs))] w-full flex-col overflow-hidden text-text lg:h-[calc(100dvh-4rem-var(--top))]">
         {!checked ? (
-          <div className="grid flex-1 place-items-center text-base text-muted">Cargando soporte…</div>
+          <div className="grid flex-1 place-items-center text-base text-mist">Cargando soporte…</div>
         ) : !session ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
+          <div className="mx-auto flex min-h-0 w-full max-w-[72rem] flex-1 flex-col justify-center overflow-y-auto px-5 py-6 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,27rem)] lg:items-center lg:gap-12 lg:px-10">
             <PageEntryIntro />
-            <div className="flex min-h-0 flex-col bg-white">
-              <div className="lg:hidden"><ThreadHeader session={null} isPage onClose={onClose} onLogout={() => void logout()} switching={busy} /></div>
+            <div className="mx-auto w-full max-w-md lg:max-w-none">
               <IdentifyForm
                 pendingOrder={request?.pendingOrder}
                 unregistered={unregistered}
                 busy={busy}
                 error={docError}
                 value={docValue}
+                framed
                 onChange={(v) => { setDocValue(v); setDocError(null); setUnregistered(null); }}
                 onSubmit={(e) => { e.preventDefault(); void identify(false); }}
                 onHelp={() => void identify(true)}
@@ -919,20 +864,17 @@ export function SupportChat({
             </div>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1">
-            <PageSidebar
+          <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white">
+            <ThreadHeader
               session={session}
+              isPage
               tab={tab}
-              sending={sending}
-              switching={busy}
               onTab={setTab}
-              onShortcut={(txt) => void sendMessage(txt)}
+              onClose={onClose}
               onLogout={() => void logout()}
+              switching={busy}
             />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
-              <ThreadHeader session={session} isPage onClose={onClose} onLogout={() => void logout()} switching={busy} />
-              {conversationBody}
-            </div>
+            {conversationBody}
           </div>
         )}
       </div>
@@ -946,7 +888,15 @@ export function SupportChat({
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       className="support-dialog fixed inset-0 z-50 m-0 hidden h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-white p-0 text-text shadow-float backdrop:bg-night/60 open:flex sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-[29rem] sm:rounded-3xl sm:border sm:border-line"
     >
-      <ThreadHeader session={session} isPage={false} onClose={onClose} onLogout={() => void logout()} switching={busy} />
+      <ThreadHeader
+        session={session}
+        isPage={false}
+        tab={tab}
+        onTab={setTab}
+        onClose={onClose}
+        onLogout={() => void logout()}
+        switching={busy}
+      />
       {!checked ? (
         <div className="grid flex-1 place-items-center text-sm text-muted">Cargando soporte…</div>
       ) : !session ? (

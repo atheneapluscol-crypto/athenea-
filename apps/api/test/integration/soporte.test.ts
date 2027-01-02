@@ -86,10 +86,15 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   const steal = await h.call('POST', '/support/orders/claim', { cookie: cookieB, body: { idempotencyKey } });
   expect(steal.status).toBe(409);
 
-  // Usuario consulta comisiones -> respuesta automática inmediata
+  // Usuario escribe -> recibe únicamente la respuesta automática del horario de atención
   const faq = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Comisiones y pagos' } });
   expect(faq.status).toBe(200);
-  expect(faq.body.messages.at(-1).text).toContain('viernes');
+  expect(faq.body.messages.at(-1).text).toContain('Horario de atención');
+
+  // Un segundo mensaje seguido no repite el horario
+  const secondMsg = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Quedo atento' } });
+  expect(secondMsg.status).toBe(200);
+  expect(secondMsg.body.messages).toHaveLength(1);
 
   // Admin ve la conversación en pendientes buscando por cédula o código
   const list = await h.call('GET', `/admin/support?bucket=pending&q=${code}`, { cookie: adminCookie });
@@ -97,7 +102,7 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   expect(list.body.items).toHaveLength(1);
   const threadId = list.body.items[0].id as string;
 
-  // Dashboard refleja los 2 hilos abiertos/en espera (DOC_A con mensaje sin leer por el pedido, DOC_B recién abierto)
+  // Dashboard refleja los 2 hilos abiertos/en espera (DOC_A con mensajes sin leer, DOC_B recién abierto)
   const dash = await h.call('GET', '/admin/dashboard', { cookie: adminCookie });
   expect(dash.body.support).toEqual({ pending: 2, unread: 1 });
 
@@ -119,7 +124,7 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   expect(replied.status).toBe(200);
 
   // Usuario sincroniza por cursor y recibe la notificación del pedido y la respuesta del admin
-  const sync = await h.call('GET', `/support/sync?v=${faq.body.version}&after=${faq.body.messages.at(-1).id}`, { cookie: userCookie });
+  const sync = await h.call('GET', `/support/sync?v=${secondMsg.body.version}&after=${secondMsg.body.messages.at(-1).id}`, { cookie: userCookie });
   expect(sync.status).toBe(200);
   expect(sync.body.changed).toBe(true);
   expect(sync.body.orders[0]).toMatchObject({ code, status: 'COMPLETED', statusNote: 'Cuenta activada y entregada' });
@@ -171,4 +176,26 @@ it('permite imágenes y audios privados con magic bytes y canal de difusión sol
   const storedFile = apiPath.split('/').pop()!;
   const publicBypass = await h.app.inject({ method: 'GET', url: `/media/.support-private/${storedFile}` });
   expect(publicBypass.statusCode).toBe(404);
+});
+
+it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenciales a la nota', async () => {
+  const { product } = await h.catalog();
+  const idempotencyKey = randomUUID();
+  await h.call('POST', '/orders', { body: { idempotencyKey, items: [{ variantId: product.variants[0]!.id, quantity: 1 }] } });
+
+  const enter = await h.call('POST', '/support/session', { body: { document: DOC_A } });
+  const cookieA = h.cookieOf(enter.headers);
+  await h.call('POST', '/support/orders/claim', { cookie: cookieA, body: { idempotencyKey } });
+
+  const list = await h.call('GET', '/admin/support?bucket=pending', { cookie: adminCookie });
+  const threadId = list.body.items[0].id as string;
+
+  await h.call('POST', `/admin/support/${threadId}/reply`, {
+    cookie: adminCookie,
+    body: { text: 'Licencia activada.\nUsuario: demo@ejemplo.com\nClave: secreta-123' },
+  });
+
+  const me = await h.call('GET', '/support/me', { cookie: cookieA });
+  expect(me.body.orders[0]).toMatchObject({ status: 'COMPLETED', statusNote: 'Licencia entregada en el chat' });
+  expect(me.body.orders[0].statusNote).not.toContain('secreta-123');
 });

@@ -21,8 +21,9 @@ export const viewport: Viewport = { themeColor: '#030917', viewportFit: 'cover' 
 export const metadata: Metadata = { manifest: '/manifest.webmanifest', appleWebApp: { capable: true, title: 'ATHENEA+', statusBarStyle: 'black-translucent' }, other: { 'apple-mobile-web-app-capable': 'yes' } };
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const { contact, channels, hero, faqs, tools } = await getSite();
+  const { contact, channels, faqs, tools } = await getSite();
   const links = [
+    { href: '/', label: 'Inicio' },
     { href: '/catalogo', label: 'Catálogo' },
     { href: '/capacitaciones', label: 'Capacitaciones' },
     { href: '/referidos', label: 'Referidos' },
@@ -37,7 +38,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <MemberMark />
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-ink">Ir al contenido</a>
       <ChannelsProvider channels={channels}>
-        <Header links={links} logo={hero.logoUrl} />
+        <Header links={links} />
         <main id="contenido" className="flex-1">{children}</main>
         <ImageRetry />
         <Ahead />

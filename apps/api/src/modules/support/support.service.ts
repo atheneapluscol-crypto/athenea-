@@ -28,7 +28,7 @@ import { PrismaService } from '../../platform/prisma.service.js';
 import { formatCop, sha256 } from '../../platform/text.js';
 import { AuthService, SESSION_COOKIE } from '../identity/index.js';
 import { readSupportAttachmentFile, saveSupportAttachment, SUPPORT_FILE_RE } from './attachments.js';
-import { buildAutoReply, needsOrderLookup, ORDER_STATUS_LABELS, QUICK_REPLIES } from './auto-reply.js';
+import { buildAutoReply, detectLicenseDelivery, ORDER_STATUS_LABELS } from './auto-reply.js';
 
 export const SUPPORT_COOKIE = 'athenea_support';
 export const SUPPORT_SESSION_DAYS = 30;
@@ -112,12 +112,6 @@ export class SupportService {
     const token = randomBytes(32).toString('base64url');
     const tokenHash = sha256(token);
     const registered = Boolean(applicant);
-    const welcomeText = applicant
-      ? `¡Hola, ${firstNameOf(applicant.name)}! Ya ubicamos tu documento. Desde aquí puedes revisar el estado de tus pedidos en tiempo real, resolver dudas o hablar con un asesor.`
-      : 'Dejamos abierta esta consulta para ayudarte con tu registro. Cuéntanos qué dificultad tienes y un asesor te responderá por aquí.';
-    const welcomeMeta: SupportMessageMeta = applicant
-      ? { quickReplies: [...QUICK_REPLIES] }
-      : { link: { href: '/unirme', label: 'Ir a capacitación y registro' }, quickReplies: ['Capacitaciones', 'Hablar con un asesor'] };
 
     const { thread, bumped } = await this.db.$transaction(async (tx) => {
       const existing = await tx.supportThread.findUnique({ where: { document } });
@@ -131,8 +125,8 @@ export class SupportService {
             registered,
             displayName: applicant?.name ?? `Sin registro (${document})`,
             status: registered ? 'OPEN' : 'WAITING',
-            lastMessage: previewOf(welcomeText),
-            lastSender: 'BOT',
+            lastMessage: '',
+            lastSender: '',
           },
         });
         changed = true;
@@ -147,26 +141,6 @@ export class SupportService {
       await tx.supportSession.create({
         data: { tokenHash, threadId: current.id, document, registered, expiresAt: daysFromNow(SUPPORT_SESSION_DAYS) },
       });
-
-      const msgCount = await tx.supportMessage.count({
-        where: { threadId: current.id, ...(registered ? { sessionRef: null } : { sessionRef: tokenHash }) },
-      });
-      if (msgCount === 0) {
-        await tx.supportMessage.create({
-          data: {
-            threadId: current.id,
-            sender: 'BOT',
-            sessionRef: registered ? null : tokenHash,
-            text: welcomeText,
-            meta: welcomeMeta as unknown as Prisma.InputJsonValue,
-          },
-        });
-        current = await tx.supportThread.update({
-          where: { id: current.id },
-          data: { version: { increment: 1 }, lastMessage: previewOf(welcomeText), lastSender: 'BOT', lastMessageAt: new Date() },
-        });
-        changed = true;
-      }
       return { thread: current, bumped: changed };
     });
 
@@ -178,7 +152,15 @@ export class SupportService {
   async me(token: string | undefined): Promise<SupportMe | null> {
     const session = await this.resolveSession(token);
     if (!session) return null;
-    return this.buildMe(session);
+    try {
+      return await this.buildMe(session);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        void this.redis.del(sessionKey(session.tokenHash)).catch(() => undefined);
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -229,18 +211,22 @@ export class SupportService {
 
   async sendUserMessage(token: string | undefined, text: string): Promise<SupportSync> {
     const session = await this.requireSession(token);
-    const fetchOrders = session.registered && needsOrderLookup(text);
-    const orders = fetchOrders ? await this.ordersFor(session.document, MOST_ORDERS) : [];
     const scope = session.registered ? null : session.tokenHash;
 
     const updated = await this.db.$transaction(async (tx) => {
-      const thread = await tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } });
+      const [thread, lastBot] = await Promise.all([
+        tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }),
+        tx.supportMessage.findFirst({
+          where: { threadId: session.threadId, sender: 'BOT', sessionRef: scope },
+          orderBy: { id: 'desc' },
+          select: { createdAt: true },
+        }),
+      ]);
       if (!thread) throw new UnauthorizedException('Sesión no válida');
 
-      const reply = buildAutoReply(text, {
-        registered: session.registered,
-        orders,
+      const reply = buildAutoReply({
         activeHuman: thread.status === 'IN_PROGRESS',
+        recentBotReplyAt: lastBot?.createdAt ?? null,
       });
 
       const rows: Prisma.SupportMessageCreateManyInput[] = [
@@ -250,7 +236,7 @@ export class SupportService {
           sender: 'BOT',
           sessionRef: scope,
           text: reply.text,
-          meta: reply.meta as unknown as Prisma.InputJsonValue,
+          meta: {} as unknown as Prisma.InputJsonValue,
         }] : []),
       ];
       const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
@@ -258,23 +244,18 @@ export class SupportService {
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
 
-      const nextStatus: SupportStatus = reply?.needsHuman
-        ? 'WAITING'
-        : thread.status === 'RESOLVED'
-          ? 'OPEN'
-          : (thread.status as SupportStatus);
-      const bumpUnread = !reply || reply.needsHuman || thread.status === 'IN_PROGRESS';
-      const last = created.at(-1)!;
+      const nextStatus: SupportStatus = thread.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'WAITING';
+      const userLast = created[0]!;
       const saved = await tx.supportThread.update({
         where: { id: session.threadId },
         data: {
           status: nextStatus,
           version: { increment: 1 },
-          lastMessage: previewOf(last.text),
-          lastSender: last.sender,
-          lastMessageAt: last.createdAt,
+          lastMessage: previewOf(userLast.text),
+          lastSender: 'USER',
+          lastMessageAt: created.at(-1)!.createdAt,
           unreadUser: 0,
-          ...(bumpUnread ? { unreadAdmin: { increment: 1 } } : {}),
+          unreadAdmin: { increment: 1 },
         },
         select: { status: true, version: true },
       });
@@ -287,7 +268,6 @@ export class SupportService {
       version: updated.saved.version,
       status: updated.saved.status as SupportStatus,
       messages: updated.created.map(toMessage),
-      ...(fetchOrders ? { orders } : {}),
     };
   }
 
@@ -368,21 +348,13 @@ export class SupportService {
       }
 
       const summaryText = orderSummaryText(order);
-      const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
-        data: [
-          {
-            threadId: session.threadId,
-            sender: 'USER',
-            text: summaryText,
-            meta: { orderCode: order.code, status: order.status } as unknown as Prisma.InputJsonValue,
-          },
-          {
-            threadId: session.threadId,
-            sender: 'BOT',
-            text: `Recibimos tu consulta ${order.code} (estado actual: ${ORDER_STATUS_LABELS[order.status as OrderStatus]}). Ya avisamos al equipo y por este mismo chat te mantendremos al tanto de cada actualización.`,
-            meta: { orderCode: order.code, status: order.status, quickReplies: ['Mis pedidos', 'Hablar con un asesor'] } as unknown as Prisma.InputJsonValue,
-          },
-        ],
+      const userMsg = await tx.supportMessage.create({
+        data: {
+          threadId: session.threadId,
+          sender: 'USER',
+          text: summaryText,
+          meta: { orderCode: order.code, status: order.status } as unknown as Prisma.InputJsonValue,
+        },
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
       const current = await tx.supportThread.update({
@@ -394,11 +366,11 @@ export class SupportService {
           unreadUser: 0,
           lastMessage: previewOf(summaryText),
           lastSender: 'USER',
-          lastMessageAt: created.at(-1)!.createdAt,
+          lastMessageAt: userMsg.createdAt,
         },
         select: { status: true, version: true },
       });
-      return { saved: current, created };
+      return { saved: current, created: [userMsg] };
     });
 
     if (created.length) await this.notify(session.threadId, saved.version);
@@ -515,7 +487,7 @@ export class SupportService {
 
   async adminReply(id: string, { text }: z.output<typeof AdminSupportReplyInput>, actor: { id: string; name: string }) {
     const result = await this.db.$transaction(async (tx) => {
-      const thread = await tx.supportThread.findUnique({ where: { id }, select: { id: true, registered: true } });
+      const thread = await tx.supportThread.findUnique({ where: { id }, select: { id: true, document: true, registered: true } });
       if (!thread) throw new NotFoundException('Conversación no encontrada');
 
       // Si el usuario no está registrado, la respuesta se dirige solo a su última sesión activa
@@ -535,6 +507,35 @@ export class SupportService {
           text,
         },
       });
+
+      let lastAt = msg.createdAt;
+      // Si el admin entrega una licencia en el chat y hay un único pedido abierto, lo activa sin copiar claves fuera del chat.
+      if (thread.registered && detectLicenseDelivery(text)) {
+        const openOrders = await tx.order.findMany({
+          where: { document: thread.document, status: { in: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'] } },
+          select: { id: true, code: true },
+          take: 2,
+        });
+        if (openOrders.length === 1) {
+          const target = openOrders[0]!;
+          await tx.order.update({
+            where: { id: target.id },
+            data: { status: 'COMPLETED', statusNote: 'Licencia entregada en el chat', updatedAt: new Date() },
+          });
+          const sys = await tx.supportMessage.create({
+            data: {
+              threadId: id,
+              sender: 'SYSTEM',
+              authorId: actor.id,
+              authorName: actor.name,
+              text: `Actualización del pedido ${target.code}: Completado\nLicencia activada`,
+              meta: { orderCode: target.code, status: 'COMPLETED', statusNote: 'Licencia activada' } as unknown as Prisma.InputJsonValue,
+            },
+          });
+          lastAt = sys.createdAt;
+        }
+      }
+
       const saved = await tx.supportThread.update({
         where: { id },
         data: {
@@ -544,7 +545,7 @@ export class SupportService {
           version: { increment: 1 },
           lastMessage: previewOf(text),
           lastSender: 'ADMIN',
-          lastMessageAt: msg.createdAt,
+          lastMessageAt: lastAt,
         },
         select: { version: true, status: true },
       });
