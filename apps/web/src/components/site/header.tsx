@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Install } from './app';
+import { Answered } from './channels';
 import { isHere } from '@/lib/ahead';
 
 export interface NavLink { href: string; label: string }
@@ -34,7 +35,7 @@ export function Header({ links }: { links: NavLink[] }) {
           </Link>
         ) : <span className="lg:hidden" />}
         <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
-          {links.map((l) => <Link key={l.href} href={l.href} aria-current={isHere(pathname, l.href) ? 'page' : undefined} className="inline-flex h-10 items-center rounded-full px-3 text-base whitespace-nowrap text-mist transition-colors duration-200 hover:text-white aria-[current=page]:font-medium aria-[current=page]:text-white xl:px-3.5">{l.label}</Link>)}
+          {links.map((l) => <Link key={l.href} href={l.href} aria-current={isHere(pathname, l.href) ? 'page' : undefined} className="inline-flex h-10 items-center rounded-full px-3 text-base whitespace-nowrap text-mist transition-colors duration-200 hover:text-white aria-[current=page]:font-medium aria-[current=page]:text-white xl:px-3.5">{l.label}{l.href === '/soporte' ? <Answered className="ml-1.5 bg-cyan" /> : null}</Link>)}
         </nav>
         <Install />
       </div>

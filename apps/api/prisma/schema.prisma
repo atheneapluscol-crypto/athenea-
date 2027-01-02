@@ -415,8 +415,10 @@ model Order {
 /// Conversación única por número de documento en el chat de soporte integrado
 model SupportThread {
   id            String           @id @default(uuid(7)) @db.Uuid
-  document      String           @unique
+  document      String
+  /// Verificada: escribió la cédula y el número con los que se registró. Si no, es una conversación aparte, sin pedidos
   registered    Boolean          @default(false)
+  phone         String?
   displayName   String           @map("display_name")
   /// OPEN, WAITING, IN_PROGRESS o RESOLVED
   status        String           @default("OPEN")
@@ -431,6 +433,7 @@ model SupportThread {
   messages      SupportMessage[]
   sessions      SupportSession[]
 
+  @@unique([document, registered])
   @@index([status, lastMessageAt(sort: Desc), id])
   @@index([lastMessageAt(sort: Desc), id])
   @@index([document(ops: raw("gin_trgm_ops"))], type: Gin)

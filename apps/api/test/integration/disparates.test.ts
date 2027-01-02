@@ -61,7 +61,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   // Una tanda ya aprobada, para tener qué deshacer
   await h.db.category.create({ data: { slug: 'tienda', name: 'TIENDA' } });
   const applied = (await post('/admin/assistant/decisions', { report: await report(), approve: true, kind: 'new' })).batch, list = await report();
-  const supportRes = await h.call('POST', '/support/session', { body: { document: '1234567' } });
+  const supportRes = await h.call('POST', '/support/session', { body: { document: '1234567', phone: applicant.phone } });
   const supportCookie = h.cookieOf(supportRes.headers);
   const supportThread = (await h.db.supportThread.findFirstOrThrow()).id;
   const orderKey = randomUUID();
@@ -111,7 +111,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /admin/assistant/talk/ask': [['/admin/assistant/talk/ask', { text: 'x' }]],
     'POST /bot/respuesta': [['/bot/respuesta', { report: list, approve: false, by: 'Ana', de: `panel-${me}` }]],
     'POST /bot/mensaje': [['/bot/mensaje', { id: randomUUID(), a: `panel-${me}`, tipo: 'list', payload: { header: { text: 'x' }, body: { text: 'x' }, action: { buttons: [{ reply: { id: 'x', title: 'x' } }], sections: [{ rows: [{ id: 'x', title: 'x', description: 'x' }] }] } }, sigue: false, doc: { fmt: 'empresa', total: 1, titulo: 'x', entero: true } }]],
-    'POST /support/session': [['/support/session', { document: '1.234.567', helpWithoutRegistration: false }]],
+    'POST /support/session': [['/support/session', { document: '1.234.567', phone: '300 111 2233', helpWithoutRegistration: false }]],
     'POST /support/messages': [['/support/messages', { text: 'Comisiones y pagos' }]],
     'POST /support/orders/claim': [['/support/orders/claim', { idempotencyKey: orderKey }]],
     'POST /admin/support/:id/reply': [[`/admin/support/${supportThread}/reply`, { text: 'Hola, te atiendo ahora.' }]],

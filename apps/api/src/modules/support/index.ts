@@ -45,9 +45,10 @@ class SupportController {
   @Post('session') @HttpCode(200) @Access('public') @RouteConfig({ rateLimit: { max: 15, timeWindow: '1 minute' } })
   async open(
     @Body(zod(SupportSessionInput)) body: z.output<typeof SupportSessionInput>,
+    @Request() req: Req,
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
-    const { token, session } = await this.support.openSession(body.document, body.helpWithoutRegistration);
+    const { token, session } = await this.support.openSession(body, req.cookies[SUPPORT_COOKIE]);
     if (token) {
       res.setCookie(SUPPORT_COOKIE, token, {
         httpOnly: true,
@@ -65,6 +66,10 @@ class SupportController {
     const session = await this.support.me(req.cookies[SUPPORT_COOKIE]);
     return session ?? { active: false };
   }
+
+  /** Con el chat cerrado: si ya le contestaron. */
+  @Get('unread') @Access('public') @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute' } })
+  unread(@Request() req: Req) { return this.support.unread(req.cookies[SUPPORT_COOKIE]); }
 
   @Get('sync') @Access('public') @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
   sync(@Request() req: Req, @Query(zod(SupportSyncQuery)) query: z.output<typeof SupportSyncQuery>) {

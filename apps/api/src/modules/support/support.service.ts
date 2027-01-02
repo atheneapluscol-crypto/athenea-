@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { ForbiddenException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, HttpException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type {
   AdminOrderLinkInput,
   AdminOrderStatusInput,
@@ -8,11 +8,13 @@ import type {
   AdminSupportReplyInput,
   AdminSupportStatusInput,
   OrderStatus,
+  SupportAttachment,
   SupportMe,
   SupportMessage,
   SupportMessageMeta,
   SupportOrder,
   SupportSender,
+  SupportSessionInput,
   SupportStatus,
   SupportSync,
   SupportThreadDetail,
@@ -32,12 +34,13 @@ import { buildAutoReply, detectLicenseDelivery, ORDER_STATUS_LABELS } from './au
 
 export const SUPPORT_COOKIE = 'athenea_support';
 export const SUPPORT_SESSION_DAYS = 30;
-const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, VERSION_TTL_S = 3600, SESSION_TTL_S = 300;
+const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, VERSION_TTL_S = 3600, SESSION_TTL_S = 300, TRIES = 6, TRIES_TTL_S = 900;
 const versionKey = (threadId: string) => `support:v:${threadId}`;
 const sessionKey = (tokenHash: string) => `support:s:${tokenHash}`;
 const maskDoc = (doc: string) => (doc.length <= 4 ? doc : `${'•'.repeat(doc.length - 4)}${doc.slice(-4)}`);
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || 'hola';
 const previewOf = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 140);
+const labelOf = (a?: SupportAttachment) => (a ? (a.kind === 'audio' ? 'Nota de voz' : 'Foto') : '');
 const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000);
 
 type RawMessage = { id: string; sender: string; authorName: string | null; text: string; meta: unknown; createdAt: Date };
@@ -144,64 +147,66 @@ export class SupportService {
   ) {}
 
   /**
-   * Identifica al usuario por su cédula registrada en `/unirme`.
-   * Nunca expone historial ni pedidos previos a sesiones no registradas.
+   * Entra quien escribe la cédula y el número con los que se registró. Si algo no coincide se contesta lo mismo que si no existiera.
+   * `previous`: lo que ya tenía abierto este navegador. Si preguntó sin registro y luego entra con esa cédula, sus mensajes pasan a su conversación.
    */
-  async openSession(document: string, helpWithoutRegistration: boolean): Promise<{ token?: string; session: SupportMe | { registered: false; message: string; joinUrl: string } }> {
-    const applicant = await this.db.applicant.findFirst({
-      where: { document },
-      orderBy: { createdAt: 'desc' },
-      select: { name: true },
-    });
-
-    if (!applicant && !helpWithoutRegistration) {
-      return {
-        session: {
-          registered: false,
-          message: 'No encontramos ese número de documento en el registro de capacitación. Completa tu registro en Unirme para abrir el chat y hacer seguimiento de tus pedidos.',
-          joinUrl: '/unirme',
-        },
-      };
+  async openSession({ document, phone, helpWithoutRegistration }: z.output<typeof SupportSessionInput>, previous?: string): Promise<{ token?: string; session: SupportMe | { registered: false; message: string; joinUrl: string } }> {
+    const name = helpWithoutRegistration ? null : await this.verify(document, phone);
+    if (!name && !helpWithoutRegistration) {
+      return { session: { registered: false, message: 'No encontramos un registro con esa cédula y ese número. Escribe el WhatsApp que usaste la primera vez que te registraste.', joinUrl: '/unirme' } };
     }
 
-    const token = randomBytes(32).toString('base64url');
-    const tokenHash = sha256(token);
-    const registered = Boolean(applicant);
+    const registered = name !== null, token = randomBytes(32).toString('base64url'), tokenHash = sha256(token);
+    const before = registered ? await this.resolveSession(previous) : null;
+    const guest = before && !before.registered && before.document === document ? before : null;
 
-    const { thread, bumped } = await this.db.$transaction(async (tx) => {
-      const existing = await tx.supportThread.findUnique({ where: { document } });
-      let current = existing;
-      let changed = false;
-
-      if (!current) {
-        current = await tx.supportThread.create({
-          data: {
-            document,
-            registered,
-            displayName: applicant?.name ?? `Sin registro (${document})`,
-            status: registered ? 'OPEN' : 'WAITING',
-            lastMessage: '',
-            lastSender: '',
-          },
-        });
-        changed = true;
-      } else if (registered && (!current.registered || current.displayName !== applicant!.name)) {
-        current = await tx.supportThread.update({
-          where: { id: current.id },
-          data: { registered: true, displayName: applicant!.name, version: { increment: 1 } },
-        });
-        changed = true;
-      }
-
-      await tx.supportSession.create({
-        data: { tokenHash, threadId: current.id, document, registered, expiresAt: daysFromNow(SUPPORT_SESSION_DAYS) },
+    const thread = await this.db.$transaction(async (tx) => {
+      const data = { displayName: name ?? 'Sin registro', phone };
+      const current = await tx.supportThread.upsert({
+        where: { document_registered: { document, registered } },
+        create: { ...data, document, registered },
+        update: data,
       });
-      return { thread: current, bumped: changed };
+      await tx.supportSession.create({ data: { tokenHash, threadId: current.id, document, registered, expiresAt: daysFromNow(SUPPORT_SESSION_DAYS) } });
+      if (!guest) return current;
+      await tx.supportMessage.updateMany({ where: { threadId: guest.threadId, sessionRef: guest.tokenHash }, data: { threadId: current.id, sessionRef: null } });
+      const [last, from] = await Promise.all([
+        tx.supportMessage.findFirst({ where: { threadId: current.id, sender: { not: 'BOT' } }, orderBy: { id: 'desc' } }),
+        tx.supportThread.findUniqueOrThrow({ where: { id: guest.threadId }, select: { status: true, unreadAdmin: true } }),
+      ]);
+      await tx.supportSession.deleteMany({ where: { tokenHash: guest.tokenHash } });
+      // Si allí no queda nada de nadie, esa conversación vacía sobra en el panel
+      await tx.supportThread.deleteMany({ where: { id: guest.threadId, messages: { none: {} } } });
+      if (!last) return current;
+      return tx.supportThread.update({
+        where: { id: current.id },
+        data: {
+          status: from.status, version: { increment: 1 }, unreadAdmin: { increment: from.unreadAdmin },
+          lastMessage: previewOf(last.text) || '[Adjunto]', lastSender: last.sender, lastMessageAt: last.createdAt,
+        },
+      });
     });
 
-    if (bumped) await this.notify(thread.id, thread.version);
-    const view = await this.buildMe({ tokenHash, threadId: thread.id, document, registered });
-    return { token, session: view };
+    if (guest) {
+      void this.redis.del(sessionKey(guest.tokenHash)).catch(() => undefined);
+      await this.notify(thread.id, thread.version);
+    }
+    return { token, session: await this.buildMe({ tokenHash, threadId: thread.id, document, registered }) };
+  }
+
+  /** El nombre, si los dos datos son de la misma persona. Registrar otro número con una cédula que ya estaba no abre la conversación que había. */
+  private async verify(document: string, phone: string): Promise<string | null> {
+    const key = `support:try:${document}`;
+    const tries = await this.redis.multi().incr(key).expire(key, TRIES_TTL_S, 'NX').exec().then((r) => Number(r?.[0]?.[1] ?? 0)).catch(() => 0);
+    if (tries > TRIES) throw new HttpException('Demasiados intentos con esa cédula. Espera 15 minutos y vuelve a probar.', 429);
+    const [thread, first, applicant] = await Promise.all([
+      this.db.supportThread.findUnique({ where: { document_registered: { document, registered: true } }, select: { phone: true } }),
+      this.db.applicant.findFirst({ where: { document }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { phone: true } }),
+      this.db.applicant.findFirst({ where: { document, phone }, select: { name: true } }),
+    ]);
+    if (!applicant || (thread?.phone ?? first?.phone) !== phone) return null;
+    void this.redis.del(key).catch(() => undefined);
+    return applicant.name;
   }
 
   async me(token: string | undefined): Promise<SupportMe | null> {
@@ -247,7 +252,7 @@ export class SupportService {
     };
 
     const [messages, orders] = await Promise.all([
-      this.db.supportMessage.findMany({ where: messageWhere, orderBy: { id: 'asc' }, take: INITIAL_MESSAGES }),
+      this.db.supportMessage.findMany({ where: messageWhere, orderBy: { id: after ? 'asc' : 'desc' }, take: INITIAL_MESSAGES }).then((list) => (after ? list : list.toReversed())),
       session.registered ? this.ordersFor(session.document, MOST_ORDERS) : Promise.resolve([]),
     ]);
 
@@ -264,49 +269,45 @@ export class SupportService {
     };
   }
 
-  async sendUserMessage(token: string | undefined, text: string): Promise<SupportSync> {
-    const session = await this.requireSession(token);
-    const scope = session.registered ? null : session.tokenHash;
+  async unread(token: string | undefined): Promise<{ unread: number }> {
+    const session = await this.resolveSession(token);
+    const thread = session && await this.db.supportThread.findUnique({ where: { id: session.threadId }, select: { unreadUser: true } });
+    return { unread: thread?.unreadUser ?? 0 };
+  }
 
-    const updated = await this.db.$transaction(async (tx) => {
+  async sendUserMessage(token: string | undefined, text: string): Promise<SupportSync> {
+    return this.hear(await this.requireSession(token), text);
+  }
+
+  async sendUserUpload(token: string | undefined, file: { filename: string; mimetype: string; body: Buffer }, caption: string): Promise<SupportSync> {
+    const session = await this.requireSession(token);
+    return this.hear(session, caption.trim(), await saveSupportAttachment(this.config.MEDIA_DIR, session.threadId, file));
+  }
+
+  /** Lo que escribe o adjunta la persona, y el horario si nadie la está atendiendo. */
+  private async hear(session: SessionCtx, text: string, attachment?: SupportAttachment): Promise<SupportSync> {
+    const scope = session.registered ? null : session.tokenHash;
+    const { saved, created } = await this.db.$transaction(async (tx) => {
       const [thread, lastBot] = await Promise.all([
         tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }),
-        tx.supportMessage.findFirst({
-          where: { threadId: session.threadId, sender: 'BOT', sessionRef: scope },
-          orderBy: { id: 'desc' },
-          select: { createdAt: true },
-        }),
+        tx.supportMessage.findFirst({ where: { threadId: session.threadId, sender: 'BOT', sessionRef: scope }, orderBy: { id: 'desc' }, select: { createdAt: true } }),
       ]);
       if (!thread) throw new UnauthorizedException('Sesión no válida');
-
-      const reply = buildAutoReply({
-        activeHuman: thread.status === 'IN_PROGRESS',
-        recentBotReplyAt: lastBot?.createdAt ?? null,
-      });
-
-      const rows: Prisma.SupportMessageCreateManyInput[] = [
-        { threadId: session.threadId, sender: 'USER', sessionRef: scope, text },
-        ...(reply ? [{
-          threadId: session.threadId,
-          sender: 'BOT',
-          sessionRef: scope,
-          text: reply.text,
-          meta: {} as unknown as Prisma.InputJsonValue,
-        }] : []),
-      ];
+      const attended = thread.status === 'IN_PROGRESS';
+      const reply = buildAutoReply({ activeHuman: attended, recentBotReplyAt: lastBot?.createdAt ?? null });
       const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
-        data: rows,
+        data: [
+          { threadId: session.threadId, sender: 'USER', sessionRef: scope, text, meta: (attachment ? { attachments: [attachment] } : {}) as unknown as Prisma.InputJsonValue },
+          ...(reply ? [{ threadId: session.threadId, sender: 'BOT', sessionRef: scope, text: reply.text }] : []),
+        ],
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
-
-      const nextStatus: SupportStatus = thread.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'WAITING';
-      const userLast = created[0]!;
       const saved = await tx.supportThread.update({
         where: { id: session.threadId },
         data: {
-          status: nextStatus,
+          status: attended ? 'IN_PROGRESS' : 'WAITING',
           version: { increment: 1 },
-          lastMessage: previewOf(userLast.text),
+          lastMessage: previewOf(text) || labelOf(attachment),
           lastSender: 'USER',
           lastMessageAt: created.at(-1)!.createdAt,
           unreadUser: 0,
@@ -316,63 +317,8 @@ export class SupportService {
       });
       return { saved, created };
     });
-
-    await this.notify(session.threadId, updated.saved.version);
-    return {
-      changed: true,
-      version: updated.saved.version,
-      status: updated.saved.status as SupportStatus,
-      messages: updated.created.map(toMessage),
-    };
-  }
-
-  async sendUserUpload(
-    token: string | undefined,
-    file: { filename: string; mimetype: string; body: Buffer },
-    caption: string,
-  ): Promise<SupportSync> {
-    const session = await this.requireSession(token);
-    const attachment = await saveSupportAttachment(this.config.MEDIA_DIR, session.threadId, file);
-    const scope = session.registered ? null : session.tokenHash;
-    const text = caption.trim();
-    const preview = previewOf(text || (attachment.kind === 'audio' ? '[Audio]' : '[Imagen]'));
-
-    const updated = await this.db.$transaction(async (tx) => {
-      const thread = await tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } });
-      if (!thread) throw new UnauthorizedException('Sesión no válida');
-      const created = await tx.supportMessage.create({
-        data: {
-          threadId: session.threadId,
-          sender: 'USER',
-          sessionRef: scope,
-          text,
-          meta: { attachments: [attachment] } as unknown as Prisma.InputJsonValue,
-        },
-      });
-      const nextStatus: SupportStatus = thread.status === 'RESOLVED' ? 'OPEN' : (thread.status as SupportStatus);
-      const saved = await tx.supportThread.update({
-        where: { id: session.threadId },
-        data: {
-          status: nextStatus,
-          version: { increment: 1 },
-          lastMessage: preview,
-          lastSender: 'USER',
-          lastMessageAt: created.createdAt,
-          unreadUser: 0,
-          unreadAdmin: { increment: 1 },
-        },
-        select: { status: true, version: true },
-      });
-      return { saved, created };
-    });
-
-    await this.notify(session.threadId, updated.saved.version);
-    return {
-      changed: true,
-      version: updated.saved.version,
-      status: updated.saved.status as SupportStatus,
-      messages: [toMessage(updated.created)],
-    };
+    await this.notify(session.threadId, saved.version);
+    return { changed: true, version: saved.version, status: saved.status as SupportStatus, messages: created.map(toMessage) };
   }
 
   /**
@@ -449,20 +395,21 @@ export class SupportService {
     const statusFilter = (b: Bucket) => (b === 'pending' ? Prisma.sql`status IN ('OPEN', 'WAITING')` : b === 'active' ? Prisma.sql`status = 'IN_PROGRESS'` : b === 'resolved' ? Prisma.sql`status = 'RESOLVED'` : Prisma.sql`TRUE`);
     const like = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
 
+    // Quien entró y todavía no ha escrito no espera nada de nadie
     const baseWhere = like
-      ? Prisma.sql`id IN (
+      ? Prisma.sql`last_sender <> '' AND id IN (
           SELECT id FROM support_threads WHERE document ILIKE ${like} OR display_name ILIKE ${like}
           UNION
-          SELECT t.id FROM support_threads t JOIN orders o ON o.document = t.document WHERE o.code ILIKE ${like}
+          SELECT t.id FROM support_threads t JOIN orders o ON o.document = t.document AND t.registered WHERE o.code ILIKE ${like}
         )`
-      : Prisma.sql`TRUE`;
+      : Prisma.sql`last_sender <> ''`;
 
     const [rows, [countRow]] = await Promise.all([
       this.db.$queryRaw<(Omit<SupportThreadRow, 'lastMessageAt' | 'orderCount'> & { lastMessageAt: Date; orderCount: number })[]>`
         SELECT t.id, t.document, t.registered, t.display_name AS "displayName", t.status,
                t.unread_admin AS "unreadAdmin", t.last_message AS "lastMessage",
                t.last_sender AS "lastSender", t.last_message_at AS "lastMessageAt",
-               (SELECT count(*)::int FROM orders o WHERE o.document = t.document) AS "orderCount"
+               (SELECT count(*)::int FROM orders o WHERE t.registered AND o.document = t.document) AS "orderCount"
         FROM support_threads t
         WHERE ${baseWhere} AND ${statusFilter(bucket)}
         ORDER BY (t.unread_admin > 0) DESC, t.last_message_at DESC, t.id DESC
@@ -496,17 +443,18 @@ export class SupportService {
     }
 
     const [applicant, orders, messagesRaw] = await Promise.all([
-      this.db.applicant.findFirst({
-        where: { document: thread.document },
+      // De quien no está verificado no se muestran datos ni pedidos de esa cédula: podría ser otra persona
+      thread.registered ? this.db.applicant.findFirst({
+        where: { document: thread.document, phone: thread.phone ?? undefined },
         orderBy: { createdAt: 'desc' },
         select: { name: true, phone: true, trained: true, status: true, createdAt: true },
-      }),
-      this.db.order.findMany({
+      }) : null,
+      thread.registered ? this.db.order.findMany({
         where: { document: thread.document },
         include: ORDER_ITEMS_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: ADMIN_ORDERS,
-      }),
+      }) : [],
       this.db.supportMessage.findMany({
         where: { threadId: id, ...(before ? { id: { lt: before } } : {}) },
         orderBy: { id: 'desc' },
@@ -521,6 +469,7 @@ export class SupportService {
       thread: {
         id: thread.id,
         document: thread.document,
+        phone: thread.phone,
         registered: thread.registered,
         displayName: thread.displayName,
         status: thread.status as SupportStatus,
@@ -541,9 +490,15 @@ export class SupportService {
     };
   }
 
-  async adminReply(id: string, { text }: z.output<typeof AdminSupportReplyInput>, actor: { id: string; name: string }) {
+  async adminUpload(id: string, file: { filename: string; mimetype: string; body: Buffer }, caption: string, actor: { id: string; name: string }) {
+    if (!(await this.db.supportThread.count({ where: { id } }))) throw new NotFoundException('Conversación no encontrada');
+    return this.adminReply(id, { text: caption.trim() }, actor, await saveSupportAttachment(this.config.MEDIA_DIR, id, file));
+  }
+
+  async adminReply(id: string, { text }: z.output<typeof AdminSupportReplyInput>, actor: { id: string; name: string }, attachment?: SupportAttachment) {
+    const author = { threadId: id, authorId: actor.id, authorName: actor.name };
     const result = await this.db.$transaction(async (tx) => {
-      const thread = await tx.supportThread.findUnique({ where: { id }, select: { id: true, document: true, registered: true } });
+      const thread = await tx.supportThread.findUnique({ where: { id }, select: { document: true, registered: true } });
       if (!thread) throw new NotFoundException('Conversación no encontrada');
 
       // Si el usuario no está registrado, la respuesta se dirige solo a su última sesión activa
@@ -552,41 +507,19 @@ export class SupportService {
         orderBy: { id: 'desc' },
         select: { sessionRef: true },
       });
-
       const msg = await tx.supportMessage.create({
-        data: {
-          threadId: id,
-          sender: 'ADMIN',
-          sessionRef: thread.registered ? null : (lastUser?.sessionRef ?? null),
-          authorId: actor.id,
-          authorName: actor.name,
-          text,
-        },
+        data: { ...author, sender: 'ADMIN', sessionRef: lastUser?.sessionRef ?? null, text, meta: (attachment ? { attachments: [attachment] } : {}) as unknown as Prisma.InputJsonValue },
       });
 
       let lastAt = msg.createdAt;
       // Si el admin entrega una licencia en el chat y hay un único pedido abierto, lo activa sin copiar claves fuera del chat.
       if (thread.registered && detectLicenseDelivery(text)) {
-        const openOrders = await tx.order.findMany({
-          where: { document: thread.document, status: { in: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'] } },
-          select: { id: true, code: true },
-          take: 2,
-        });
-        if (openOrders.length === 1) {
-          const target = openOrders[0]!;
-          await tx.order.update({
-            where: { id: target.id },
-            data: { status: 'COMPLETED', statusNote: 'Licencia entregada en el chat', updatedAt: new Date() },
-          });
+        const open = await tx.order.findMany({ where: { document: thread.document, status: { in: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'] } }, select: { id: true, code: true }, take: 2 });
+        if (open.length === 1) {
+          const { id: orderId, code } = open[0]!;
+          await tx.order.update({ where: { id: orderId }, data: { status: 'COMPLETED', statusNote: 'Licencia entregada en el chat', updatedAt: new Date() } });
           const sys = await tx.supportMessage.create({
-            data: {
-              threadId: id,
-              sender: 'SYSTEM',
-              authorId: actor.id,
-              authorName: actor.name,
-              text: `Actualización del pedido ${target.code}: Completado\nLicencia activada`,
-              meta: { orderCode: target.code, status: 'COMPLETED', statusNote: 'Licencia activada' } as unknown as Prisma.InputJsonValue,
-            },
+            data: { ...author, sender: 'SYSTEM', text: `Actualización del pedido ${code}: Completado\nLicencia activada`, meta: { orderCode: code, status: 'COMPLETED', statusNote: 'Licencia activada' } },
           });
           lastAt = sys.createdAt;
         }
@@ -594,64 +527,7 @@ export class SupportService {
 
       const saved = await tx.supportThread.update({
         where: { id },
-        data: {
-          status: 'IN_PROGRESS',
-          unreadAdmin: 0,
-          unreadUser: { increment: 1 },
-          version: { increment: 1 },
-          lastMessage: previewOf(text),
-          lastSender: 'ADMIN',
-          lastMessageAt: lastAt,
-        },
-        select: { version: true, status: true },
-      });
-      return { msg, saved };
-    });
-
-    await this.notify(id, result.saved.version);
-    return { message: toMessage(result.msg), status: result.saved.status };
-  }
-
-  async adminUpload(
-    id: string,
-    file: { filename: string; mimetype: string; body: Buffer },
-    caption: string,
-    actor: { id: string; name: string },
-  ) {
-    const exists = await this.db.supportThread.findUnique({ where: { id }, select: { id: true, registered: true } });
-    if (!exists) throw new NotFoundException('Conversación no encontrada');
-    const attachment = await saveSupportAttachment(this.config.MEDIA_DIR, id, file);
-    const text = caption.trim();
-    const preview = previewOf(text || (attachment.kind === 'audio' ? '[Audio]' : '[Imagen]'));
-
-    const result = await this.db.$transaction(async (tx) => {
-      const lastUser = exists.registered ? null : await tx.supportMessage.findFirst({
-        where: { threadId: id, sender: 'USER', sessionRef: { not: null } },
-        orderBy: { id: 'desc' },
-        select: { sessionRef: true },
-      });
-      const msg = await tx.supportMessage.create({
-        data: {
-          threadId: id,
-          sender: 'ADMIN',
-          sessionRef: exists.registered ? null : (lastUser?.sessionRef ?? null),
-          authorId: actor.id,
-          authorName: actor.name,
-          text,
-          meta: { attachments: [attachment] } as unknown as Prisma.InputJsonValue,
-        },
-      });
-      const saved = await tx.supportThread.update({
-        where: { id },
-        data: {
-          status: 'IN_PROGRESS',
-          unreadAdmin: 0,
-          unreadUser: { increment: 1 },
-          version: { increment: 1 },
-          lastMessage: preview,
-          lastSender: 'ADMIN',
-          lastMessageAt: msg.createdAt,
-        },
+        data: { status: 'IN_PROGRESS', unreadAdmin: 0, unreadUser: { increment: 1 }, version: { increment: 1 }, lastMessage: previewOf(text) || labelOf(attachment), lastSender: 'ADMIN', lastMessageAt: lastAt },
         select: { version: true, status: true },
       });
       return { msg, saved };
@@ -664,25 +540,19 @@ export class SupportService {
   async readAttachment(fileName: string, cookies: Record<string, string | undefined>): Promise<{ body: Buffer; mime: string }> {
     const match = SUPPORT_FILE_RE.exec(fileName);
     if (!match) throw new NotFoundException('Archivo no encontrado');
-    const [, fileThreadId, attachmentId] = match;
+    const attachmentId = match[2];
 
     const adminToken = cookies[SESSION_COOKIE];
     const admin = adminToken ? await this.auth.resolve(adminToken) : undefined;
     if (!admin) {
       const session = await this.resolveSession(cookies[SUPPORT_COOKIE]);
       if (!session) throw new UnauthorizedException('Inicia sesión para ver este adjunto');
-      if (session.threadId !== fileThreadId) throw new ForbiddenException('Sin acceso a este archivo');
-      if (!session.registered) {
-        const owns = await this.db.$queryRaw<{ ok: number }[]>`
-          SELECT 1 AS ok FROM support_messages
-          WHERE thread_id = ${fileThreadId}::uuid AND session_ref = ${session.tokenHash}
-            AND EXISTS (
-              SELECT 1 FROM jsonb_array_elements(COALESCE(meta->'attachments', '[]'::jsonb)) elem
-              WHERE elem->>'id' = ${attachmentId}
-            )
-          LIMIT 1`;
-        if (!owns.length) throw new ForbiddenException('Sin acceso a este archivo');
-      }
+      const owns = await this.db.$queryRaw<unknown[]>`
+        SELECT 1 FROM support_messages
+        WHERE thread_id = ${session.threadId}::uuid AND session_ref IS NOT DISTINCT FROM ${session.registered ? null : session.tokenHash}
+          AND meta->'attachments' @> ${JSON.stringify([{ id: attachmentId }])}::jsonb
+        LIMIT 1`;
+      if (!owns.length) throw new ForbiddenException('Sin acceso a este archivo');
     }
 
     const file = await readSupportAttachmentFile(this.config.MEDIA_DIR, fileName);
@@ -717,7 +587,7 @@ export class SupportService {
 
       let threadUpdate: { id: string; version: number } | null = null;
       if (existing.document) {
-        const thread = await tx.supportThread.findUnique({ where: { document: existing.document }, select: { id: true } });
+        const thread = await tx.supportThread.findUnique({ where: { document_registered: { document: existing.document, registered: true } }, select: { id: true } });
         if (thread) {
           const text = `Actualización del pedido ${existing.code}: ${ORDER_STATUS_LABELS[status]}${note ? `\n${note}` : ''}`;
           await tx.supportMessage.create({

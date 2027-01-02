@@ -50,7 +50,9 @@ export function buildAutoReply(context: {
   };
 }
 
-const LICENSE_DELIVERY_RE = /\b(?:licencia\s+(?:activa(?:da)?|entregada|lista|asignada)\b|(?:correo|usuario|contrase[nñ]a|clave|pin|perfil|acceso|token|c[oó]digo\s+de\s+activaci[oó]n)\s*:)/i;
+const READY_RE = /(?<!sin )\blicencia\s+(?:ya\s+)?(?:est[aá]\s+|qued[oó]\s+)?(?:activada|activa|entregada|lista|asignada)\b/i;
+/** Con el dato detrás de los dos puntos: «¿me confirmas tu correo?» o «clave:» a secas no entregan nada. */
+const SECRET_RE = /\b(?:contrase[nñ]a|clave|pin|token|c[oó]digo\s+de\s+activaci[oó]n)[ \t]*:[ \t]*[^\s?¿]{3,}/i;
 
-/** Detecta cuando un asesor entrega una licencia o credenciales dentro del chat. */
-export const detectLicenseDelivery = (text: string) => LICENSE_DELIVERY_RE.test(text);
+/** Detecta cuando un asesor entrega una licencia o credenciales dentro del chat. Una pregunta nunca cuenta. */
+export const detectLicenseDelivery = (text: string) => SECRET_RE.test(text) || text.split(/(?<=[.!?\n])/).some((part) => READY_RE.test(part) && !/[¿?]/.test(part));

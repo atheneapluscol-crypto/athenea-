@@ -28,6 +28,11 @@ describe('respuesta automática de soporte', () => {
   it('detecta cuando el asesor entrega una licencia en el chat', () => {
     expect(detectLicenseDelivery('Licencia activada para tu cuenta')).toBe(true);
     expect(detectLicenseDelivery('Usuario: demo@mail.com\nClave: 1234')).toBe(true);
-    expect(detectLicenseDelivery('Hola, ya revisamos tu consulta')).toBe(false);
+    expect(detectLicenseDelivery('Listo. Tu licencia ya quedó activada.')).toBe(true);
+    expect(detectLicenseDelivery('PIN: 4821')).toBe(true);
+  });
+
+  it('no da por entregado lo que apenas pregunta o aclara', () => {
+    for (const text of ['Hola, ya revisamos tu consulta', '¿Me confirmas tu correo: el de siempre?', 'Te falta enviarme el usuario: el que usas en la TV', '¿Ya tienes la licencia activa?', 'Tu licencia no quedó activada todavía', 'La licencia aún no está lista', 'Clave:']) expect(detectLicenseDelivery(text), text).toBe(false);
   });
 });

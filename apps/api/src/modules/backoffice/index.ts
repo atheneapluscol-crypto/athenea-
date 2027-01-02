@@ -55,7 +55,7 @@ class BackofficeController {
       this.db.applicant.groupBy({ by: ['status'], _count: true }),
       this.db.referral.groupBy({ by: ['status'], _count: true }),
       this.orders.counts(),
-      this.db.supportThread.count({ where: { status: { in: ['OPEN', 'WAITING'] } } }),
+      this.db.supportThread.count({ where: { status: { in: ['OPEN', 'WAITING'] }, lastSender: { not: '' } } }),
       this.db.supportThread.count({ where: { unreadAdmin: { gt: 0 } } }),
     ]);
     const counts = (rows: { status: string; _count: number }[]) => Object.fromEntries(rows.map((r) => [r.status, r._count]));

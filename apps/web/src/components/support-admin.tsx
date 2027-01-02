@@ -320,7 +320,7 @@ function ThreadPane({ id, onBack }: { id: string; onBack: () => void }) {
                     onChange={(e) => setReply(e.target.value)}
                     onKeyDown={onKey}
                     placeholder="Escribir respuesta…"
-                    aria-label="Respuesta de soporte"
+                    aria-label="Respuesta"
                     className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm text-ink outline-none placeholder:text-muted"
                   />
                   <Button type="submit" variant="primary" size="sm" disabled={(!reply.trim() && !attachment) || send.isPending} loading={send.isPending} aria-label="Enviar respuesta">

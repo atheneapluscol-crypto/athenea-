@@ -2,14 +2,15 @@
 import type { SupportMe, SupportMessage, SupportOrder, SupportStatus, SupportSync } from '@athenea/contracts';
 import { IconArrowRight, IconArrowUp, IconBrandWhatsapp, IconCheck, IconClock, IconLogout, IconMaximize, IconMessageCircle, IconMicrophone, IconPackage, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { cop, pastDay, timeOfDay } from '@/lib/format';
 import { joined } from '@/lib/progress';
-import { cleanSystemText, isActiveLicense, ORDER_STATUS_META, sameTurn, startsNewDay } from '@/lib/support';
+import { cleanSystemText, isActiveLicense, keepChat, ORDER_STATUS_META, sameTurn, startsNewDay } from '@/lib/support';
 import { AttachmentList, MediaButtons, StagedAttachment, uploadSupportFile, useVoiceRecorder, validatePickedFile } from '../support-media';
 import { OrderMessageCard, ProductThumb } from '../support-order-card';
 import { DOCUMENT_ERROR, isDocument } from './already';
+import { Field, PHONE_ERROR, focusWrong, phoneDigits } from './form';
 import { siteButton } from './parts';
 
 export interface PendingOrder {
@@ -159,87 +160,79 @@ function ThreadHeader({
   );
 }
 
-function IdentifyForm({
-  pendingOrder,
-  unregistered,
-  busy,
-  error,
-  value,
-  framed = false,
-  onChange,
-  onSubmit,
-  onHelp,
-  onClose,
-}: {
+type Who = { document: string; phone: string };
+
+/** La cédula sola no abre nada: va con el número con el que se registró. */
+function IdentifyForm({ pendingOrder, framed = false, onEnter, onClose }: {
   pendingOrder?: PendingOrder;
-  unregistered: UnregisteredReply | null;
-  busy: boolean;
-  error: string | null;
-  value: string;
   framed?: boolean;
-  onChange: (next: string) => void;
-  onSubmit: (e: FormEvent) => void;
-  onHelp: () => void;
+  onEnter: (session: SupportMe) => void;
   onClose: () => void;
 }) {
+  const [who, setWho] = useState<Who>({ document: '', phone: '' });
+  const [errors, setErrors] = useState<Partial<Who>>({});
+  const [failed, setFailed] = useState<string | null>(null);
+  const [unknown, setUnknown] = useState<UnregisteredReply | null>(null);
+  const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  const enter = async (helpWithoutRegistration = false) => {
+    if (busy) return;
+    const wrong: Partial<Who> = {};
+    if (!isDocument(who.document)) wrong.document = DOCUMENT_ERROR;
+    if (phoneDigits(who.phone).length !== 10) wrong.phone = PHONE_ERROR;
+    setErrors(wrong); setFailed(null);
+    if (Object.keys(wrong).length) return focusWrong(form.current);
+    setBusy(true);
+    try {
+      const res = await api<SupportMe | UnregisteredReply>('/support/session', { method: 'POST', body: { ...who, helpWithoutRegistration } });
+      if ('messages' in res) return onEnter(res);
+      setUnknown(res);
+    } catch (error) {
+      setFailed(error instanceof ApiError ? error.message : 'No pudimos revisar tus datos. Intenta de nuevo.');
+    }
+    setBusy(false);
+  };
+  const field = (key: keyof Who) => ({
+    value: who[key], error: errors[key],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => { setWho({ ...who, [key]: e.target.value }); setErrors({ ...errors, [key]: undefined }); setFailed(null); setUnknown(null); },
+  });
+
   return (
-    <div className={framed ? 'w-full rounded-3xl border border-white/10 bg-white p-7 shadow-float sm:p-9' : 'mx-auto flex w-full max-w-sm flex-1 flex-col justify-center overflow-y-auto px-6 py-8'}>
-      {pendingOrder ? (
-        <div className="mb-6 rounded-2xl bg-brand-wash px-4 py-3 text-sm text-ink">
-          <p className="font-medium">Consulta lista: <span className="tnum text-brand">{pendingOrder.code}</span></p>
-          <p className="mt-0.5 text-muted">
-            {pendingOrder.total > 0 ? `${cop(pendingOrder.total)} · ` : ''}Identifícate para vincularla.
-          </p>
-        </div>
-      ) : null}
-
-      <h2 className="font-display text-piece text-ink">Ingresa tu documento</h2>
-      <p className="mt-2 text-base leading-relaxed text-muted">
-        Usa la cédula con la que te registraste en la capacitación.
-      </p>
-
-      <form onSubmit={onSubmit} noValidate className="mt-7 space-y-4">
-        <div>
-          <label htmlFor="support-doc" className="mb-1.5 block text-sm font-medium text-ink">Número de documento</label>
-          <input
-            id="support-doc"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={18}
-            placeholder="1.234.567.890"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-ink outline-none transition-colors focus:border-brand focus:ring-3 focus:ring-brand/15"
-          />
-          {error ? <p role="alert" className="mt-1.5 text-sm text-bad">{error}</p> : null}
-        </div>
-        <button type="submit" disabled={busy} aria-busy={busy} className={siteButton('ink', 'w-full')}>
-          {busy ? 'Verificando…' : 'Entrar al chat'}
-          {busy ? null : <IconArrowRight size={20} aria-hidden />}
-        </button>
-      </form>
-
-      {unregistered ? (
-        <div className="mt-6 rounded-2xl bg-wash p-4 text-sm text-text">
-          <p className="leading-relaxed">{unregistered.message}</p>
-          <div className="mt-3.5 flex flex-col gap-2">
-            <Link href={unregistered.joinUrl} onClick={onClose} className={siteButton('cyan', 'h-11 w-full text-sm')}>
-              Registrarme en capacitación
-            </Link>
-            <button type="button" disabled={busy} onClick={onHelp} className="h-10 rounded-full text-sm font-medium text-brand hover:underline disabled:opacity-50">
-              Necesito ayuda con mi registro
-            </button>
+    <div className={framed ? 'w-full rounded-3xl border border-white/10 bg-white p-7 shadow-float sm:p-9' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}>
+      <div className={framed ? '' : 'm-auto w-full max-w-sm px-6 py-8'}>
+        {pendingOrder ? (
+          <div className="mb-6 rounded-2xl bg-brand-wash px-4 py-3 text-sm text-ink">
+            <p className="font-medium">Consulta lista: <span className="tnum text-brand">{pendingOrder.code}</span></p>
+            <p className="mt-0.5 text-muted">{pendingOrder.total > 0 ? `${cop(pendingOrder.total)} · ` : ''}Entra y queda en tu conversación.</p>
           </div>
-        </div>
-      ) : (
-        <p className="mt-6 text-center text-sm text-muted">
-          ¿Aún no te has registrado?{' '}
-          <Link href="/unirme" onClick={onClose} className="font-medium text-brand underline underline-offset-3 hover:text-ink">
-            Ir a Unirme
-          </Link>
-        </p>
-      )}
+        ) : null}
+
+        <h2 className="font-display text-piece text-ink">Entra a tu conversación</h2>
+        <p className="mt-2 text-base leading-relaxed text-muted">Con los mismos datos con los que te registraste.</p>
+
+        <form ref={form} onSubmit={(e) => { e.preventDefault(); void enter(); }} noValidate className="mt-7 space-y-5">
+          <Field label="Tu cédula" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="1.234.567.890" {...field('document')} />
+          <Field label="Tu WhatsApp" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="300 123 4567" {...field('phone')} />
+          {failed ? <p role="alert" className="text-sm text-bad">{failed}</p> : null}
+          <button type="submit" disabled={busy} aria-busy={busy} className={siteButton('ink', 'w-full')}>{busy ? 'Revisando…' : 'Entrar'}</button>
+        </form>
+
+        {unknown ? (
+          <div role="status" className="mt-6 rounded-2xl bg-wash p-5 text-base text-text">
+            <p className="leading-relaxed">{unknown.message}</p>
+            <div className="mt-4 flex flex-col gap-1">
+              <Link href={unknown.joinUrl} onClick={onClose} className={siteButton('cyan', 'w-full')}>Registrarme</Link>
+              <button type="button" disabled={busy} onClick={() => void enter(true)} className="min-h-11 font-medium text-brand hover:underline disabled:opacity-50">Escribir sin registro</button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-6 text-center text-base text-muted">
+            ¿Aún no te registras?{' '}
+            <Link href="/unirme" onClick={onClose} className="font-medium text-brand underline underline-offset-3 hover:text-ink">Hazlo aquí</Link>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -492,9 +485,6 @@ export function SupportChat({
   const logRef = useRef<HTMLDivElement>(null);
   const [checked, setChecked] = useState(false);
   const [session, setSession] = useState<SupportMe | null>(null);
-  const [docValue, setDocValue] = useState('');
-  const [docError, setDocError] = useState<string | null>(null);
-  const [unregistered, setUnregistered] = useState<UnregisteredReply | null>(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -569,8 +559,11 @@ export function SupportChat({
           body: { idempotencyKey: pending.pendingOrder.idempotencyKey },
         });
         applySync(res);
-      } else if (pending.message) {
-        const res = await api<SupportSync>('/support/messages', { method: 'POST', body: { text: pending.message } });
+      } else {
+        // Sin registro no se puede unir el pedido a una cédula: va escrito, con su código
+        const text = pending.pendingOrder?.message ?? pending.message;
+        if (!text) return;
+        const res = await api<SupportSync>('/support/messages', { method: 'POST', body: { text } });
         applySync(res);
       }
     } catch (error) {
@@ -594,6 +587,7 @@ export function SupportChat({
         if (!alive) return;
         const next = 'active' in res ? null : res;
         setSession(next);
+        keepChat(next !== null);
         setChecked(true);
       })
       .catch(() => {
@@ -661,32 +655,7 @@ export function SupportChat({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, isPage, onClose]);
 
-  const identify = async (helpWithoutRegistration = false) => {
-    if (busy) return;
-    if (!isDocument(docValue)) {
-      setDocError(DOCUMENT_ERROR);
-      return;
-    }
-    setDocError(null);
-    setBusy(true);
-    try {
-      const res = await api<SupportMe | UnregisteredReply>('/support/session', {
-        method: 'POST',
-        body: { document: docValue, helpWithoutRegistration },
-      });
-      if ('messages' in res) {
-        setUnregistered(null);
-        setSession(res);
-        setChecked(true);
-        if (res.registered) joined();
-      } else {
-        setUnregistered(res);
-      }
-    } catch (error) {
-      setDocError(error instanceof ApiError ? error.message : 'No pudimos verificar tu documento.');
-    }
-    setBusy(false);
-  };
+  const enter = useCallback((next: SupportMe) => { setSession(next); keepChat(true); if (next.registered) joined(); }, []);
 
   const sendMessage = async (raw: string, fileToSend: File | null = null) => {
     const text = raw.trim();
@@ -714,8 +683,7 @@ export function SupportChat({
     recorder.cancel();
     await api('/support/logout', { method: 'POST' }).catch(() => undefined);
     setSession(null);
-    setUnregistered(null);
-    setDocValue('');
+    keepChat(false);
     setDraft('');
     setAttachment(null);
     setSendError(null);
@@ -865,18 +833,7 @@ export function SupportChat({
           <div className="mx-auto flex min-h-0 w-full max-w-[72rem] flex-1 flex-col justify-center overflow-y-auto px-5 py-6 lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,27rem)] lg:items-center lg:gap-12 lg:px-10">
             <PageEntryIntro />
             <div className="mx-auto w-full max-w-md lg:max-w-none">
-              <IdentifyForm
-                pendingOrder={request?.pendingOrder}
-                unregistered={unregistered}
-                busy={busy}
-                error={docError}
-                value={docValue}
-                framed
-                onChange={(v) => { setDocValue(v); setDocError(null); setUnregistered(null); }}
-                onSubmit={(e) => { e.preventDefault(); void identify(false); }}
-                onHelp={() => void identify(true)}
-                onClose={onClose}
-              />
+              <IdentifyForm pendingOrder={request?.pendingOrder} framed onEnter={enter} onClose={onClose} />
             </div>
           </div>
         ) : (
@@ -916,17 +873,7 @@ export function SupportChat({
       {!checked ? (
         <div className="grid flex-1 place-items-center text-sm text-muted">Cargando soporte…</div>
       ) : !session ? (
-        <IdentifyForm
-          pendingOrder={request?.pendingOrder}
-          unregistered={unregistered}
-          busy={busy}
-          error={docError}
-          value={docValue}
-          onChange={(v) => { setDocValue(v); setDocError(null); setUnregistered(null); }}
-          onSubmit={(e) => { e.preventDefault(); void identify(false); }}
-          onHelp={() => void identify(true)}
-          onClose={onClose}
-        />
+        <IdentifyForm pendingOrder={request?.pendingOrder} onEnter={enter} onClose={onClose} />
       ) : conversationBody}
     </dialog>
   );

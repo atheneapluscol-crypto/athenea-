@@ -42,3 +42,8 @@ export function sameTurn(messages: SupportMessage[], index: number): boolean {
   if (prev.sender !== cur.sender || prev.authorName !== cur.authorName) return false;
   return dayKey(prev.at) === dayKey(cur.at) && Math.abs(Date.parse(cur.at) - Date.parse(prev.at)) < 5 * 60_000;
 }
+
+/** Este navegador tiene una conversación abierta: solo entonces vale la pena preguntar si ya le contestaron. */
+const CHAT = 'athenea-chat';
+export const hasChat = () => { try { return localStorage.getItem(CHAT) !== null; } catch { return false; } };
+export const keepChat = (on: boolean) => { try { if (on) localStorage.setItem(CHAT, '1'); else localStorage.removeItem(CHAT); } catch { /* Sin memoria no se avisa; el chat funciona igual */ } };

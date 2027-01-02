@@ -12,6 +12,7 @@ let mediaDir: string;
 const DOC_A = '1090123456';
 const DOC_B = '1090654321';
 const DOC_NEW = '1090999888';
+const A = { document: DOC_A, phone: '300 111 2233' }, B = { document: DOC_B, phone: '3009998877' }, GUEST = { document: DOC_NEW, phone: '3005550000' };
 const TINY_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 const TINY_OGG = Buffer.from('OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00', 'binary');
 
@@ -40,19 +41,19 @@ beforeEach(async () => {
 });
 
 it('no entrega historial ni pedidos a un documento no registrado', async () => {
-  const res = await h.call('POST', '/support/session', { body: { document: DOC_NEW } });
+  const res = await h.call('POST', '/support/session', { body: GUEST });
   expect(res.status).toBe(200);
   expect(res.body).toMatchObject({ registered: false, joinUrl: '/unirme' });
   expect(res.headers['set-cookie']).toBeUndefined();
 });
 
 it('permite ayuda de registro aislada por sesión sin exponer datos previos de otro', async () => {
-  const first = await h.call('POST', '/support/session', { body: { document: DOC_NEW, helpWithoutRegistration: true } });
+  const first = await h.call('POST', '/support/session', { body: { ...GUEST, helpWithoutRegistration: true } });
   expect(first.status).toBe(200);
   const cookie1 = h.cookieOf(first.headers);
   await h.call('POST', '/support/messages', { cookie: cookie1, body: { text: 'Mensaje secreto de intento 1' } });
 
-  const second = await h.call('POST', '/support/session', { body: { document: DOC_NEW, helpWithoutRegistration: true } });
+  const second = await h.call('POST', '/support/session', { body: { ...GUEST, helpWithoutRegistration: true } });
   const cookie2 = h.cookieOf(second.headers);
   const me2 = await h.call('GET', '/support/me', { cookie: cookie2 });
   expect(JSON.stringify(me2.body.messages)).not.toContain('Mensaje secreto de intento 1');
@@ -69,7 +70,7 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   const code = created.body.code as string;
 
   // Usuario se identifica con su cédula de capacitación
-  const enter = await h.call('POST', '/support/session', { body: { document: DOC_A } });
+  const enter = await h.call('POST', '/support/session', { body: A });
   expect(enter.status).toBe(200);
   expect(enter.body.registered).toBe(true);
   expect(enter.body.firstName).toBe('Andrés');
@@ -81,7 +82,7 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   expect(claimed.body.orders[0]).toMatchObject({ code, status: 'PENDING' });
 
   // Otro usuario no puede robar el mismo pedido
-  const enterB = await h.call('POST', '/support/session', { body: { document: DOC_B } });
+  const enterB = await h.call('POST', '/support/session', { body: B });
   const cookieB = h.cookieOf(enterB.headers);
   const steal = await h.call('POST', '/support/orders/claim', { cookie: cookieB, body: { idempotencyKey } });
   expect(steal.status).toBe(409);
@@ -102,9 +103,9 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   expect(list.body.items).toHaveLength(1);
   const threadId = list.body.items[0].id as string;
 
-  // Dashboard refleja los 2 hilos abiertos/en espera (DOC_A con mensajes sin leer, DOC_B recién abierto)
+  // El resumen cuenta a quien escribió; quien solo entró no espera nada
   const dash = await h.call('GET', '/admin/dashboard', { cookie: adminCookie });
-  expect(dash.body.support).toEqual({ pending: 2, unread: 1 });
+  expect(dash.body.support).toEqual({ pending: 1, unread: 1 });
 
   // Admin abre el hilo y actualiza el estado del pedido con nota
   const detail = await h.call('GET', `/admin/support/${threadId}`, { cookie: adminCookie });
@@ -137,14 +138,14 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
 });
 
 it('permite imágenes y audios privados con magic bytes y canal de difusión solo a registrados', async () => {
-  const enterA = await h.call('POST', '/support/session', { body: { document: DOC_A } });
+  const enterA = await h.call('POST', '/support/session', { body: A });
   const cookieA = h.cookieOf(enterA.headers);
   expect(enterA.body.broadcastUrl).toBe('https://whatsapp.com/channel/test-athenea');
 
-  const enterB = await h.call('POST', '/support/session', { body: { document: DOC_B } });
+  const enterB = await h.call('POST', '/support/session', { body: B });
   const cookieB = h.cookieOf(enterB.headers);
 
-  const enterUnreg = await h.call('POST', '/support/session', { body: { document: DOC_NEW, helpWithoutRegistration: true } });
+  const enterUnreg = await h.call('POST', '/support/session', { body: { ...GUEST, helpWithoutRegistration: true } });
   expect(enterUnreg.body.broadcastUrl).toBeNull();
 
   const imgRes = await h.upload('/support/messages/upload', cookieA, 'comprobante.png', TINY_PNG, 'image/png');
@@ -183,7 +184,7 @@ it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenc
   const idempotencyKey = randomUUID();
   await h.call('POST', '/orders', { body: { idempotencyKey, items: [{ variantId: product.variants[0]!.id, quantity: 1 }] } });
 
-  const enter = await h.call('POST', '/support/session', { body: { document: DOC_A } });
+  const enter = await h.call('POST', '/support/session', { body: A });
   const cookieA = h.cookieOf(enter.headers);
   await h.call('POST', '/support/orders/claim', { cookie: cookieA, body: { idempotencyKey } });
 
@@ -199,4 +200,68 @@ it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenc
   expect(me.body.orders[0]).toMatchObject({ status: 'COMPLETED', statusNote: 'Licencia entregada en el chat' });
   expect(me.body.orders[0].items[0]).toMatchObject({ productSlug: product.slug, categoryName: expect.any(String) });
   expect(me.body.orders[0].statusNote).not.toContain('secreta-123');
+});
+
+it('la cédula sola no abre nada: hace falta el número con el que se registró', async () => {
+  const mine = h.cookieOf((await h.call('POST', '/support/session', { body: A })).headers);
+  await h.call('POST', '/support/messages', { cookie: mine, body: { text: 'Mi clave es secreta-123' } });
+
+  expect((await h.call('POST', '/support/session', { body: { document: DOC_A } })).status).toBe(400);
+  const wrong = await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3001112234' } });
+  const unknown = await h.call('POST', '/support/session', { body: GUEST });
+  // Lo mismo si la cédula existe que si no
+  expect(wrong.body).toEqual(unknown.body);
+  expect(wrong.headers['set-cookie']).toBeUndefined();
+
+  // Registrarse con la cédula de otra persona y un número propio tampoco
+  await h.db.applicant.create({ data: { name: 'Otra Persona', phone: '573110000000', document: DOC_A, trained: false, policy: '2026-12' } });
+  expect((await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000' } })).body.registered).toBe(false);
+  // Ni aunque el registro de siempre se haya borrado
+  await h.db.applicant.deleteMany({ where: { document: DOC_A, phone: '573001112233' } });
+  expect((await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000' } })).body.registered).toBe(false);
+});
+
+it('probar números con una cédula se frena, también desde otra dirección, y solo para esa cédula', async () => {
+  for (let i = 0; i < 6; i++) expect((await h.call('POST', '/support/session', { ip: `10.0.0.${i}`, body: { document: DOC_A, phone: `300000000${i}` } })).status).toBe(200);
+  expect((await h.call('POST', '/support/session', { ip: '10.0.1.1', body: A })).status).toBe(429);
+  expect((await h.call('POST', '/support/session', { ip: '10.0.1.1', body: B })).body.registered).toBe(true);
+  expect(await h.redis.ttl(`support:try:${DOC_A}`)).toBeGreaterThan(0);
+});
+
+it('pedir ayuda sin registro con la cédula de alguien va aparte y no muestra lo de esa persona', async () => {
+  const mine = h.cookieOf((await h.call('POST', '/support/session', { body: A })).headers);
+  await h.call('POST', '/support/messages', { cookie: mine, body: { text: 'Lo mío' } });
+  const guest = await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000', helpWithoutRegistration: true } });
+  expect(guest.body).toMatchObject({ registered: false, firstName: null, messages: [], orders: [] });
+  await h.call('POST', '/support/messages', { cookie: h.cookieOf(guest.headers), body: { text: 'Cambié de número' } });
+
+  const { items } = (await h.call('GET', '/admin/support', { cookie: adminCookie })).body;
+  expect(items.map((t: { registered: boolean; displayName: string }) => [t.registered, t.displayName])).toEqual([[false, 'Sin registro'], [true, 'Andrés Martínez']]);
+  const detail = await h.call('GET', `/admin/support/${items[0].id}`, { cookie: adminCookie });
+  expect(detail.body).toMatchObject({ applicant: null, orders: [], thread: { phone: '573110000000' } });
+
+  // La respuesta le llega a quien preguntó, no a la otra persona
+  await h.call('POST', `/admin/support/${items[0].id}/reply`, { cookie: adminCookie, body: { text: 'Te ayudo' } });
+  expect((await h.call('GET', '/support/unread', { cookie: h.cookieOf(guest.headers) })).body).toEqual({ unread: 1 });
+  expect((await h.call('GET', '/support/unread', { cookie: mine })).body).toEqual({ unread: 0 });
+  expect(JSON.stringify((await h.call('GET', '/support/me', { cookie: mine })).body)).not.toContain('Te ayudo');
+});
+
+it('lo que preguntó antes de registrarse lo sigue viendo al entrar, con sus fotos', async () => {
+  const guest = h.cookieOf((await h.call('POST', '/support/session', { body: { ...GUEST, helpWithoutRegistration: true } })).headers);
+  const sent = await h.upload('/support/messages/upload', guest, 'foto.png', TINY_PNG, 'image/png', {}, { text: '¿Cómo me registro?' });
+  // Una foto también espera respuesta y recibe el horario
+  expect(sent.body).toMatchObject({ status: 'WAITING' });
+  expect(sent.body.messages).toHaveLength(2);
+  const file = sent.body.messages[0].meta.attachments[0].url.replace(/^\/api/, '');
+
+  await h.db.applicant.create({ data: { name: 'Nueva Persona', phone: '573005550000', document: DOC_NEW, trained: false, policy: '2026-12' } });
+  const entered = await h.call('POST', '/support/session', { cookie: guest, body: GUEST });
+  expect(entered.body).toMatchObject({ registered: true, status: 'WAITING' });
+  expect(entered.body.messages[0].text).toBe('¿Cómo me registro?');
+  expect((await h.call('GET', file, { cookie: h.cookieOf(entered.headers) })).status).toBe(200);
+  expect((await h.call('GET', file, { cookie: guest })).status).toBe(401);
+  // En el panel queda una sola conversación, no una vacía
+  expect((await h.call('GET', '/admin/support', { cookie: adminCookie })).body.items).toMatchObject([{ displayName: 'Nueva Persona', unreadAdmin: 1 }]);
+  expect(await h.db.supportThread.count()).toBe(1);
 });

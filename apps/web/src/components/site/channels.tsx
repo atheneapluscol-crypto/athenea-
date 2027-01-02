@@ -2,7 +2,9 @@
 import type { Channel } from '@athenea/contracts';
 import { IconMessageCircle } from '@tabler/icons-react';
 import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from '@/lib/api';
+import { hasChat } from '@/lib/support';
 import { SupportChat, type ChatRequest, type PendingOrder } from './support-chat';
 
 type Message = string | (() => Promise<string | PendingOrder>);
@@ -11,13 +13,17 @@ interface SupportContextValue {
   channels: Channel[];
   ask: (anchor: HTMLElement | null, message?: Message) => void;
   openChat: (request?: ChatRequest) => void;
+  /** Le contestaron y no lo ha visto. */
+  answered: boolean;
 }
 
 const Context = createContext<SupportContextValue>({
   channels: [],
   ask: () => {},
   openChat: () => {},
+  answered: false,
 });
+const LOOK_MS = 60_000;
 
 export const useChannels = () => useContext(Context);
 
@@ -30,6 +36,18 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<ChatRequest>();
   const onPage = pathname === '/soporte';
+
+  const [answered, setAnswered] = useState(false);
+  const watching = open || onPage;
+  useEffect(() => {
+    if (watching) { setAnswered(false); return; }
+    let gone = false;
+    const look = () => { if (!document.hidden && hasChat()) api<{ unread: number }>('/support/unread').then(({ unread }) => { if (!gone) setAnswered(unread > 0); }, () => undefined); };
+    look();
+    const timer = setInterval(look, LOOK_MS);
+    document.addEventListener('visibilitychange', look);
+    return () => { gone = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
+  }, [watching]);
 
   const openChat = useCallback((next?: ChatRequest) => {
     setRequest(next);
@@ -49,7 +67,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
     openChat(message ? { message } : undefined);
   }, [openChat]);
 
-  const value = useMemo(() => ({ channels, ask, openChat }), [channels, ask, openChat]);
+  const value = useMemo(() => ({ channels, ask, openChat, answered }), [channels, ask, openChat, answered]);
 
   return (
     <Context value={value}>
@@ -63,6 +81,9 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
     </Context>
   );
 }
+
+/** El punto junto a «Soporte» cuando ya le contestaron. */
+export const Answered = ({ className = '' }: { className?: string }) => (useChannels().answered ? <span className={`size-2.5 rounded-full ${className}`}><span className="sr-only">Tienes una respuesta nueva</span></span> : null);
 
 /** Todo botón de soporte/contacto abre el único chat integrado de la página. */
 export function Contact({ message, bare = false, className, children }: { message?: string; bare?: boolean; className?: string; children: ReactNode }) {
