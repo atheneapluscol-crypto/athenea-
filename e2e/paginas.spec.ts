@@ -378,3 +378,26 @@ test('el pie cierra cada página: pregunta con su botón, lo que falta se nombra
   await foot.getByRole('button', { name: 'Preguntar por chat' }).click();
   await expect(page.getByRole('dialog', { name: 'Soporte ATHENEA+' })).toBeVisible();
 });
+
+test('el botón del chat está siempre abajo a la derecha, no tapa nada al llegar al final, y en Soporte no sale', async ({ page }) => {
+  const button = page.getByRole('button', { name: 'Abrir el chat' }), chat = page.getByRole('dialog', { name: 'Soporte ATHENEA+' });
+  for (const path of ['/', '/catalogo', '/unirme', '/terminos']) {
+    await page.goto(SITIO + path);
+    const at = (await button.boundingBox())!, { width, height } = page.viewportSize()!;
+    expect(at.x + at.width, path).toBeGreaterThan(width - 30);
+    expect(at.y + at.height, path).toBeGreaterThan(height - 90);
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    expect((await button.boundingBox())!, path).toEqual(at);
+    const under = await button.evaluate((el) => { const r = el.getBoundingClientRect(); return [...document.querySelectorAll('#contacto :is(a, button, p, li)')].filter((x) => { const range = document.createRange(); range.selectNodeContents(x); const q = range.getBoundingClientRect(); return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map((x) => x.textContent); });
+    expect(under, path).toEqual([]);
+  }
+  await button.click();
+  await expect(chat).toBeVisible();
+  await expect(button).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(chat).toBeHidden();
+  await expect(button).toBeFocused();
+  await page.goto(`${SITIO}/soporte`);
+  await expect(page.getByRole('heading', { name: 'Entra a tu conversación' })).toBeVisible();
+  await expect(button).toHaveCount(0);
+});

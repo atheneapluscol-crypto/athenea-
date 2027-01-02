@@ -17,12 +17,13 @@ test('se entra con los datos del registro, se conversa con el asesor y la respue
   // Lo que falta se señala en su casilla
   await chat.getByRole('button', { name: 'Entrar' }).click();
   await expect(chat.getByLabel('Tu cédula')).toBeFocused();
-  // La cédula de otra persona no abre nada
-  await chat.getByLabel('Tu cédula').fill(person.document);
-  await chat.getByLabel('Tu WhatsApp').fill('3000000000');
+  // Una cédula sin registro no abre nada, y ofrece registrarse
+  await chat.getByLabel('Tu cédula').fill(`9${digits}`);
   await chat.getByRole('button', { name: 'Entrar' }).click();
-  await expect(chat.getByText('No encontramos un registro con esa cédula y ese número.')).toBeVisible();
-  await chat.getByLabel('Tu WhatsApp').fill(person.phone);
+  await expect(chat.getByText('No encontramos un registro con esa cédula.')).toBeVisible();
+  await expect(chat.getByRole('link', { name: 'Registrarme' })).toBeVisible();
+  await expect(chat.getByRole('textbox')).toHaveCount(1);
+  await chat.getByLabel('Tu cédula').fill(person.document);
   await chat.getByRole('button', { name: 'Entrar' }).click();
 
   await chat.getByRole('textbox', { name: 'Tu mensaje' }).fill('¿Cuándo pagan la comisión?');

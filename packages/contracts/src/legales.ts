@@ -20,7 +20,7 @@ QUÉ DATOS RECOGEMOS
 - Al gestionar una venta: los datos de tu cliente y los documentos que pida el formulario de esa venta. También debes contar antes con su permiso.
 - Al pagarte comisiones: tus datos bancarios. Se piden por nuestros canales de atención, no en esta página.
 - Al consultar un producto: qué producto y qué cantidad. No pedimos tu nombre en ese paso.
-- Al usar el chat de soporte: tu cédula y tu WhatsApp para entrar, lo que escribes, las fotos y las notas de voz que envías, y los pedidos y las licencias que quedan a tu nombre.
+- Al usar el chat de soporte: tu cédula para entrar, lo que escribes, las fotos y las notas de voz que envías, y los pedidos y las licencias que quedan a tu nombre.
 - Al ver capacitaciones: un número al azar que se guarda en tu navegador, para contar cuántas personas las ven. Si te registras, sirve para saber si terminaste la inicial.
 
 En los formularios de esta página no pedimos datos sensibles, como los de salud, religión o biometría, ni datos de menores de edad. Para registrarte debes ser mayor de edad.

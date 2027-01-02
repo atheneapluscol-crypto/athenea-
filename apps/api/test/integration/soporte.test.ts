@@ -12,7 +12,7 @@ let mediaDir: string;
 const DOC_A = '1090123456';
 const DOC_B = '1090654321';
 const DOC_NEW = '1090999888';
-const A = { document: DOC_A, phone: '300 111 2233' }, B = { document: DOC_B, phone: '3009998877' }, GUEST = { document: DOC_NEW, phone: '3005550000' };
+const A = { document: DOC_A }, B = { document: DOC_B }, GUEST = { document: DOC_NEW };
 const TINY_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 const TINY_OGG = Buffer.from('OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00', 'binary');
 
@@ -80,6 +80,9 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   const claimed = await h.call('POST', '/support/orders/claim', { cookie: userCookie, body: { idempotencyKey } });
   expect(claimed.status).toBe(200);
   expect(claimed.body.orders[0]).toMatchObject({ code, status: 'PENDING' });
+  // El pedido también es un mensaje: detrás va el aviso de que llegó, o de que está cerrado
+  expect(claimed.body.messages.map((m: { sender: string }) => m.sender)).toEqual(['USER', 'BOT']);
+  expect(claimed.body.messages[1].text).toContain('Recibimos tu mensaje');
 
   // Otro usuario no puede robar el mismo pedido
   const enterB = await h.call('POST', '/support/session', { body: B });
@@ -87,12 +90,11 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   const steal = await h.call('POST', '/support/orders/claim', { cookie: cookieB, body: { idempotencyKey } });
   expect(steal.status).toBe(409);
 
-  // Usuario escribe -> recibe solo el aviso de que llegó
+  // Lo que escribe después no repite el aviso
   const faq = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Comisiones y pagos' } });
   expect(faq.status).toBe(200);
-  expect(faq.body.messages.at(-1).text).toContain('Recibimos tu mensaje');
+  expect(faq.body.messages).toHaveLength(1);
 
-  // Un segundo mensaje seguido no repite el aviso
   const secondMsg = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Quedo atento' } });
   expect(secondMsg.status).toBe(200);
   expect(secondMsg.body.messages).toHaveLength(1);
@@ -213,43 +215,41 @@ it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenc
   expect(me.body.orders[0].statusNote).not.toContain('secreta-123');
 });
 
-it('la cédula sola no abre nada: hace falta el número con el que se registró', async () => {
-  const mine = h.cookieOf((await h.call('POST', '/support/session', { body: A })).headers);
-  await h.call('POST', '/support/messages', { cookie: mine, body: { text: 'Mi clave es secreta-123' } });
-
-  expect((await h.call('POST', '/support/session', { body: { document: DOC_A } })).status).toBe(400);
-  const wrong = await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3001112234' } });
-  const unknown = await h.call('POST', '/support/session', { body: GUEST });
-  // Lo mismo si la cédula existe que si no
-  expect(wrong.body).toEqual(unknown.body);
-  expect(wrong.headers['set-cookie']).toBeUndefined();
-
-  // Registrarse con la cédula de otra persona y un número propio tampoco
+it('se entra solo con la cédula, y manda el primer registro', async () => {
+  const first = await h.call('POST', '/support/session', { body: A });
+  expect(first.body).toMatchObject({ registered: true, firstName: 'Andrés' });
+  // Una página vieja todavía manda el número: no estorba
+  expect((await h.call('POST', '/support/session', { body: { ...A, phone: '3000000000' } })).body.registered).toBe(true);
+  // Registrar otra vez la misma cédula no le cambia el nombre ni el número a la conversación
   await h.db.applicant.create({ data: { name: 'Otra Persona', phone: '573110000000', document: DOC_A, trained: false, policy: '2026-12' } });
-  expect((await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000' } })).body.registered).toBe(false);
-  // Ni aunque el registro de siempre se haya borrado
-  await h.db.applicant.deleteMany({ where: { document: DOC_A, phone: '573001112233' } });
-  expect((await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000' } })).body.registered).toBe(false);
+  expect((await h.call('POST', '/support/session', { body: A })).body.firstName).toBe('Andrés');
+  expect(await h.db.supportThread.findMany({ select: { displayName: true, phone: true } })).toEqual([{ displayName: 'Andrés Martínez', phone: '573001112233' }]);
+  expect(JSON.stringify(first.body)).not.toContain('3001112233');
 });
 
-it('probar números con una cédula se frena, también desde otra dirección, y solo para esa cédula', async () => {
-  for (let i = 0; i < 6; i++) expect((await h.call('POST', '/support/session', { ip: `10.0.0.${i}`, body: { document: DOC_A, phone: `300000000${i}` } })).status).toBe(200);
-  expect((await h.call('POST', '/support/session', { ip: '10.0.1.1', body: A })).status).toBe(429);
-  expect((await h.call('POST', '/support/session', { ip: '10.0.1.1', body: B })).body.registered).toBe(true);
-  expect(await h.redis.ttl(`support:try:${DOC_A}`)).toBeGreaterThan(0);
+it('probar cédulas en serie se frena por conexión, y quien entra bien no cuenta', async () => {
+  const from = (ip: string, body: object) => h.call('POST', '/support/session', { ip, body });
+  for (let i = 0; i < 10; i++) expect((await from('10.0.0.1', A)).body.registered).toBe(true);
+  await h.redis.set('support:miss:10.0.0.2', 19, 'EX', 900);
+  expect((await from('10.0.0.2', GUEST)).status).toBe(200);
+  expect((await from('10.0.0.2', GUEST)).status).toBe(429);
+  expect((await from('10.0.0.2', A)).status).toBe(429);
+  expect((await from('10.0.0.1', A)).status).toBe(200);
+  await from('10.0.0.3', GUEST);
+  expect(await h.redis.ttl('support:miss:10.0.0.3')).toBeGreaterThan(0);
 });
 
 it('pedir ayuda sin registro con la cédula de alguien va aparte y no muestra lo de esa persona', async () => {
   const mine = h.cookieOf((await h.call('POST', '/support/session', { body: A })).headers);
   await h.call('POST', '/support/messages', { cookie: mine, body: { text: 'Lo mío' } });
-  const guest = await h.call('POST', '/support/session', { body: { document: DOC_A, phone: '3110000000', helpWithoutRegistration: true } });
+  const guest = await h.call('POST', '/support/session', { body: { ...A, helpWithoutRegistration: true } });
   expect(guest.body).toMatchObject({ registered: false, firstName: null, messages: [], orders: [] });
   await h.call('POST', '/support/messages', { cookie: h.cookieOf(guest.headers), body: { text: 'Cambié de número' } });
 
   const { items } = (await h.call('GET', '/admin/support', { cookie: adminCookie })).body;
   expect(items.map((t: { registered: boolean; displayName: string }) => [t.registered, t.displayName])).toEqual([[false, 'Sin registro'], [true, 'Andrés Martínez']]);
   const detail = await h.call('GET', `/admin/support/${items[0].id}`, { cookie: adminCookie });
-  expect(detail.body).toMatchObject({ applicant: null, orders: [], thread: { phone: '573110000000' } });
+  expect(detail.body).toMatchObject({ applicant: null, orders: [], thread: { phone: null } });
 
   // La respuesta le llega a quien preguntó, no a la otra persona
   await h.call('POST', `/admin/support/${items[0].id}/reply`, { cookie: adminCookie, body: { text: 'Te ayudo' } });
@@ -327,7 +327,7 @@ it('al entregar un pedido nacen sus licencias; la persona ve solo las activas y 
   expect(await mine()).toHaveLength(3);
   const other = h.cookieOf((await h.call('POST', '/support/session', { body: B })).headers);
   expect((await h.call('GET', '/support/me', { cookie: other })).body.licenses).toEqual([]);
-  const guest = h.cookieOf((await h.call('POST', '/support/session', { body: { ...A, phone: '3005550000', helpWithoutRegistration: true } })).headers);
+  const guest = h.cookieOf((await h.call('POST', '/support/session', { body: { ...A, helpWithoutRegistration: true } })).headers);
   expect((await h.call('GET', '/support/me', { cookie: guest })).body.licenses).toEqual([]);
   // Con la sesión del chat no se cambia nada
   expect((await change(added.body.id, { status: 'ACTIVE', expiresOn: null }, cookie)).status).toBe(401);

@@ -69,6 +69,7 @@ export function ChannelsProvider({ children }: { children: ReactNode }) {
   return (
     <Context value={value}>
       {children}
+      {onPage ? null : <ChatButton hidden={open} answered={answered} onClick={() => openChat()} />}
       <SupportChat
         open={open && !onPage}
         request={request}
@@ -78,6 +79,15 @@ export function ChannelsProvider({ children }: { children: ReactNode }) {
     </Context>
   );
 }
+
+/** Siempre a la mano, abajo a la derecha. Con el chat abierto se esconde sin quitarse, para que al cerrarlo el teclado vuelva aquí. */
+const ChatButton = ({ hidden, answered, onClick }: { hidden: boolean; answered: boolean; onClick: () => void }) => (
+  <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={answered ? 'Abrir el chat: tienes una respuesta nueva' : 'Abrir el chat'}
+    className={`chat-button fixed right-4 bottom-[calc(var(--tabs)+1rem)] z-20 grid size-14 place-items-center rounded-full bg-cyan text-night shadow-float hover:bg-white lg:right-6 lg:bottom-6 ${hidden ? 'invisible' : ''}`}>
+    <IconMessageCircle size={24} aria-hidden />
+    {answered ? <span aria-hidden className="absolute top-0.5 right-0.5 size-3.5 rounded-full bg-bad ring-2 ring-white" /> : null}
+  </button>
+);
 
 /** El punto junto a «Soporte» cuando ya le contestaron. */
 export const Answered = ({ className = '' }: { className?: string }) => (useChannels().answered ? <span className={`size-2.5 rounded-full ${className}`}><span className="sr-only">Tienes una respuesta nueva</span></span> : null);

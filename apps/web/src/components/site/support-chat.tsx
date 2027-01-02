@@ -12,24 +12,23 @@ import { Composer, uploadSupportFile } from '../support-media';
 import { itemDetail, orderTotal, ProductThumb, StatusPill } from '../support-order-card';
 import { Conversation, useOutbox } from '../support-thread';
 import { DOCUMENT_ERROR, isDocument } from './already';
-import { Field, PHONE_ERROR, focusWrong, phoneDigits } from './form';
+import { Field, focusWrong } from './form';
 import { siteButton } from './parts';
 
 export interface PendingOrder { code: string; total: number; message: string; idempotencyKey: string }
 export interface ChatRequest { message?: string; pendingOrder?: PendingOrder }
 type UnregisteredReply = { registered: false; message: string; joinUrl: string };
 type Tab = 'chat' | 'orders' | 'licenses';
-type Who = { document: string; phone: string };
 
 /** Conversando se pregunta seguido; con el chat quieto, menos. */
 const LIVELY_MS = 3_000, CALM_MS = 8_000, TALKING_MS = 60_000;
 const LOOK = 'bg-azure text-white';
 const STARTERS = ['¿Cómo va mi pedido?', 'Quiero enviar un comprobante de pago', '¿Cuándo me pagan la comisión?', 'Necesito ayuda con una cuenta que compré'];
 
-/** La cédula sola no abre nada: va con el número con el que se registró. */
+/** Para entrar basta la cédula con la que se registró. */
 function IdentifyForm({ pending, onEnter, onClose }: { pending?: PendingOrder; onEnter: (session: SupportMe) => void; onClose: () => void }) {
-  const [who, setWho] = useState<Who>({ document: '', phone: '' });
-  const [errors, setErrors] = useState<Partial<Who>>({});
+  const [document, setDocument] = useState('');
+  const [wrong, setWrong] = useState<string>();
   const [failed, setFailed] = useState<string | null>(null);
   const [unknown, setUnknown] = useState<UnregisteredReply | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,31 +36,24 @@ function IdentifyForm({ pending, onEnter, onClose }: { pending?: PendingOrder; o
 
   const enter = async (helpWithoutRegistration = false) => {
     if (busy) return;
-    const wrong: Partial<Who> = {};
-    if (!isDocument(who.document)) wrong.document = DOCUMENT_ERROR;
-    if (phoneDigits(who.phone).length !== 10) wrong.phone = PHONE_ERROR;
-    setErrors(wrong); setFailed(null);
-    if (Object.keys(wrong).length) return focusWrong(form.current);
+    setFailed(null);
+    if (!isDocument(document)) { setWrong(DOCUMENT_ERROR); return focusWrong(form.current); }
     setBusy(true);
     try {
-      const res = await api<SupportMe | UnregisteredReply>('/support/session', { method: 'POST', body: { ...who, helpWithoutRegistration } });
+      const res = await api<SupportMe | UnregisteredReply>('/support/session', { method: 'POST', body: { document, helpWithoutRegistration } });
       if ('messages' in res) return onEnter(res);
       setUnknown(res);
-    } catch (error) { setFailed(error instanceof ApiError ? error.message : 'No pudimos revisar tus datos. Intenta de nuevo.'); }
+    } catch (error) { setFailed(error instanceof ApiError ? error.message : 'No pudimos revisar tu cédula. Intenta de nuevo.'); }
     setBusy(false);
   };
-  const field = (key: keyof Who) => ({
-    value: who[key], error: errors[key],
-    onChange: (e: ChangeEvent<HTMLInputElement>) => { setWho({ ...who, [key]: e.target.value }); setErrors({ ...errors, [key]: undefined }); setFailed(null); setUnknown(null); },
-  });
+  const change = (e: ChangeEvent<HTMLInputElement>) => { setDocument(e.target.value); setWrong(undefined); setFailed(null); setUnknown(null); };
 
   return (
     <>
       <h2 className="font-display text-piece text-ink">{pending ? 'Tu consulta está lista' : 'Entra a tu conversación'}</h2>
-      <p className="mt-2 text-base text-muted">{pending ? <>Entra y te atendemos por aquí: <span className="font-medium text-ink">{pending.code}</span>{pending.total > 0 ? `, ${cop(pending.total)}` : ''}.</> : 'Con los mismos datos con los que te registraste.'}</p>
+      <p className="mt-2 text-base text-muted">{pending ? <>Entra y te atendemos por aquí: <span className="font-medium text-ink">{pending.code}</span>{pending.total > 0 ? `, ${cop(pending.total)}` : ''}.</> : 'Solo necesitas tu número de cédula.'}</p>
       <form ref={form} onSubmit={(e) => { e.preventDefault(); void enter(); }} noValidate className="mt-7 space-y-5">
-        <Field label="Tu cédula" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="1.234.567.890" {...field('document')} />
-        <Field label="Tu WhatsApp" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="300 123 4567" {...field('phone')} />
+        <Field label="Tu cédula" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="1.234.567.890" value={document} error={wrong} onChange={change} />
         {failed ? <p role="alert" className="text-sm text-bad">{failed}</p> : null}
         <button type="submit" disabled={busy} aria-busy={busy} className={siteButton('ink', 'w-full')}>{busy ? 'Revisando…' : 'Entrar'}</button>
       </form>

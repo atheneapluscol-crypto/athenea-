@@ -531,10 +531,9 @@ export interface SupportSync {
   orders?: SupportOrder[];
   licenses?: SupportLicense[];
 }
-/** La cédula sola no abre nada: va con el número con el que esa persona se registró. `helpWithoutRegistration` abre una conversación nueva, sin pedidos ni historia. */
+/** Se entra solo con la cédula. `helpWithoutRegistration` abre una conversación nueva, sin pedidos ni historia. */
 export const SupportSessionInput = z.object({
   document: Document,
-  phone: Phone,
   helpWithoutRegistration: z.boolean().default(false),
 });
 export const SupportMessageInput = z.object({

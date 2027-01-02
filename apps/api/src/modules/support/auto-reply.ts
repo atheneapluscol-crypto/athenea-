@@ -18,23 +18,39 @@ const formatHour = (hhmm: string) => {
   return `${h === 12 || h === 0 ? 12 : h % 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'p. m.' : 'a. m.'}`;
 };
 
-/** Recibido, y cuándo le contestan: con el horario de `CONTENT.contact.hours` y la hora de Colombia, que es siempre UTC-5. */
-export function receivedMessage(now = new Date()): string {
-  const local = new Date(now.getTime() - 5 * 3_600_000), today = local.getUTCDay(), time = local.toISOString().slice(11, 16);
-  const got = 'Recibimos tu mensaje.', later = 'y te contestamos por aquí.';
+/** La hora de Colombia, que es siempre UTC-5, leída con `getUTC…`. */
+const local = (now: Date) => new Date(now.getTime() - 5 * 3_600_000);
+const hoursOf = (day: number) => CONTENT.contact.hours[DAYS[day % 7]!];
+
+/** Desde cuándo está cerrado, según `CONTENT.contact.hours`; `null` si están atendiendo. */
+export function closedSince(now: Date): Date | null {
+  const here = local(now), today = here.getUTCDay(), time = here.toISOString().slice(11, 16);
   for (let i = 0; i <= 7; i++) {
-    const day = (today + i) % 7, { open, from, to } = CONTENT.contact.hours[DAYS[day]!];
-    if (!open || (i === 0 && time >= to)) continue;
-    if (i === 0 && time >= from) break;
-    return `${got} Abrimos ${['hoy', `mañana ${NAMES[day]!}`][i] ?? `el ${NAMES[day]!}`} a las ${formatHour(from)} ${later}`;
+    const { open, from, to } = hoursOf(today + 7 - i);
+    if (!open || (i === 0 && time < from)) continue;
+    if (i === 0 && time < to) return null;
+    return new Date(`${new Date(here.getTime() - i * 86_400_000).toISOString().slice(0, 10)}T${to}:00-05:00`);
   }
-  return `${got} Un asesor te contesta por aquí.`;
+  return new Date(0);
 }
 
-/** Única respuesta automática del chat. Calla si un asesor escribió hace poco, y no se repite antes de 6 horas. */
+/** Recibido, y quién le contesta; fuera de horario, cuándo lo atienden. */
+export function receivedMessage(now = new Date()): string {
+  const got = 'Recibimos tu mensaje.';
+  if (!closedSince(now)) return `${got} Un asesor te contesta por aquí.`;
+  const here = local(now), today = here.getUTCDay(), time = here.toISOString().slice(11, 16), closed = `${got} En este momento estamos fuera del horario de atención.`;
+  for (let i = 0; i <= 7; i++) {
+    const { open, from } = hoursOf(today + i), name = NAMES[(today + i) % 7]!;
+    if (open && (i > 0 || time < from)) return `${closed} Te atendemos ${['hoy', `mañana ${name}`][i] ?? `el ${name}`} desde las ${formatHour(from)}, por aquí mismo.`;
+  }
+  return closed;
+}
+
+/** Única respuesta automática del chat. Calla si un asesor escribió hace poco y no se repite antes de 6 horas; pero lo de antes de cerrar no cuenta: quien escribe fuera de horario siempre lo sabe, una vez. */
 export function buildAutoReply({ advisorAt, recentBotReplyAt, now = new Date() }: { advisorAt: Date | null; recentBotReplyAt: Date | null; now?: Date }): string | null {
-  const recent = (at: Date | null) => at !== null && now.getTime() - at.getTime() < QUIET_MS;
-  return recent(advisorAt) || recent(recentBotReplyAt) ? null : receivedMessage(now);
+  const closed = closedSince(now), since = Math.max(now.getTime() - QUIET_MS, closed?.getTime() ?? 0);
+  const told = recentBotReplyAt !== null && recentBotReplyAt.getTime() > (closed?.getTime() ?? since);
+  return told || (advisorAt !== null && advisorAt.getTime() > since) ? null : receivedMessage(now);
 }
 
 const READY_RE = /(?<!sin )\blicencia\s+(?:ya\s+)?(?:est[aá]\s+|qued[oó]\s+)?(?:activada|activa|entregada|lista|asignada)\b/i;

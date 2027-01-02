@@ -77,7 +77,6 @@ test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ p
   code = /por aquí: ([A-Z0-9]+)/.exec(await chat.innerText())?.[1] ?? '';
   expect(code).not.toBe('');
   await chat.getByLabel('Tu cédula').fill(`1${digits}`);
-  await chat.getByLabel('Tu WhatsApp').fill(`3${digits}`);
   await chat.getByRole('button', { name: 'Entrar' }).click();
   await chat.getByRole('button', { name: 'Escribir sin registro' }).click();
   await expect(chat.getByRole('textbox', { name: 'Tu mensaje' })).toBeVisible();

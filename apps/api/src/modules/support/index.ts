@@ -50,7 +50,7 @@ class SupportController {
     @Request() req: Req,
     @Res({ passthrough: true }) res: FastifyReply,
   ) {
-    const { token, session } = await this.support.openSession(body, req.cookies[SUPPORT_COOKIE]);
+    const { token, session } = await this.support.openSession(body, req.ip, req.cookies[SUPPORT_COOKIE]);
     if (token) {
       res.setCookie(SUPPORT_COOKIE, token, {
         httpOnly: true,

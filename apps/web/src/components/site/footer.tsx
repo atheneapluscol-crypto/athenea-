@@ -43,7 +43,7 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
       <Wrap className="grid gap-x-8 gap-y-8 pt-16 pb-10 md:grid-cols-4 md:pt-24 md:pb-14">
         <div className="md:col-span-2 lg:col-span-3">
           <H2 className="text-balance text-white">Pregunta antes de vender</H2>
-          <p className="mt-4 max-w-[46ch] text-lead text-pretty md:mt-5">Te respondemos en el chat de la página. Entras con tu cédula y el WhatsApp con el que te registraste, y ahí mismo sigues tus pedidos.</p>
+          <p className="mt-4 max-w-[46ch] text-lead text-pretty md:mt-5">Te respondemos en el chat de la página. Entras solo con tu cédula, y ahí mismo sigues tus pedidos.</p>
           <Contact className={siteButton('cyan', 'mt-7')}>Preguntar por chat</Contact>
         </div>
         <div className="md:col-span-2 lg:col-span-1 lg:pt-2.5">
@@ -69,8 +69,9 @@ export function Footer({ contact, channels, links }: { contact: Site['contact'];
           ) : null}
         </div>
       </div></Wrap>
-      <Wrap><div className="flex flex-col gap-x-6 gap-y-3 border-t border-white/10 py-6 text-sm whitespace-nowrap md:flex-row lg:gap-x-10 md:items-center md:py-8">
-        <Link href="/" aria-label="ATHENEA+, inicio" className="shrink-0 self-start max-md:mb-2 md:mr-auto"><img src="/brand/wordmark.svg" alt="" width={122} height={35} loading="lazy" className="h-[35px] w-auto" /></Link>
+      {/* Abajo a la derecha flota el botón del chat: en celular le queda al lado el logo, que va de último, y en computador la fila termina antes */}
+      <Wrap><div className="flex flex-col gap-x-10 gap-y-3 border-t border-white/10 py-6 text-sm whitespace-nowrap lg:flex-row lg:items-center lg:py-8 lg:max-[84rem]:pr-16">
+        <Link href="/" aria-label="ATHENEA+, inicio" className="shrink-0 self-start max-lg:order-last max-lg:mt-4 lg:mr-auto"><img src="/brand/wordmark.svg" alt="" width={122} height={35} loading="lazy" className="h-[35px] w-auto" /></Link>
         <p className="tnum">© {new Date().getFullYear()} HARS GROUP · NIT 902.035.125-5</p>
         <a href={SIC} target="_blank" rel="noopener" className="transition-colors duration-200 hover:text-white">Superintendencia de Industria y Comercio</a>
       </div></Wrap>

@@ -38,7 +38,7 @@ import { buildAutoReply, detectLicenseDelivery, ORDER_STATUS_LABELS } from './au
 
 export const SUPPORT_COOKIE = 'athenea_support';
 export const SUPPORT_SESSION_DAYS = 30;
-const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, MOST_LICENSES = 200, VERSION_TTL_S = 3600, SESSION_TTL_S = 300, TRIES = 6, TRIES_TTL_S = 900;
+const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, MOST_LICENSES = 200, VERSION_TTL_S = 3600, SESSION_TTL_S = 300, MISSES = 20, MISSES_TTL_S = 900;
 const versionKey = (threadId: string) => `support:v:${threadId}`;
 const sessionKey = (tokenHash: string) => `support:s:${tokenHash}`;
 const maskDoc = (doc: string) => (doc.length <= 4 ? doc : `${'•'.repeat(doc.length - 4)}${doc.slice(-4)}`);
@@ -154,21 +154,21 @@ export class SupportService {
   ) {}
 
   /**
-   * Entra quien escribe la cédula y el número con los que se registró. Si algo no coincide se contesta lo mismo que si no existiera.
+   * Entra quien escribe la cédula con la que se registró. `ip`: desde dónde, para frenar a quien prueba cédulas.
    * `previous`: lo que ya tenía abierto este navegador. Si preguntó sin registro y luego entra con esa cédula, sus mensajes pasan a su conversación.
    */
-  async openSession({ document, phone, helpWithoutRegistration }: z.output<typeof SupportSessionInput>, previous?: string): Promise<{ token?: string; session: SupportMe | { registered: false; message: string; joinUrl: string } }> {
-    const name = helpWithoutRegistration ? null : await this.verify(document, phone);
-    if (!name && !helpWithoutRegistration) {
-      return { session: { registered: false, message: 'No encontramos un registro con esa cédula y ese número. Escribe el WhatsApp que usaste la primera vez que te registraste.', joinUrl: '/unirme' } };
+  async openSession({ document, helpWithoutRegistration }: z.output<typeof SupportSessionInput>, ip: string, previous?: string): Promise<{ token?: string; session: SupportMe | { registered: false; message: string; joinUrl: string } }> {
+    const person = helpWithoutRegistration ? null : await this.find(document, ip);
+    if (!person && !helpWithoutRegistration) {
+      return { session: { registered: false, message: 'No encontramos un registro con esa cédula. Revisa el número o regístrate.', joinUrl: '/unirme' } };
     }
 
-    const registered = name !== null, token = randomBytes(32).toString('base64url'), tokenHash = sha256(token);
+    const registered = person !== null, token = randomBytes(32).toString('base64url'), tokenHash = sha256(token);
     const before = registered ? await this.resolveSession(previous) : null;
     const guest = before && !before.registered && before.document === document ? before : null;
 
     const thread = await this.db.$transaction(async (tx) => {
-      const data = { displayName: name ?? 'Sin registro', phone };
+      const data = person ? { displayName: person.name, phone: person.phone } : { displayName: 'Sin registro' };
       const current = await tx.supportThread.upsert({
         where: { document_registered: { document, registered } },
         create: { ...data, document, registered },
@@ -201,19 +201,13 @@ export class SupportService {
     return { token, session: await this.buildMe({ tokenHash, threadId: thread.id, document, registered }) };
   }
 
-  /** El nombre, si los dos datos son de la misma persona. Registrar otro número con una cédula que ya estaba no abre la conversación que había. */
-  private async verify(document: string, phone: string): Promise<string | null> {
-    const key = `support:try:${document}`;
-    const tries = await this.redis.multi().incr(key).expire(key, TRIES_TTL_S, 'NX').exec().then((r) => Number(r?.[0]?.[1] ?? 0)).catch(() => 0);
-    if (tries > TRIES) throw new HttpException('Demasiados intentos con esa cédula. Espera 15 minutos y vuelve a probar.', 429);
-    const [thread, first, applicant] = await Promise.all([
-      this.db.supportThread.findUnique({ where: { document_registered: { document, registered: true } }, select: { phone: true } }),
-      this.db.applicant.findFirst({ where: { document }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { phone: true } }),
-      this.db.applicant.findFirst({ where: { document, phone }, select: { name: true } }),
-    ]);
-    if (!applicant || (thread?.phone ?? first?.phone) !== phone) return null;
-    void this.redis.del(key).catch(() => undefined);
-    return applicant.name;
+  /** Quién se registró con esa cédula; si hay varios registros, el primero. Solo cuentan las cédulas que no aparecen: quien escribe bien la suya nunca se frena. */
+  private async find(document: string, ip: string) {
+    const key = `support:miss:${ip}`;
+    if (Number(await this.redis.get(key).catch(() => 0)) >= MISSES) throw new HttpException('Demasiados intentos. Espera 15 minutos y vuelve a probar.', 429);
+    const person = await this.db.applicant.findFirst({ where: { document }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { name: true, phone: true } });
+    if (!person) await this.redis.multi().incr(key).expire(key, MISSES_TTL_S, 'NX').exec().catch(() => undefined);
+    return person;
   }
 
   async me(token: string | undefined): Promise<SupportMe | null> {
@@ -293,18 +287,23 @@ export class SupportService {
     return this.hear(session, caption.trim(), await saveSupportAttachment(this.config.MEDIA_DIR, session.threadId, file));
   }
 
+  /** La respuesta automática que va detrás de lo que llega, si toca. */
+  private async autoReply(tx: Tx, threadId: string, sessionRef: string | null) {
+    const last = (sender: SupportSender) => tx.supportMessage.findFirst({ where: { threadId, sender, sessionRef }, orderBy: { id: 'desc' }, select: { createdAt: true } });
+    const [advisor, bot] = await Promise.all([last('ADMIN'), last('BOT')]), text = buildAutoReply({ advisorAt: advisor?.createdAt ?? null, recentBotReplyAt: bot?.createdAt ?? null });
+    return text ? [{ threadId, sender: 'BOT' as const, sessionRef, text }] : [];
+  }
+
   /** Lo que escribe o adjunta la persona, y el horario si nadie la está atendiendo. */
   private async hear(session: SessionCtx, text: string, attachment?: SupportAttachment): Promise<SupportSync> {
     const scope = session.registered ? null : session.tokenHash;
     const { saved, created } = await this.db.$transaction(async (tx) => {
-      const last = (sender: SupportSender) => tx.supportMessage.findFirst({ where: { threadId: session.threadId, sender, sessionRef: scope }, orderBy: { id: 'desc' }, select: { createdAt: true } });
-      const [thread, advisor, bot] = await Promise.all([tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }), last('ADMIN'), last('BOT')]);
+      const [thread, reply] = await Promise.all([tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }), this.autoReply(tx, session.threadId, scope)]);
       if (!thread) throw new UnauthorizedException('Sesión no válida');
-      const reply = buildAutoReply({ advisorAt: advisor?.createdAt ?? null, recentBotReplyAt: bot?.createdAt ?? null });
       const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
         data: [
           { threadId: session.threadId, sender: 'USER', sessionRef: scope, text, meta: (attachment ? { attachments: [attachment] } : {}) as unknown as Prisma.InputJsonValue },
-          ...(reply ? [{ threadId: session.threadId, sender: 'BOT', sessionRef: scope, text: reply }] : []),
+          ...reply,
         ],
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
@@ -355,13 +354,11 @@ export class SupportService {
       }
 
       const summaryText = orderSummaryText(order);
-      const userMsg = await tx.supportMessage.create({
-        data: {
-          threadId: session.threadId,
-          sender: 'USER',
-          text: summaryText,
-          meta: { orderCode: order.code, status: order.status } as unknown as Prisma.InputJsonValue,
-        },
+      const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
+        data: [
+          { threadId: session.threadId, sender: 'USER', text: summaryText, meta: { orderCode: order.code, status: order.status } as unknown as Prisma.InputJsonValue },
+          ...await this.autoReply(tx, session.threadId, null),
+        ],
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
       const current = await tx.supportThread.update({
@@ -373,11 +370,11 @@ export class SupportService {
           unreadUser: 0,
           lastMessage: previewOf(summaryText),
           lastSender: 'USER',
-          lastMessageAt: userMsg.createdAt,
+          lastMessageAt: created.at(-1)!.createdAt,
         },
         select: { status: true, version: true },
       });
-      return { saved: current, created: [userMsg] };
+      return { saved: current, created };
     });
 
     if (created.length) await this.notify(session.threadId, saved.version);
