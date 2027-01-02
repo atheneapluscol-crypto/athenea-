@@ -61,6 +61,13 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   // Una tanda ya aprobada, para tener qué deshacer
   await h.db.category.create({ data: { slug: 'tienda', name: 'TIENDA' } });
   const applied = (await post('/admin/assistant/decisions', { report: await report(), approve: true, kind: 'new' })).batch, list = await report();
+  const supportRes = await h.call('POST', '/support/session', { body: { document: '1234567' } });
+  const supportCookie = h.cookieOf(supportRes.headers);
+  const supportThread = (await h.db.supportThread.findFirstOrThrow()).id;
+  const orderKey = randomUUID();
+  const supportOrderRes = await post('/orders', { idempotencyKey: orderKey, items: [{ variantId: saved.variants[0].id, quantity: 1 }] });
+  const supportOrder = (await h.db.order.findFirstOrThrow({ where: { code: supportOrderRes.code } })).id;
+  const bothCookies = `${cookie}; ${supportCookie}`;
   /** Un cuerpo válido por ruta. Una ruta nueva sin el suyo rompe esta prueba. */
   const BODIES: Record<string, [url: string, body: unknown][]> = {
     'POST /orders': [['/orders', { idempotencyKey: randomUUID(), items: [{ variantId: saved.variants[0].id, quantity: 1 }] }]],
@@ -104,14 +111,21 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /admin/assistant/talk/ask': [['/admin/assistant/talk/ask', { text: 'x' }]],
     'POST /bot/respuesta': [['/bot/respuesta', { report: list, approve: false, by: 'Ana', de: `panel-${me}` }]],
     'POST /bot/mensaje': [['/bot/mensaje', { id: randomUUID(), a: `panel-${me}`, tipo: 'list', payload: { header: { text: 'x' }, body: { text: 'x' }, action: { buttons: [{ reply: { id: 'x', title: 'x' } }], sections: [{ rows: [{ id: 'x', title: 'x', description: 'x' }] }] } }, sigue: false, doc: { fmt: 'empresa', total: 1, titulo: 'x', entero: true } }]],
+    'POST /support/session': [['/support/session', { document: '1.234.567', helpWithoutRegistration: false }]],
+    'POST /support/messages': [['/support/messages', { text: 'Comisiones y pagos' }]],
+    'POST /support/orders/claim': [['/support/orders/claim', { idempotencyKey: orderKey }]],
+    'POST /admin/support/:id/reply': [[`/admin/support/${supportThread}/reply`, { text: 'Hola, te atiendo ahora.' }]],
+    'PATCH /admin/support/:id/status': [[`/admin/support/${supportThread}/status`, { status: 'IN_PROGRESS' }]],
+    'PATCH /admin/support/orders/:orderId/status': [[`/admin/support/orders/${supportOrder}/status`, { status: 'CONFIRMED', note: 'Confirmado' }]],
+    'POST /admin/support/:id/orders/link': [[`/admin/support/${supportThread}/orders/link`, { code: supportOrderRes.code }]],
   };
-  const NO_BODY = new Set(['POST /auth/logout', 'POST /admin/people/:id/code', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads', 'POST /bot/lista', 'POST /admin/assistant/talk/restart', 'POST /admin/assistant/talk/:id/compare', 'POST /admin/assistant/talk/:id/import']);
+  const NO_BODY = new Set(['POST /auth/logout', 'POST /support/logout', 'POST /support/messages/upload', 'POST /admin/support/:id/upload', 'POST /admin/people/:id/code', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads', 'POST /bot/lista', 'POST /admin/assistant/talk/restart', 'POST /admin/assistant/talk/:id/compare', 'POST /admin/assistant/talk/:id/import']);
   const missing = h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method)).map((r) => `${r.method} ${r.path}`).filter((r) => !(r in BODIES) && !NO_BODY.has(r));
   expect(missing).toEqual([]);
 
-  const calls = Object.entries(BODIES).flatMap(([route, list]) => list.flatMap(([url, body]) => ODD.flatMap((odd) => [...twisted(body, odd)].map((twist) => ({ method: route.split(' ')[0] as Method, url, body: twist, cookie })))));
+  const calls = Object.entries(BODIES).flatMap(([route, list]) => list.flatMap(([url, body]) => ODD.flatMap((odd) => [...twisted(body, odd)].map((twist) => ({ method: route.split(' ')[0] as Method, url, body: twist, cookie: bothCookies })))));
   // Primero, bien: el cuerpo del que parte cada disparate sí sirve
-  for (const [route, list] of Object.entries(BODIES)) if (!route.includes('/auth/')) for (const [url, body] of list) expect((await h.call(route.split(' ')[0] as Method, url, { body, cookie, headers: { 'x-bot-key': KEY } })).status, route).toBeLessThan(300);
+  for (const [route, list] of Object.entries(BODIES)) if (!route.includes('/auth/')) for (const [url, body] of list) expect((await h.call(route.split(' ')[0] as Method, url, { body, cookie: bothCookies, headers: { 'x-bot-key': KEY } })).status, route).toBeLessThan(300);
   const { bad, seen } = await send(calls);
   expect(bad).toEqual([]);
   expect(calls.length).toBeGreaterThan(4_000);
@@ -135,7 +149,7 @@ it('ninguna dirección absurda tumba ninguna ruta', async () => {
 it('un cuerpo que ni siquiera es lo que dice ser tampoco', async () => {
   const { cookie } = await h.admin(), json = 'application/json', part = 'multipart/form-data', bad: string[] = [];
   for (const [type, payload] of [[json, '{'], [json, 'null'], [json, '"x"'], [json, '{"__proto__":{"a":1}}'], [json, '{"constructor":{"prototype":{"a":1}}}'], [json, '['.repeat(50_000)], [json, ' '.repeat(2 * 1024 * 1024)], ['text/plain', 'x'], ['application/xml', '<a/>'], [part, 'x'], [`${part}; boundary=a`, '--a\r\n'], [`${part}; boundary=a`, '--a\r\nContent-Disposition: form-data; name="f"; filename="a\0.csv"\r\n\r\nsku;nombre\r\n--a--\r\n'], [`${part}; boundary=a`, ''], ['', 'x']] as const) {
-    for (const { method, path } of h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method) && !['/auth/logout', '/admin/assistant/talk/restart'].includes(r.path))) {
+    for (const { method, path } of h.routes().filter((r) => !['GET', 'DELETE'].includes(r.method) && !['/auth/logout', '/support/logout', '/admin/assistant/talk/restart'].includes(r.path))) {
       const res = await h.app.inject({ method, url: path.replace(/:\w+/g, randomUUID()), payload, remoteAddress: ip(), headers: { cookie, 'x-bot-key': KEY, ...(type ? { 'content-type': type } : {}) } });
       // Un archivo con el nombre dañado se lee igual, y la vista previa dice qué le falta
       if (res.statusCode >= 500 || (res.statusCode < 400 && JSON.parse(res.payload).status !== 'INVALID')) bad.push(`${res.statusCode} ${method} ${path} ${type} ${payload.slice(0, 40)}`);

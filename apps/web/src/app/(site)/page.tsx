@@ -12,7 +12,7 @@ import { Sale } from '@/components/site/sale';
 import { plain, sentenceCase } from '@/lib/copy';
 import { plural } from '@/lib/format';
 import { picture } from '@/lib/picture';
-import { channelUrl } from '@/lib/channels';
+import { Contact } from '@/components/site/channels';
 import { getCategories, getCourses, getLive, getSite, opening, sellable } from '@/lib/public-api';
 import { courseMeta, joining, optional } from '@/lib/training';
 
@@ -40,7 +40,7 @@ const Question = ({ faq }: { faq: { question: string; answer: string } }) => (
 
 export default async function Home() {
   const [site, categories, courses, sessions] = await Promise.all([getSite(), getCategories(), getCourses(), getLive()]);
-  const { hero, faqs, tools, channels, soon } = site, whatsapp = channels.find((c) => c.app === 'whatsapp');
+  const { hero, faqs, tools, soon } = site;
   const featured = optional(courses).filter((c) => c.lessons.length).slice(0, 4), join = joining(courses);
   const lines: Line[] = sellable(categories, tools.length > 0).map((c) => ({
     slug: c.slug, name: sentenceCase(c.name), detail: opening(c) ? 'Subiendo productos' : plural(c.productCount, 'opción', 'opciones'),
@@ -127,9 +127,13 @@ export default async function Home() {
             <ul className={`board ${BODY}`}>
               {tools.map((tool, i) => (
                 <li key={i} className="group relative flex min-h-44 flex-col p-6 lg:min-h-72 lg:p-8">
-                  <h3 className="max-w-[20ch] font-display text-item text-balance"><a href={tool.action.type === 'url' ? tool.action.url : whatsapp ? channelUrl(whatsapp, tool.action.message) : '#contacto'} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a></h3>
+                  <h3 className="max-w-[20ch] font-display text-item text-balance">
+                    {tool.action.type === 'url'
+                      ? <a href={tool.action.url} target="_blank" rel="noopener" className={TOOL}>{sentenceCase(plain(tool.title))}</a>
+                      : <Contact bare message={tool.action.message} className={`${TOOL} text-left`}>{sentenceCase(plain(tool.title))}</Contact>}
+                  </h3>
                   {tool.description ? <p className="mt-3 line-clamp-4 max-w-[34ch] text-pretty opacity-80">{plain(tool.description)}</p> : null}
-                  <Foot out>{{ url: 'Llenar formulario', whatsapp: 'Pedir por WhatsApp' }[tool.action.type]}</Foot>
+                  <Foot out={tool.action.type === 'url'}>{{ url: 'Llenar formulario', whatsapp: 'Abrir chat de soporte' }[tool.action.type]}</Foot>
                 </li>
               ))}
             </ul>

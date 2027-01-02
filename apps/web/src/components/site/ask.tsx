@@ -1,6 +1,6 @@
 'use client';
 import type { OrderReceipt, ProductDetail } from '@athenea/contracts';
-import { IconChevronDown, IconCircleCheck, IconMessageCircle, IconMinus, IconPlus } from '@tabler/icons-react';
+import { IconCircleCheck, IconMessageCircle, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { sentenceCase } from '@/lib/copy';
@@ -42,14 +42,14 @@ export function Ask({ variants, optionName, form, about }: { variants: Variant[]
     return () => watch.disconnect();
   }, [any]);
 
-  /** La consulta se registra al elegir la línea, no antes. Repetirla sin cambiar nada conserva el mismo código. */
+  /** La consulta se registra al abrir el chat y se vincula a tu documento al identificarte. */
   async function prepare() {
     setState('sending');
-    key.current ??= uuid();
+    const idempotencyKey = (key.current ??= uuid());
     try {
-      const { message } = await api<OrderReceipt>('/orders', { method: 'POST', body: { idempotencyKey: key.current, items: [{ variantId: chosen, quantity }] } });
+      const receipt = await api<OrderReceipt>('/orders', { method: 'POST', body: { idempotencyKey, items: [{ variantId: chosen, quantity }] } });
       setState('idle');
-      return message;
+      return { ...receipt, idempotencyKey };
     } catch (error) {
       setState({ error: error instanceof ApiError ? error.message : 'No pudimos preparar la consulta.' });
       throw error;
@@ -122,11 +122,11 @@ export function Ask({ variants, optionName, form, about }: { variants: Variant[]
             <button type="button" aria-label="Una más" disabled={quantity === 99} onClick={() => change(() => setQuantity((n) => n + 1))} className="grid size-11 place-items-center rounded-full text-ink disabled:text-line-strong"><IconPlus size={20} aria-hidden /></button>
           </div>
         )}
-        <button ref={button} type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconMessageCircle size={20} aria-hidden />Consultar por chat<IconChevronDown size={20} aria-hidden className="-mr-1" /></button>
+        <button ref={button} type="submit" aria-haspopup="dialog" aria-busy={state === 'sending'} className={siteButton('ink', 'flex-1')}><IconMessageCircle size={20} aria-hidden />Consultar por chat</button>
       </div>
       {variant.price && quantity > 1 ? <p className="tnum mt-3 text-text">Total por {quantity}: <span className="font-semibold text-ink">{cop(variant.price * quantity)}</span></p> : null}
       <p role="status" className="mt-3 text-sm text-muted">
-        {typeof state === 'object' ? <span className="text-bad">{state.error.replace(/\.?$/, '.')} También puedes <Contact bare message={about} className="underline underline-offset-3">escribirnos directo</Contact>.</span> : 'El mensaje sale con un código para ubicar tu consulta. Aún no estás comprando.'}
+        {typeof state === 'object' ? <span className="text-bad">{state.error.replace(/\.?$/, '.')} También puedes <Contact bare message={about} className="underline underline-offset-3">escribirnos directo</Contact>.</span> : 'Se abrirá el chat de soporte con tu código. Aún no estás comprando.'}
       </p>
 
       <div data-on={bar} inert={!bar} className="ask-bar fixed inset-x-0 bottom-(--tabs) z-20 flex items-center gap-4 border-t border-line bg-white px-5 py-2 lg:hidden">

@@ -114,6 +114,8 @@ export class LiveGateway implements OnApplicationBootstrap, OnModuleDestroy {
       for (const seat of this.seats.values()) if (seat.peer.path === path && seat.peer.conn !== news.conn && !seat.peer.away) this.send(seat, move);
     } else if (news.t === 'changed') {
       for (const seat of this.seats.values()) if (seat.peer.conn !== news.conn) this.send(seat, news);
+    } else if (news.t === 'support') {
+      for (const seat of this.seats.values()) this.send(seat, news);
     } else for (const seat of this.seats.values()) if (seat.peer.id === news.userId) { if (news.t === 'said') this.send(seat, { t: 'said' }); else void this.check(seat); }
   };
 

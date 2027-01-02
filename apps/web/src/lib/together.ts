@@ -59,6 +59,10 @@ function connect(client: QueryClient) {
       else if (m.t === 'people') { const next = m.people.filter((p) => p.conn !== tab.conn); for (const conn of cursors.keys()) if (!next.some((p) => p.conn === conn)) cursors.delete(conn); tell(next); }
       else if (m.t === 'move') cursors.set(m.conn, { spot: m.spot, touch: m.touch, at: performance.now() });
       else if (m.t === 'said') void client.invalidateQueries({ queryKey: ['assistant-talk'] });
+      else if (m.t === 'support') {
+        void client.invalidateQueries({ queryKey: ['support'] });
+        void client.invalidateQueries({ queryKey: ['dashboard'] });
+      }
       else again(m.path);
     };
     socket.onclose = ({ code }) => {

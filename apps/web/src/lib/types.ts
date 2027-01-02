@@ -1,4 +1,4 @@
-import type { ApplicantAnswer, OrderPeriod, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, SurveyQuestion } from '@athenea/contracts';
+import type { ApplicantAnswer, OrderPeriod, OrderStatus, Page, ProductStatus, ReferralStatus, SiteKey, SiteValue, SurveyQuestion } from '@athenea/contracts';
 import type { z } from 'zod';
 
 export type PStatus = z.infer<typeof ProductStatus>;
@@ -21,6 +21,7 @@ export interface Category {
 }
 export interface Order {
   id: string; code: string; total: number; createdAt: string;
+  document?: string | null; status?: OrderStatus; statusNote?: string | null; updatedAt?: string;
   items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number; source: string | null }[];
 }
 export interface Referral {
@@ -49,4 +50,5 @@ export interface Lesson {
 export interface Course { id: string; slug: string; title: string; description: string | null; coverUrl: string | null; published: boolean; initial: boolean; position: number; survey: SurveyQuestion[]; lessons: Lesson[] }
 export interface Dashboard {
   products: Record<PStatus | 'noPrice' | 'noImage' | 'noReview', number>; orders: Record<Period | 'ALL', number>; applicants: Record<RStatus, number>; referrals: Record<RStatus, number>;
+  support?: { pending: number; unread: number };
 }

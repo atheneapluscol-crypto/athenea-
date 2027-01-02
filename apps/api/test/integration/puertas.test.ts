@@ -32,7 +32,8 @@ it('desde la página, ninguna ruta del panel existe: ni con la sesión del dueñ
 });
 
 it('fuera del panel no queda ninguna ruta que pida sesión', async () => {
-  await Promise.all(all().filter((r) => !inPanel(r.path)).map(async ({ method, url }) => expect((await h.call(method, url, { headers: { host: SITE } })).status, `${method} ${url}`).not.toBe(401)));
+  // `/support/*` usa su propia cookie de cédula (`athenea_support`), independiente de la sesión del panel.
+  await Promise.all(all().filter((r) => !inPanel(r.path) && !r.path.startsWith('/support/')).map(async ({ method, url }) => expect((await h.call(method, url, { headers: { host: SITE } })).status, `${method} ${url}`).not.toBe(401)));
 });
 
 it('cada dominio escribe solo en lo suyo', async () => {

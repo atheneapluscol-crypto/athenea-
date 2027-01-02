@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { OrderInput, OrderPeriod, OrderQuery, OrderReceipt, Top, Trend, TrendBy } from '@athenea/contracts';
+import type { OrderInput, OrderPeriod, OrderQuery, OrderReceipt, OrderStatus, Top, Trend, TrendBy } from '@athenea/contracts';
 import type { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma.service.js';
@@ -15,7 +15,7 @@ const sourceOf = (v: { sku: string | null; supplier: string | null; warehouse: s
 /** Antes de la primera consulta. */
 const EVER = startOfDay(0);
 type Counts = Record<z.output<typeof OrderPeriod> | 'ALL', number>;
-const plain = <T extends { total: bigint }>(order: T) => ({ ...order, total: Number(order.total) });
+const plain = <T extends { total: bigint; status: string }>(order: T) => ({ ...order, total: Number(order.total), status: order.status as OrderStatus });
 
 @Injectable()
 export class OrdersService {
@@ -64,7 +64,11 @@ export class OrdersService {
     const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
     const [row] = await this.db.$queryRaw<(Counts & { ids: string[] })[]>`
       WITH found AS MATERIALIZED (
-        SELECT id, created_at FROM orders WHERE id IN (SELECT id FROM orders WHERE code ILIKE ${like} UNION SELECT order_id FROM order_items WHERE product_name ILIKE ${like}))
+        SELECT id, created_at FROM orders WHERE id IN (
+          SELECT id FROM orders WHERE code ILIKE ${like}
+          UNION SELECT id FROM orders WHERE document ILIKE ${like}
+          UNION SELECT order_id FROM order_items WHERE product_name ILIKE ${like}
+        ))
       SELECT (count(*) FILTER (WHERE created_at >= ${since('TODAY')}))::int AS "TODAY", (count(*) FILTER (WHERE created_at >= ${since('WEEK')}))::int AS "WEEK",
         (count(*) FILTER (WHERE created_at >= ${since('MONTH')}))::int AS "MONTH", count(*)::int AS "ALL",
         ARRAY(SELECT id::text FROM found WHERE created_at >= ${from} ORDER BY created_at DESC, id DESC LIMIT ${take} OFFSET ${skip}) AS ids FROM found`;

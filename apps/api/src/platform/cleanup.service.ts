@@ -20,6 +20,7 @@ export class CleanupService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async run(now = Date.now()) {
     await this.db.session.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
+    await this.db.supportSession.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
     // De lo que ya se decidió sobre Dropi queda lo que dejamos así, para no volver a preguntarlo, y lo que se ocultó, para reconocerlo si vuelve
     await this.db.supplyChange.deleteMany({ where: { state: 'APPLIED', kind: { notIn: ['gone', 'back'] }, decidedAt: { lt: new Date(now - KEEP_SUPPLY_MS) } } });
     await this.db.supplyReport.deleteMany({ where: { receivedAt: { lt: new Date(now - KEEP_SUPPLY_MS) } } });

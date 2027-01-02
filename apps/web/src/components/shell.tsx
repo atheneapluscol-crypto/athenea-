@@ -1,6 +1,6 @@
 'use client';
 import {
-  IconBook2, IconBrandWhatsapp, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconPackage, IconPalette, IconSchool, IconUserCircle, IconUserPlus, IconUsers, IconX, type Icon,
+  IconBook2, IconCalendarEvent, IconCategory, IconFileSpreadsheet, IconHome, IconLogout, IconMenu2, IconMessageCircle, IconPackage, IconPalette, IconReceipt2, IconSchool, IconUserCircle, IconUserPlus, IconUsers, IconX, type Icon,
 } from '@tabler/icons-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Section, SessionUser } from '@athenea/contracts';
@@ -37,14 +37,14 @@ export const Brand = () => (
   </span>
 );
 
-export const SECTION_ICONS: Record<Section, Icon> = { consultas: IconBrandWhatsapp, aspirantes: IconSchool, referidos: IconUserPlus, productos: IconPackage, categorias: IconCategory, carga: IconFileSpreadsheet, capacitaciones: IconBook2, sesiones: IconCalendarEvent };
+export const SECTION_ICONS: Record<Section, Icon> = { soporte: IconMessageCircle, consultas: IconReceipt2, aspirantes: IconSchool, referidos: IconUserPlus, productos: IconPackage, categorias: IconCategory, carga: IconFileSpreadsheet, capacitaciones: IconBook2, sesiones: IconCalendarEvent };
 type Item = { href: string; label: string; icon: Icon; badge?: number; badgeLabel?: string };
 
 function Nav({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
   const pathname = usePathname();
   const { data } = useDashboard();
   const { menu, menuHidden } = user.preferences;
-  const badges: Partial<Record<Section, Pick<Item, 'badge' | 'badgeLabel'>>> = { aspirantes: { badge: data?.applicants.NEW, badgeLabel: 'nuevos' }, referidos: { badge: data?.referrals.NEW, badgeLabel: 'nuevos' }, productos: { badge: data?.products.noReview, badgeLabel: 'por revisar' } };
+  const badges: Partial<Record<Section, Pick<Item, 'badge' | 'badgeLabel'>>> = { soporte: { badge: data?.support?.pending, badgeLabel: 'por atender' }, aspirantes: { badge: data?.applicants.NEW, badgeLabel: 'nuevos' }, referidos: { badge: data?.referrals.NEW, badgeLabel: 'nuevos' }, productos: { badge: data?.products.noReview, badgeLabel: 'por revisar' } };
   const groups: { label: string; items: Item[] }[] = [
     ...GROUPS.map(({ label, sections }, i) => ({ label, items: [
       ...(i === 0 ? [{ href: '/panel', label: 'Resumen', icon: IconHome }] : []),

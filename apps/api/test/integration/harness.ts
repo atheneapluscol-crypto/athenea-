@@ -33,7 +33,7 @@ export async function startApp(trustedProxies: string[] = []) {
     async reset() {
       // Con tablas casi vacías, borrar cuesta 1 ms y TRUNCATE 37
       // Limpiar no es lo que se prueba: si el equipo está ahogado y la conexión no llega a tiempo, se intenta otra vez
-      await vi.waitFor(() => db.$transaction(['UPDATE categories SET parent_id = NULL', ...['orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals', 'supply_changes', 'supply_reports'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql))), { timeout: 20_000, interval: 200 });
+      await vi.waitFor(() => db.$transaction(['UPDATE categories SET parent_id = NULL', ...['support_sessions', 'support_messages', 'support_threads', 'orders', 'order_days', 'products', 'categories', 'users', 'import_jobs', 'courses', 'audit_logs', 'images', 'live_sessions', 'tasks', 'applicants', 'referrals', 'supply_changes', 'supply_reports'].map((t) => `DELETE FROM ${t}`)].map((sql) => db.$executeRawUnsafe(sql))), { timeout: 20_000, interval: 200 });
       await redis.flushdb();
       // La memoria del proceso también: cada prueba empieza como una API recién encendida
       const cache = app.get(CacheService) as unknown as { memory: Map<string, unknown>; versions: Map<string, unknown> };

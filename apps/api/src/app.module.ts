@@ -11,6 +11,7 @@ import { MediaModule } from './modules/media/index.js';
 import { DaysCounter, OrdersModule } from './modules/orders/index.js';
 import { ReferralsModule } from './modules/referrals/index.js';
 import { SiteModule } from './modules/site/index.js';
+import { SupportModule } from './modules/support/index.js';
 import { TasksModule } from './modules/tasks/index.js';
 import { TrainingModule } from './modules/training/index.js';
 import { CleanupService } from './platform/cleanup.service.js';
@@ -19,7 +20,7 @@ import { WarmerService } from './platform/warmer.service.js';
 
 const CORE = [ConfigModule, PlatformModule];
 
-@Module({ imports: [...CORE, IdentityModule, LiveModule, SiteModule, CatalogModule, ImportsModule, TrainingModule, TasksModule, OrdersModule, ApplicantsModule, ReferralsModule, MediaModule, AssistantModule, BackofficeModule] })
+@Module({ imports: [...CORE, IdentityModule, LiveModule, SiteModule, CatalogModule, ImportsModule, TrainingModule, TasksModule, OrdersModule, SupportModule, ApplicantsModule, ReferralsModule, MediaModule, AssistantModule, BackofficeModule] })
 export class AppModule {}
 
 /** Proceso aparte: una carga de miles de productos no le quita CPU a la web. */

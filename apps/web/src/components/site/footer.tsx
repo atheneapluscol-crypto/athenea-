@@ -13,27 +13,36 @@ const SOCIAL = [
   ['linkedin', 'LinkedIn', IconBrandLinkedin], ['threads', 'Threads', IconBrandThreads], ['bluesky', 'Bluesky', IconBrandBluesky], ['reddit', 'Reddit', IconBrandReddit],
 ] as const;
 
+const NEWS_MESSAGE = 'Hola ATHENEA+, quiero recibir novedades y promociones.';
+
 export function Footer({ contact, channels, links }: { contact: Site['contact']; channels: Site['channels']; links: NavLink[] }) {
   const open = SOCIAL.filter(([key]) => contact[key]), coming = SOCIAL.filter(([key]) => !contact[key]);
+  // El WhatsApp directo no se expone en público: el equipo escribe directo a quienes se registran.
+  const groups = byApp(channels).filter((group) => group.app !== 'whatsapp');
   return (
     <footer id="contacto" className="bg-night text-mist max-lg:pb-(--tabs)">
       <Wrap className="grid gap-x-16 gap-y-12 pt-20 pb-16 md:grid-cols-[1.3fr_1fr] md:pt-28">
         <div>
           <H2 className="max-w-[14ch] text-white">Pregunta antes de vender</H2>
-          <p className="mt-4 max-w-[40ch] text-lead text-pretty md:mt-5">Resolvemos dudas de precios, disponibilidad y comisiones. Escríbenos por donde prefieras.</p>
-          <ul aria-label="Líneas de contacto" className="mt-9 grid gap-x-8 gap-y-7 sm:grid-cols-3">
-            {byApp(channels).map((group) => {
-              const Icon = APP_ICONS[group.app];
-              return (
-                <li key={group.app}>
-                  <p className="flex items-center gap-2.5 font-medium text-white"><Icon size={20} aria-hidden className="text-cyan" />{group.name}</p>
-                  <ul className="mt-2 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-5">{group.channels.map((channel, i) => (
-                    <li key={i}>{isSoon(channel) ? <p className="py-2 leading-snug">{channel.name}<span className="block text-sm">{handle(channel)}</span></p> : <a href={channelUrl(channel)} target="_blank" rel="noopener" className="block py-2 leading-snug transition-colors duration-200 hover:text-white">{channel.name}<span className="tnum block truncate text-sm">{handle(channel)}</span></a>}</li>
-                  ))}</ul>
-                </li>
-              );
-            })}
-          </ul>
+          <p className="mt-4 max-w-[42ch] text-lead text-pretty md:mt-5">Un solo canal de soporte en la pestaña <Link href="/soporte" className="text-white underline underline-offset-4 hover:text-cyan">Soporte</Link>. Ingresa con tu cédula para resolver dudas y seguir tus pedidos en tiempo real.</p>
+          {groups.length ? (
+            <div className="mt-9 border-t border-white/10 pt-7">
+              <p id="canales-difusion" className="text-sm font-medium text-white">Canales de comunicación y novedades</p>
+              <ul aria-labelledby="canales-difusion" className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-3">
+                {groups.map((group) => {
+                  const Icon = APP_ICONS[group.app];
+                  return (
+                    <li key={group.app}>
+                      <p className="flex items-center gap-2 font-medium text-white"><Icon size={20} aria-hidden className="text-cyan" />{group.name}</p>
+                      <ul className="mt-1.5 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-5">{group.channels.map((channel, i) => (
+                        <li key={i}>{isSoon(channel) ? <p className="py-1.5 leading-snug">{channel.name}<span className="block text-sm">{handle(channel)}</span></p> : <a href={channelUrl(channel, NEWS_MESSAGE)} target="_blank" rel="noopener" className="block py-1.5 leading-snug transition-colors duration-200 hover:text-white">{channel.name}<span className="tnum block truncate text-sm">{handle(channel)}</span></a>}</li>
+                      ))}</ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </div>
         <div className="md:justify-self-end">
           <Attention hours={contact.hours} />

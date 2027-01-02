@@ -388,19 +388,86 @@ model Applicant {
   @@map("applicants")
 }
 
-// Registro de lo que se preguntó. La atención y la venta se llevan en WhatsApp
+// Registro de lo que se preguntó y seguimiento de pedidos vinculados por cédula desde el chat de soporte
 model Order {
   id             String      @id @default(uuid(7)) @db.Uuid
   code           String      @unique
   idempotencyKey String      @unique @map("idempotency_key") @db.Uuid
+  /// Cédula del distribuidor cuando vincula la consulta desde el chat de soporte
+  document       String?
+  /// PENDING, CONFIRMED, IN_PROGRESS, COMPLETED o CANCELLED
+  status         String      @default("PENDING")
+  statusNote     String?     @map("status_note")
   // Suma de lo que tiene precio; puede haber ítems "por consultar"
   total          BigInt
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   items          OrderItem[]
 
   @@index([createdAt])
+  @@index([document, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
   @@index([code(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([document(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("orders")
+}
+
+/// Conversación única por número de documento en el chat de soporte integrado
+model SupportThread {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  document      String           @unique
+  registered    Boolean          @default(false)
+  displayName   String           @map("display_name")
+  /// OPEN, WAITING, IN_PROGRESS o RESOLVED
+  status        String           @default("OPEN")
+  version       Int              @default(1)
+  unreadAdmin   Int              @default(0) @map("unread_admin")
+  unreadUser    Int              @default(0) @map("unread_user")
+  lastMessage   String           @default("") @map("last_message")
+  lastSender    String           @default("") @map("last_sender")
+  lastMessageAt DateTime         @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  messages      SupportMessage[]
+  sessions      SupportSession[]
+
+  @@index([status, lastMessageAt(sort: Desc), id])
+  @@index([lastMessageAt(sort: Desc), id])
+  @@index([document(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("support_threads")
+}
+
+model SupportMessage {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  threadId   String        @map("thread_id") @db.Uuid
+  /// USER, BOT, ADMIN o SYSTEM
+  sender     String
+  /// Solo para mensajes de una sesión no registrada: aísla el hilo sin exponer datos de terceros
+  sessionRef String?       @map("session_ref")
+  authorId   String?       @map("author_id") @db.Uuid
+  authorName String?       @map("author_name")
+  text       String
+  meta       Json          @default("{}")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  thread     SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, id])
+  @@map("support_messages")
+}
+
+model SupportSession {
+  tokenHash  String        @id @map("token_hash")
+  threadId   String        @map("thread_id") @db.Uuid
+  document   String
+  registered Boolean       @default(false)
+  expiresAt  DateTime      @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  thread     SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([expiresAt])
+  @@map("support_sessions")
 }
 
 /// Cuántas consultas hubo cada día que ya terminó: en total (`total`), por producto (`product`) y por línea (`line`, con el id de la categoría)

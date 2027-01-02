@@ -28,6 +28,8 @@ const Env = z.object({
   /** Solicitudes atendidas a la vez. A la siguiente se le responde 503 al instante, en vez de dejarlas a todas esperando. */
   MAX_IN_FLIGHT: z.coerce.number().int().min(1).default(2_000),
   LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /** Canal informativo de WhatsApp mostrado solo a distribuidores registrados dentro del chat. */
+  WHATSAPP_CHANNEL_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal('').transform(() => undefined)),
   /** Carpeta donde se guardan las fotos y las guías, y la dirección pública desde la que se ven. */
   MEDIA_DIR: optional, MEDIA_PUBLIC_URL: optional,
   /** Una consulta que tarda más que esto se corta: no puede dejar a los demás esperando. */

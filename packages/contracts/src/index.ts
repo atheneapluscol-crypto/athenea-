@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isVideoId, JOIN_QUESTIONS, SUPPLY_KINDS } from './navegador.js';
+import { isVideoId, JOIN_QUESTIONS, ORDER_STATUSES, SUPPLY_KINDS, SUPPORT_SENDERS, SUPPORT_STATUSES } from './navegador.js';
 import { transcriptLines, transcriptText, type TranscriptLine } from './transcript.js';
 
 export * from './navegador.js';
@@ -62,7 +62,7 @@ export interface Person { id: string; name: string; role: Role; color: number; p
 export const PhotoInput = z.object({ image: z.base64().max(200_000).startsWith('/9j/', 'Usa una foto JPG') });
 
 export const THEMES = ['light', 'dark', 'auto'] as const, ACCENTS = ['azul', 'turquesa', 'indigo', 'violeta', 'fucsia', 'grafito'] as const, SIZES = ['s', 'm', 'l'] as const;
-export const SECTIONS = ['consultas', 'aspirantes', 'referidos', 'productos', 'categorias', 'carga', 'capacitaciones', 'sesiones'] as const;
+export const SECTIONS = ['soporte', 'consultas', 'aspirantes', 'referidos', 'productos', 'categorias', 'carga', 'capacitaciones', 'sesiones'] as const;
 export const BLOCKS = ['cifras', 'grafico', 'consultas', 'pendientes'] as const;
 export type Section = (typeof SECTIONS)[number];
 export type Block = (typeof BLOCKS)[number];
@@ -385,7 +385,9 @@ export type LiveOutput =
   | { t: 'move'; conn: string; spot: Spot | null; touch: boolean }
   | { t: 'changed'; path: string; by: string; conn: string | null }
   /** Llegó algo a la conversación con el asistente. */
-  | { t: 'said' };
+  | { t: 'said' }
+  /** Cambió una conversación o pedido en soporte. */
+  | { t: 'support'; threadId?: string };
 
 // ---------- Asistente: el catálogo al día con Dropi ----------
 export type SupplyKind = (typeof SUPPLY_KINDS)[number];
@@ -448,3 +450,135 @@ export interface ChatMessage {
 }
 /** Cada renglón de lo que va contestando. `card`: le muestra esos cambios, con sus botones. */
 export type ChatPiece = { t: 'text'; text: string } | { t: 'doing'; text: string } | ({ t: 'card' } & ChatCard) | { t: 'end' } | { t: 'error'; text: string };
+
+// ---------- Soporte integrado ----------
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
+export type SupportSender = (typeof SUPPORT_SENDERS)[number];
+export interface SupportAttachment {
+  id: string;
+  kind: 'image' | 'audio';
+  name: string;
+  mime: string;
+  size: number;
+  url: string;
+}
+export interface SupportMessageMeta {
+  orderCode?: string;
+  status?: OrderStatus;
+  statusNote?: string | null;
+  quickReplies?: string[];
+  link?: { href: string; label: string };
+  attachments?: SupportAttachment[];
+}
+export interface SupportMessage {
+  id: string;
+  sender: SupportSender;
+  authorName: string | null;
+  text: string;
+  meta: SupportMessageMeta;
+  at: string;
+}
+export interface SupportOrderItem {
+  id: string;
+  productName: string;
+  variantLabel: string;
+  unitPrice: number | null;
+  quantity: number;
+}
+export interface SupportOrder {
+  id: string;
+  code: string;
+  total: number;
+  status: OrderStatus;
+  statusNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: SupportOrderItem[];
+}
+export interface SupportMe {
+  registered: boolean;
+  firstName: string | null;
+  documentMask: string;
+  status: SupportStatus;
+  version: number;
+  broadcastUrl?: string | null;
+  messages: SupportMessage[];
+  orders: SupportOrder[];
+}
+export interface SupportSync {
+  changed: boolean;
+  version: number;
+  status?: SupportStatus;
+  messages?: SupportMessage[];
+  orders?: SupportOrder[];
+}
+export const SupportSessionInput = z.object({
+  document: Document,
+  helpWithoutRegistration: z.boolean().default(false),
+});
+export const SupportMessageInput = z.object({
+  text: text(2_000),
+});
+export const SupportClaimOrderInput = z.object({
+  idempotencyKey: z.uuid(),
+});
+export const SupportSyncQuery = z.object({
+  after: z.uuid().optional(),
+  v: z.coerce.number().int().min(0).optional(),
+});
+export const SupportBucket = z.enum(['pending', 'active', 'resolved', 'all']);
+export const AdminSupportQuery = Paging.extend({
+  bucket: SupportBucket.default('pending'),
+  q: Search,
+});
+export const AdminSupportMessagesQuery = z.object({
+  before: z.uuid().optional(),
+});
+export const AdminSupportReplyInput = z.object({
+  text: text(2_000),
+});
+export const AdminSupportStatusInput = z.object({
+  status: z.enum(SUPPORT_STATUSES),
+});
+export const AdminOrderStatusInput = z.object({
+  status: z.enum(ORDER_STATUSES),
+  note: optionalText(500),
+});
+export const AdminOrderLinkInput = z.object({
+  code: clean().min(4).max(20).transform((v) => v.toUpperCase()),
+});
+export interface SupportThreadRow {
+  id: string;
+  document: string;
+  registered: boolean;
+  displayName: string;
+  status: SupportStatus;
+  unreadAdmin: number;
+  lastMessage: string;
+  lastSender: string;
+  lastMessageAt: string;
+  orderCount: number;
+}
+export interface SupportThreadDetail {
+  thread: {
+    id: string;
+    document: string;
+    registered: boolean;
+    displayName: string;
+    status: SupportStatus;
+    version: number;
+    lastMessageAt: string;
+    createdAt: string;
+  };
+  applicant: {
+    name: string;
+    phone: string;
+    trained: boolean;
+    status: string;
+    createdAt: string;
+  } | null;
+  orders: (Omit<SupportOrder, 'items'> & { items: (SupportOrderItem & { source: string | null })[] })[];
+  messages: SupportMessage[];
+  hasMore: boolean;
+}

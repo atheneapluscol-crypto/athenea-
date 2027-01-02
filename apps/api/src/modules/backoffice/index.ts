@@ -47,7 +47,7 @@ class BackofficeController {
 
   @Get('dashboard')
   async dashboard() {
-    const [products, noPrice, noImage, noReview, applicants, referrals, orders] = await Promise.all([
+    const [products, noPrice, noImage, noReview, applicants, referrals, orders, supportPending, supportUnread] = await Promise.all([
       this.db.product.groupBy({ by: ['status'], _count: true }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, variants: { some: { price: null } } } }),
       this.db.product.count({ where: { status: { not: 'ARCHIVED' }, imageUrls: { isEmpty: true } } }),
@@ -55,6 +55,8 @@ class BackofficeController {
       this.db.applicant.groupBy({ by: ['status'], _count: true }),
       this.db.referral.groupBy({ by: ['status'], _count: true }),
       this.orders.counts(),
+      this.db.supportThread.count({ where: { status: { in: ['OPEN', 'WAITING'] } } }),
+      this.db.supportThread.count({ where: { unreadAdmin: { gt: 0 } } }),
     ]);
     const counts = (rows: { status: string; _count: number }[]) => Object.fromEntries(rows.map((r) => [r.status, r._count]));
     const people = (rows: Parameters<typeof counts>[0]) => ({ NEW: 0, CONTACTED: 0, JOINED: 0, DISCARDED: 0, ...counts(rows) });
@@ -62,6 +64,7 @@ class BackofficeController {
       products: { DRAFT: 0, ACTIVE: 0, ARCHIVED: 0, ...counts(products), noPrice, noImage, noReview },
       orders,
       applicants: people(applicants), referrals: people(referrals),
+      support: { pending: supportPending, unread: supportUnread },
     };
   }
 }

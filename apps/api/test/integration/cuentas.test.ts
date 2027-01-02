@@ -110,7 +110,7 @@ describe('perfil y personalización', () => {
     const { cookie } = await h.admin(), save = (body: object) => h.call('PUT', '/auth/preferences', { cookie, body });
     const mine = { ...USUAL, theme: 'dark', accent: 'violeta', menu: ['productos', 'productos', 'sesiones'], menuHidden: ['carga'], calendar: 'semana' };
     expect((await save(mine)).status).toBe(200);
-    expect((await me(cookie)).preferences).toEqual({ ...mine, menu: ['productos', 'sesiones', 'consultas', 'aspirantes', 'referidos', 'categorias', 'carga', 'capacitaciones'] });
+    expect((await me(cookie)).preferences).toEqual({ ...mine, menu: ['productos', 'sesiones', 'soporte', 'consultas', 'aspirantes', 'referidos', 'categorias', 'carga', 'capacitaciones'] });
     for (const wrong of [{ theme: 'rosa' }, { menu: ['equipo'] }, { start: 'https://malo.test' }]) expect((await save({ ...USUAL, ...wrong })).status).toBe(400);
     await h.db.user.updateMany({ data: { preferences: { theme: 'dark', accent: 'ya-no-existe', menu: 'roto' } } });
     expect((await me(cookie)).preferences).toEqual({ ...USUAL, theme: 'dark' });

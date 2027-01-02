@@ -19,3 +19,8 @@ export const JOIN_QUESTIONS = [
 // ---------- Asistente ----------
 /** En qué se puede diferenciar el catálogo de lo que hay en Dropi, en el orden en que se cuenta. */
 export const SUPPLY_KINDS = ['gone', 'sold_out', 'price', 'moved', 'renamed', 'back', 'new'] as const;
+
+// ---------- Soporte y pedidos ----------
+export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const SUPPORT_STATUSES = ['OPEN', 'WAITING', 'IN_PROGRESS', 'RESOLVED'] as const;
+export const SUPPORT_SENDERS = ['USER', 'BOT', 'ADMIN', 'SYSTEM'] as const;

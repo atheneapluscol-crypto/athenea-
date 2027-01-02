@@ -1,11 +1,13 @@
 'use client';
 import type { Top } from '@athenea/contracts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { Ranking } from '@/components/ranking';
 import { Button, Empty, Failed, Frame, PageHeader, Pagination, Search, SkeletonRows, Tabs, cx } from '@/components/ui';
 import { api, query } from '@/lib/api';
 import { cop, dateTime, pastDay, timeOfDay } from '@/lib/format';
 import { INCOMING, useUrlState } from '@/lib/hooks';
+import { ORDER_STATUS_META } from '@/lib/support';
 import type { Counted, Order, Period } from '@/lib/types';
 
 const PAGE_SIZE = 25;
@@ -61,6 +63,11 @@ const Row = ({ order }: { order: Order }) => (
           {i.source ? <span title="Solo se ve en el panel" className="block text-xs text-ink [overflow-wrap:anywhere]">{i.source}</span> : null}</li>
       ))}
     </ul>
-    <div className="text-right"><span className="tnum block text-ink">{order.total ? cop(order.total) : <span className="text-muted">Sin precio</span>}</span><span className="tnum block text-xs tracking-wide text-muted max-sm:hidden">{order.code}</span></div>
+    <div className="text-right">
+      <span className="tnum block text-ink">{order.total ? cop(order.total) : <span className="text-muted">Sin precio</span>}</span>
+      <span className="tnum block text-xs tracking-wide text-muted max-sm:hidden">{order.code}</span>
+      {order.status ? <span className={cx('mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium', ORDER_STATUS_META[order.status].tone)}>{ORDER_STATUS_META[order.status].label}</span> : null}
+      {order.document ? <Link href={`/panel/soporte${query({ q: order.document })}`} className="tnum mt-1 block text-xs text-brand hover:underline">CC {order.document}</Link> : null}
+    </div>
   </li>
 );

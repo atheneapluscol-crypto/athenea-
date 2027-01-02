@@ -90,7 +90,7 @@ async function excess(url: string) {
 
 it('ninguna pantalla lee la base entera', async () => {
   // Las que no llevan parámetros, todas. `cambios` es entre la API y la web, y lleva su clave
-  const plain = h.routes().filter((r) => r.method === 'GET' && !r.path.includes(':') && !/^\/(cambios|health|media)|\/photo$|^\/$/.test(r.path)).map((r) => r.path);
+  const plain = h.routes().filter((r) => r.method === 'GET' && !r.path.includes(':') && !/^\/(cambios|health|media|support\/sync)|\/photo$|^\/$/.test(r.path)).map((r) => r.path);
   const found = await Promise.all([1, 2].map((id) => h.db.product.findFirstOrThrow({ where: { position: id } })));
   const course = await h.db.course.findFirstOrThrow({ include: { lessons: true } });
   const more = [

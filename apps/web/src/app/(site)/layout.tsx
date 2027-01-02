@@ -26,6 +26,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
     { href: '/catalogo', label: 'Catálogo' },
     { href: '/capacitaciones', label: 'Capacitaciones' },
     { href: '/referidos', label: 'Referidos' },
+    { href: '/soporte', label: 'Soporte' },
     ...(tools.length ? [{ href: '/#gestiones', label: 'Gestiones' }] : []),
     ...(faqs.length ? [{ href: '/#preguntas', label: 'Preguntas' }] : []),
     { href: '#contacto', label: 'Contacto' },

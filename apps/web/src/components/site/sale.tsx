@@ -1,13 +1,11 @@
 'use client';
 import { IconChecks, IconMessageCircle } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
-import { appNames } from '@/lib/channels';
-import { useChannels } from './channels';
 
-const steps = (apps: string) => [
+const steps = [
   { title: 'Elige qué vas a ofrecer', text: 'Busca en el catálogo y escoge el plazo. No necesitas cuenta ni contraseña.' },
-  { title: 'Consulta por chat', text: `Escribes por ${apps} con el producto y un código: así sabemos de qué hablas.` },
-  { title: 'Cierra con tu cliente', text: 'Confirmamos precio y disponibilidad en el chat, y la venta queda lista ahí mismo.' },
+  { title: 'Consulta en el chat de soporte', text: 'Abres el chat de la página con tu cédula y el código de tu consulta: así seguimos todo en un solo lugar.' },
+  { title: 'Cierra con tu cliente', text: 'Confirmamos precio y disponibilidad y actualizamos el estado de tu pedido en tiempo real.' },
 ];
 const OPTIONS = [['30 días', '$ 37.000'], ['60 días', '$ 65.000'], ['120 días', '$ 120.000']];
 /** Cuánto se queda en cada paso antes de seguir solo. */
@@ -42,7 +40,7 @@ export function Sale() {
   return (
     <div className="grid gap-x-5 gap-y-12 lg:grid-cols-3">
       <ol className="lg:pr-8">
-        {steps(appNames(useChannels().channels)).map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s.title} className="sale-step" data-on={i === step}>
             <h3><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => { setAuto(false); setStep(i); }} className="w-full py-3 text-left font-display text-piece text-balance">{s.title}</button></h3>
             <div className="sale-text"><p className="max-w-[36ch] overflow-hidden text-pretty text-text">{s.text}</p></div>
