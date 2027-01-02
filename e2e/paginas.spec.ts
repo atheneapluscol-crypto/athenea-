@@ -39,11 +39,11 @@ test('en celular una categoría abre con sus productos, y su presentación va al
   }
 });
 
-/** La página del primer video publicado. */
-async function video(page: Page) {
-  interface Course { slug: string; lessons: { id: string; kind: string }[] }
+/** La página del primer video publicado. Con `open`, uno que se ve sin haberse unido: los demás esperan al código de la página para saber quién mira. */
+async function video(page: Page, open = false) {
+  interface Course { slug: string; initial: boolean; lessons: { id: string; kind: string }[] }
   const courses: Course[] = await (await page.request.get(`${SITIO}/api/training/courses`)).json();
-  const [found] = courses.flatMap((c) => c.lessons.filter((l) => l.kind === 'video').map((l) => `/capacitaciones/${c.slug}/${l.id}`));
+  const [found] = courses.filter((c) => !open || c.initial).flatMap((c) => c.lessons.filter((l) => l.kind === 'video').map((l) => `/capacitaciones/${c.slug}/${l.id}`));
   test.skip(!found, 'no hay videos publicados');
   return found!;
 }
@@ -62,7 +62,7 @@ test('un video se abre con un solo botón: en celular es su imagen, en computado
 
 test('un video tocado antes de que la página termine de cargar se abre igual', async ({ page }) => {
   await distribuidor(page);
-  const found = await video(page);
+  const found = await video(page, true);
   // El código de la página no llega hasta después del toque
   let arrive = () => {};
   const tapped = new Promise<void>((done) => { arrive = done; });
@@ -228,7 +228,12 @@ test('cada gestión lleva a lo suyo: formularios y el chat, y los referidos est�
   const to = (name: string) => page.locator('#gestiones').getByRole('link', { name });
   await expect(to('Digitación de venta')).toHaveAttribute('href', /^https:\/\/docs\.google\.com\/forms\//);
   await expect(to('Validación financiera')).toHaveAttribute('href', /^https:\/\/forms\.gle\//);
-  await expect(to('Solicitud de publicidad')).toHaveAttribute('href', /^https:\/\/wa\.me\/\d+\?text=.*publicitario/);
+  // Esta se pide por el chat de la página, con el mensaje ya puesto
+  await page.locator('#gestiones').getByRole('button', { name: 'Solicitud de publicidad' }).click();
+  const chat = page.getByRole('dialog', { name: 'Soporte ATHENEA+' });
+  await expect(chat).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(chat).toBeHidden();
   await expect(to('Registro de referidos')).toHaveCount(0);
   await to('Referidos').click();
   await expect(page).toHaveURL(`${SITIO}/referidos`);
@@ -363,32 +368,13 @@ test('todas las pantallas del panel', async ({ page }) => {
   for (const path of [...DEL_PANEL, ...editors]) await sana(page, `${PANEL}/panel${path}`);
 });
 
-test('por dónde escribirnos: se abre encima, y tocar por fuera, Escape o seguir de largo solo la cierran', async ({ page, isMobile }) => {
-  const here = SITIO + await lista(page);
-  await page.goto(here);
-  const sheet = page.locator('dialog.channels');
-  const open = async () => {
-    await (isMobile ? page.getByRole('navigation', { name: 'Navegación' }) : page.getByRole('banner')).getByRole('button', { name: 'Escríbenos' }).click();
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator('li').first()).toBeVisible();
-  };
-  const channels = await page.locator('#contacto a[href*="wa.me"], #contacto a[href*="t.me"], #contacto a[href*="discord"]').count();
-  // Con una sola línea no hay hoja: el botón ya es el enlace
-  test.skip(channels < 2, 'una sola línea');
-  await open();
-  // Quien usa teclado ya está adentro
-  await expect.poll(() => sheet.evaluate((box) => box.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
-  await open();
-  // Debajo del toque hay una ficha: no se abre
-  const card = (await page.locator('#contenido li a[href^="/producto/"]').first().boundingBox())!;
-  const at = isMobile ? { x: 200, y: 90 } : { x: card.x + 20, y: card.y + 20 };
-  await (isMobile ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
-  await expect(sheet).toBeHidden();
-  await page.waitForTimeout(400);
-  await expect(page).toHaveURL(here);
-  // Y la página quedó como antes: se puede tocar
-  await page.locator('#contenido li a[href^="/producto/"]').first().click();
-  await expect(page).toHaveURL(/\/producto\//);
+test('el pie cierra cada página: pregunta con su botón, lo que falta se nombra una vez y todo enlace abre', async ({ page }) => {
+  await page.goto(`${SITIO}/terminos`);
+  const foot = page.locator('#contacto');
+  await expect(foot.getByText(/Muy pronto/)).toHaveCount(1);
+  const own = await foot.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!.split('#')[0]!));
+  for (const path of new Set(own)) expect((await page.request.get(SITIO + path)).status(), path).toBe(200);
+  for (const link of await foot.locator('a[target="_blank"]').all()) await expect(link).toHaveAttribute('href', /^https:\/\//);
+  await foot.getByRole('button', { name: 'Preguntar por chat' }).click();
+  await expect(page.getByRole('dialog', { name: 'Soporte ATHENEA+' })).toBeVisible();
 });

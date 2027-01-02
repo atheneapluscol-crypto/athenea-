@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const steps = [
   { title: 'Elige qué vas a ofrecer', text: 'Busca en el catálogo y escoge el plazo. No necesitas cuenta ni contraseña.' },
-  { title: 'Consulta en el chat de soporte', text: 'Abres el chat de la página con tu cédula y el código de tu consulta: así seguimos todo en un solo lugar.' },
+  { title: 'Consulta en el chat de soporte', text: 'Abres el chat de la página y dejas tu consulta con su código: así seguimos todo en un solo lugar.' },
   { title: 'Cierra con tu cliente', text: 'Confirmamos precio y disponibilidad y actualizamos el estado de tu pedido en tiempo real.' },
 ];
 const OPTIONS = [['30 días', '$ 37.000'], ['60 días', '$ 65.000'], ['120 días', '$ 120.000']];

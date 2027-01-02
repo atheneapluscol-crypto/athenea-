@@ -22,8 +22,8 @@ import { Rail } from './rail';
 import { SortMenu } from './sort-menu';
 
 const PAGE_SIZE = 24;
-/** Cuántas fotos se ven sin bajar. */
-const IN_SIGHT = 6;
+/** Cuántas fotos se ven sin bajar, y hasta cuál se piden de una vez. Las demás, al acercarse: todas juntas demoraban lo primero en un celular. */
+const IN_SIGHT = 6, SOON = 12;
 
 /** En computador, las líneas de negocio siempre arriba, en el mismo sitio y el mismo orden: elegir no abre ni corre nada. */
 const LinesBar = ({ lines, path }: { lines: CategoryNode[]; path: CategoryNode[] }) => (
@@ -59,7 +59,7 @@ const Lines = ({ lines, soon }: { lines: CategoryNode[]; soon: Coming }) => (
   </ul>
 );
 
-const DOOR_PHOTO = { sizes: '(min-width: 1024px) 17rem, 30vw', upTo: 640 };
+const DOOR_PHOTO = { sizes: '(min-width: 1024px) 17rem, (min-width: 640px) and (max-resolution: 2.25dppx) 30vw, 7.5rem', upTo: 640 };
 /** Columnas en celular según cuántas sean, para que se vean todas y los productos empiecen en la misma pantalla. */
 const across = (count: number) => (count > 6 ? 'grid-cols-3 min-[24rem]:grid-cols-4 md:grid-cols-6' : count === 4 ? 'grid-cols-4 md:grid-cols-6 lg:grid-cols-4' : count === 3 ? 'grid-cols-3 md:grid-cols-6 lg:grid-cols-4' : 'grid-cols-3 md:grid-cols-6');
 /** Las secciones de una línea, todas a la vista, con la imagen que les puso el dueño: se reconocen por el logo antes de leer. La que aún no tiene productos lleva su figura. */
@@ -157,7 +157,7 @@ export async function Catalog({ path = [], q = '', sort = 'default', page = 1 }:
           </div>
 
           {result.items.length ? (
-            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>{result.items.map((p, i) => <Card key={p.id} product={p} known={p.category.slug === category?.slug} eager={i < IN_SIGHT || 'soon'} />)}</ul>
+            <ul className={`${SHELF} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>{result.items.map((p, i) => <Card key={p.id} product={p} known={p.category.slug === category?.slug} eager={i < IN_SIGHT || (i < SOON && 'soon')} />)}</ul>
           ) : (
             <div className="rounded-3xl bg-ice px-6 py-16 text-center">
               <p className="font-display text-piece text-ink">{failed ? 'No pudimos buscar en este momento' : q ? 'No encontramos ese producto' : 'Estamos subiendo los productos'}</p>

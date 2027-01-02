@@ -17,7 +17,8 @@ export const MemberMark = () => <script dangerouslySetInnerHTML={{ __html: `try{
 
 /** En el lugar de una capacitación, para quien todavía no hace parte. */
 export const JoinGate = ({ heading: Heading = 'h2' }: { heading?: 'h1' | 'h2' }) => (
-  <Wrap className="py-8 md:py-12">
+  // Ocupa lo mismo que lo que se vio mientras tanto (`wait`): si fuera menos, el pie saltaría en una pantalla alta
+  <Wrap className="min-h-[60svh] py-8 md:py-12">
     <section aria-labelledby="registrate" className="tile-night relative isolate overflow-hidden rounded-3xl bg-night p-7 text-mist md:p-14">
       <Heading id="registrate" className="max-w-[18ch] font-display text-part text-balance text-white">Se abren cuando te unes a ATHENEA+</Heading>
       <p className="mt-4 max-w-[44ch] text-lead text-pretty">Mira la capacitación inicial y regístrate. Es corta, es gratis y te deja abiertos todos los videos y las guías.</p>

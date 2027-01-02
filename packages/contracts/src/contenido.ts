@@ -16,10 +16,8 @@ export const CONTENT: { [K in SiteKey]: SiteValue<K> } = {
     youtube: null, x: null, linkedin: null, reddit: null, threads: null, bluesky: null,
     hours: { monday: weekday, tuesday: weekday, wednesday: weekday, thursday: weekday, friday: weekday, saturday: weekend, sunday: weekend },
   },
-  // En el orden en que se ofrecen. Una que aún no existe va con `url: null` y sale como "Muy pronto"
+  // Se atiende por el chat de la página. Estas son para novedades: una que aún no existe va con `url: null` y sale como "Muy pronto"
   channels: [
-    { app: 'whatsapp', name: 'Soporte principal', phone: '573028219763' },
-    { app: 'whatsapp', name: 'Soporte secundario', phone: '573028219763' },
     { app: 'telegram', name: 'Soporte principal', url: null },
     { app: 'telegram', name: 'Soporte secundario', url: null },
     { app: 'discord', name: 'Soporte principal', url: null },
@@ -36,13 +34,13 @@ export const CONTENT: { [K in SiteKey]: SiteValue<K> } = {
   faqs: [
     { question: '💰 ¿Cuándo se pagan las comisiones?', answer: 'Las comisiones generadas de lunes a domingo se liquidan y pagan el viernes de la semana siguiente, durante el horario nocturno, de acuerdo con las ventas válidas y debidamente registradas.' },
     { question: '💼 ¿Cómo puedo generar ingresos con ATHENEA+?', answer: 'Puedes generar ingresos comercializando los productos y servicios disponibles en nuestro portafolio y aprovechando las oportunidades comerciales que ofrece ATHENEA+.' },
-    { question: '📊 ¿Dónde puedo consultar información sobre mis comisiones?', answer: 'Abre el chat de soporte de esta página e ingresa con tu cédula: ahí consultas tus comisiones, tus pedidos y resuelves dudas sobre tu actividad comercial.' },
+    { question: '📊 ¿Dónde puedo consultar información sobre mis comisiones?', answer: 'Abre el chat de soporte de esta página y entra con tu cédula y el WhatsApp con el que te registraste: ahí consultas tus comisiones, tus pedidos y resuelves dudas sobre tu actividad comercial.' },
     { question: '🛍️ ¿Qué productos y servicios puedo ofrecer?', answer: 'En el portal encontrarás diferentes categorías, como telecomunicaciones, servicios digitales, tecnología, tienda virtual y otras soluciones disponibles en nuestro catálogo comercial.' },
     { question: '🚀  ¿Cómo puedo comenzar a vender?', answer: 'Explora el catálogo del portal, conoce las opciones disponibles y utiliza la información comercial para ofrecer los productos y servicios a tus clientes. Si necesitas orientación, abre el chat de soporte de la página.' },
     { question: '🎓 ¿Cómo puedo recibir capacitación y acompañamiento?', answer: 'Las capacitaciones son gratis y están en esta página. Entra a Unirme, mira la primera, responde tres preguntas y deja tus datos: con eso se abren todas las demás. Si necesitas acompañamiento, escribe por el chat de soporte de la página.' },
-    { question: '📱 ¿Cuáles son los medios oficiales de contacto?', answer: 'Toda la atención y el seguimiento de pedidos se hacen por el chat de soporte integrado en esta página, al que entras con tu número de documento. Los demás canales del pie de página son para publicidad, novedades y comunicación.' },
+    { question: '📱 ¿Cuáles son los medios oficiales de contacto?', answer: 'Toda la atención y el seguimiento de pedidos se hacen por el chat de soporte integrado en esta página, al que entras con tu cédula y el WhatsApp con el que te registraste. Los demás canales del pie de página son para publicidad, novedades y comunicación.' },
     { question: '👥 ¿Cómo puedo invitar a otras personas a ser distribuidores?', answer: 'Regístralas en la sección Referidos de esta página. Ganas $ 10.000 por cada venta de telecomunicaciones, de hogar o de empresas, que haga una persona que registraste. No hay mínimo ni máximo: cada vez que vuelva a vender, vuelves a ganar.' },
-    { question: '🧾 ¿Qué hago si tengo inconvenientes con una venta?', answer: 'Abre el chat de soporte con tu documento, ubica el pedido o escribe el código de la consulta y nuestro equipo te responderá en el mismo chat.' },
+    { question: '🧾 ¿Qué hago si tengo inconvenientes con una venta?', answer: 'Abre el chat de soporte, ubica el pedido o escribe el código de la consulta y nuestro equipo te responderá en el mismo chat.' },
     { question: '🏦 ¿Qué hago si no recibo mi comisión en la fecha prevista?', answer: 'Si tu comisión no se refleja después de la fecha programada, escríbenos por el chat de soporte para que revisen tu caso y te informen el estado de tu pago.' },
     { question: '🔐¿Cómo puedo actualizar mis datos personales o bancarios?', answer: 'Solicita la actualización en el chat de soporte de la página y sigue las indicaciones del equipo para hacer el cambio.' },
     { question: '📢 ¿Cómo puedo enterarme de novedades, promociones y oportunidades comerciales?', answer: 'Solicita acceso a nuestro canal informativo de WhatsApp. Allí podrás mantenerte al tanto de las novedades, actualizaciones y oportunidades comerciales comunicadas por ATHENEA+.' },

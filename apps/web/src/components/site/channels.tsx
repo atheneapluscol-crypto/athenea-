@@ -1,5 +1,4 @@
 'use client';
-import type { Channel } from '@athenea/contracts';
 import { IconMessageCircle } from '@tabler/icons-react';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,7 +9,6 @@ import { SupportChat, type ChatRequest, type PendingOrder } from './support-chat
 type Message = string | (() => Promise<string | PendingOrder>);
 
 interface SupportContextValue {
-  channels: Channel[];
   ask: (anchor: HTMLElement | null, message?: Message) => void;
   openChat: (request?: ChatRequest) => void;
   /** Le contestaron y no lo ha visto. */
@@ -18,7 +16,6 @@ interface SupportContextValue {
 }
 
 const Context = createContext<SupportContextValue>({
-  channels: [],
   ask: () => {},
   openChat: () => {},
   answered: false,
@@ -31,7 +28,7 @@ export const useChannels = () => useContext(Context);
  * Canal único de soporte integrado en la página: reemplaza el menú de WhatsApp/Telegram/Discord.
  * Mantiene el nombre `ChannelsProvider` y `Contact` para no romper las rutas existentes del sitio.
  */
-export function ChannelsProvider({ channels, children }: { channels: Channel[]; children: ReactNode }) {
+export function ChannelsProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<ChatRequest>();
@@ -67,7 +64,7 @@ export function ChannelsProvider({ channels, children }: { channels: Channel[]; 
     openChat(message ? { message } : undefined);
   }, [openChat]);
 
-  const value = useMemo(() => ({ channels, ask, openChat, answered }), [channels, ask, openChat, answered]);
+  const value = useMemo(() => ({ ask, openChat, answered }), [ask, openChat, answered]);
 
   return (
     <Context value={value}>

@@ -4,7 +4,7 @@
  * Al cambiar la política se cambia también `version`: es la que queda anotada con cada persona que se registra.
  */
 export const LEGAL = {
-  version: '2026-12-29',
+  version: '2027-01-02',
 
   privacy: `Esta política explica qué datos personales recoge ATHENEA+, para qué los usa y cómo puedes consultarlos, corregirlos o pedir que se borren. Se rige por la Ley 1581 de 2012 y el Decreto 1377 de 2013, compilado en el Decreto 1074 de 2015.
 
@@ -20,6 +20,7 @@ QUÉ DATOS RECOGEMOS
 - Al gestionar una venta: los datos de tu cliente y los documentos que pida el formulario de esa venta. También debes contar antes con su permiso.
 - Al pagarte comisiones: tus datos bancarios. Se piden por nuestros canales de atención, no en esta página.
 - Al consultar un producto: qué producto y qué cantidad. No pedimos tu nombre en ese paso.
+- Al usar el chat de soporte: tu cédula y tu WhatsApp para entrar, lo que escribes, las fotos y las notas de voz que envías, y los pedidos y las licencias que quedan a tu nombre.
 - Al ver capacitaciones: un número al azar que se guarda en tu navegador, para contar cuántas personas las ven. Si te registras, sirve para saber si terminaste la inicial.
 
 En los formularios de esta página no pedimos datos sensibles, como los de salud, religión o biometría, ni datos de menores de edad. Para registrarte debes ser mayor de edad.
@@ -63,7 +64,7 @@ CÓMO LOS PROTEGEMOS
 La página usa conexión cifrada, solo el personal autorizado de ATHENEA+ entra al panel donde se ven los datos y hacemos copias de seguridad. Cuando borramos un dato, puede seguir un tiempo en esas copias, que nadie consulta, hasta que se vencen.
 
 DESDE CUÁNDO Y HASTA CUÁNDO
-Esta política rige desde el 29 de diciembre de 2026. Guardamos tus datos mientras dure la relación comercial o hasta que pidas borrarlos, y después solo el tiempo que exija la ley. Si cambia algo importante, lo avisaremos en esta página antes de aplicarlo.`,
+Esta política rige desde el 2 de enero de 2027. Guardamos tus datos mientras dure la relación comercial o hasta que pidas borrarlos, y después solo el tiempo que exija la ley. Si cambia algo importante, lo avisaremos en esta página antes de aplicarlo.`,
 
   terms: `Última actualización: 29 de diciembre de 2026
 

@@ -8,8 +8,11 @@ import { NoPhoto, Photo } from './parts';
 /** Rejilla de productos. Foto, nombre y precio comparten renglón con las tarjetas vecinas, sin huecos a mano. */
 export const SHELF = 'grid gap-x-3 gap-y-4 md:gap-x-5 md:gap-y-6';
 
-/** El tamaño de la foto en la tarjeta. */
-export const CARD_PHOTO = { upTo: 640, sizes: '(min-width: 1024px) 18rem, (min-width: 640px) 33vw, calc(50vw - 2.375rem)' };
+/**
+ * El tamaño de la foto en la tarjeta. En celular va en `rem` y con la pantalla fina descartada antes: el navegador escoge las fotos
+ * creyendo todavía que la página mide 980 px, y con `vw` bajaba cada una dos veces, la grande y después la justa.
+ */
+export const CARD_PHOTO = { upTo: 640, sizes: '(min-width: 1024px) 18rem, (min-width: 640px) and (max-resolution: 2.25dppx) 33vw, 10rem' };
 
 /**
  * En celular va sin marco y con los mismos renglones en todas, sin recortar el nombre: así ninguna queda con un hueco por lo que trae la vecina.

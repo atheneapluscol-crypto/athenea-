@@ -56,7 +56,7 @@ test('la portada muestra todas sus secciones, haya o no una capacitación public
   await page.goto(SITIO);
   for (const name of ['¿Qué quieres vender?', 'La venta se cierra por chat', 'Empieza a vender con ATHENEA+', 'Centro de gestiones', 'Preguntas frecuentes', 'Una visión que se convierte en oportunidades', 'Pregunta antes de vender']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
   for (const name of ['Catálogo', 'Capacitaciones', 'Referidos', 'Gestiones', 'Preguntas', 'Contacto']) await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true })).toBeVisible();
-  for (const app of ['WhatsApp', 'Telegram', 'Discord']) await expect(page.locator('#contacto').getByText(app, { exact: true })).toBeVisible();
+  for (const name of ['Instagram', 'Facebook', 'TikTok']) await expect(page.locator('#contacto').getByRole('link', { name })).toBeVisible();
   await page.getByRole('link', { name: 'Unirme', exact: true }).click();
   await expect(page).toHaveURL(`${SITIO}/unirme`);
   await expect(page.getByRole('heading', { level: 1, name: 'Únete a ATHENEA+' })).toBeVisible();
@@ -64,8 +64,6 @@ test('la portada muestra todas sus secciones, haya o no una capacitación public
 
 test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ page }) => {
   const bad = quejas(page);
-  let chat = '';
-  await page.context().route('https://wa.me/**', (route) => { chat = route.request().url(); return route.fulfill({ body: 'chat' }); });
   await page.goto(`${SITIO}/buscar?q=${mark}`);
   await page.locator('.card').filter({ hasText: shown }).click();
   await expect(page).toHaveURL(new RegExp(`/producto/${slug}`));
@@ -73,13 +71,18 @@ test('un visitante lo encuentra, elige el plazo y consulta por chat', async ({ p
   await expect(page.locator('.price')).toHaveText(/18\.000/);
   await expect(page.getByRole('group', { name: 'Cantidad' })).toBeVisible();
   await page.getByRole('button', { name: 'Consultar por chat' }).click();
-  const line = page.locator('dialog.channels a[href^="https://wa.me/"]').first();
-  // Con una sola línea va derecho al chat; con varias, se elige
-  await expect(async () => { if (!chat) await line.click({ timeout: 1000 }); expect(chat).not.toBe(''); }).toPass();
-  const text = decodeURIComponent(chat).replaceAll('+', ' ');
-  expect(text).toMatch(shown);
-  code = /\(consulta ([A-Z0-9]+)\)/.exec(text)?.[1] ?? '';
-  expect(code, text).not.toBe('');
+  // El chat de la página recibe la consulta con su código, también de quien todavía no se ha registrado
+  const chat = page.getByRole('dialog', { name: 'Soporte ATHENEA+' }), digits = String(Date.now()).slice(-9);
+  await expect(chat.getByRole('heading', { name: 'Tu consulta está lista' })).toBeVisible();
+  code = /por aquí: ([A-Z0-9]+)/.exec(await chat.innerText())?.[1] ?? '';
+  expect(code).not.toBe('');
+  await chat.getByLabel('Tu cédula').fill(`1${digits}`);
+  await chat.getByLabel('Tu WhatsApp').fill(`3${digits}`);
+  await chat.getByRole('button', { name: 'Entrar' }).click();
+  await chat.getByRole('button', { name: 'Escribir sin registro' }).click();
+  await expect(chat.getByRole('textbox', { name: 'Tu mensaje' })).toBeVisible();
+  await expect(chat.getByText(shown).first()).toBeVisible();
+  await expect(chat.getByText(code).first()).toBeVisible();
   expect(bad).toEqual([]);
 });
 

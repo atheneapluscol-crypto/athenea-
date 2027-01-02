@@ -37,7 +37,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <script dangerouslySetInnerHTML={{ __html: EARLY }} />
       <MemberMark />
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-ink">Ir al contenido</a>
-      <ChannelsProvider channels={channels}>
+      <ChannelsProvider>
         <Header links={links} />
         <main id="contenido" className="flex-1">{children}</main>
         <ImageRetry />

@@ -14,7 +14,7 @@ const EDGE = frame(), CLIP = frame(1 / W, 1 / H);
 export function Founder() {
   return (
     <section id="nosotros" className="tile-night founder-room scroll-mt-0 overflow-clip bg-night text-mist" aria-labelledby="titulo-nosotros">
-      <Wrap className="grid gap-x-20 pt-24 pb-6 md:pt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <Wrap className="grid gap-x-20 py-24 md:py-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="founder relative mx-auto w-full max-w-[22rem] lg:row-span-2 lg:max-w-[28rem] lg:self-center">
           <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="absolute inset-0 size-full overflow-visible">
             <defs>
