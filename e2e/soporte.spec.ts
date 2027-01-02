@@ -66,6 +66,7 @@ test('se entra con los datos del registro, se conversa con el asesor y la respue
   await expect(team.getByText('El viernes de la semana siguiente.').last()).toBeVisible();
 
   await expect(team.getByText('Enviando…')).toBeHidden();
+
   await team.getByRole('button', { name: 'Resolver' }).click();
   await expect(team.getByRole('button', { name: 'Reabrir' })).toBeVisible();
 
@@ -73,5 +74,19 @@ test('se entra con los datos del registro, se conversa con el asesor y la respue
   await expect(page.getByText('Tienes una respuesta nueva').first()).toBeAttached();
   await page.goto(`${SITIO}/soporte`);
   await expect(page.getByText('El viernes de la semana siguiente.')).toBeVisible();
+
+  // Una licencia agregada en el panel sale en el chat de la persona, y suspendida deja de salir
+  await team.getByRole('button', { name: /^Licencias/ }).click();
+  await team.getByRole('button', { name: 'Agregar licencia' }).click();
+  await team.getByRole('textbox', { name: 'Qué licencia es' }).fill('Game Pass Ultimate');
+  await team.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(team.getByText('Quedan 30 días')).toBeVisible();
+  const mine = page.getByRole('region', { name: 'Tus licencias' });
+  await expect(mine.getByText('Quedan 30 días')).toBeVisible();
+  await team.getByRole('button', { name: /^Estado/ }).click();
+  await team.getByRole('option', { name: 'Suspendida' }).click();
+  await team.getByRole('button', { name: 'Guardar' }).click();
+  await expect(mine).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText('Tu licencia Game Pass Ultimate está suspendida.')).toBeVisible();
   await team.context().close();
 });

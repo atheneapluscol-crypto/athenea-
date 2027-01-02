@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { ForbiddenException, BadRequestException, HttpException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type {
+  AdminLicenseChange,
+  AdminLicenseInput,
   AdminOrderLinkInput,
   AdminOrderStatusInput,
   AdminSupportMessagesQuery,
@@ -9,6 +11,7 @@ import type {
   AdminSupportStatusInput,
   OrderStatus,
   SupportAttachment,
+  SupportLicense,
   SupportMe,
   SupportMessage,
   SupportMessageMeta,
@@ -26,15 +29,16 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { REDIS } from '../../platform/cache.service.js';
 import { CONFIG, type ConfigValues } from '../../platform/config.js';
 import { LiveBus } from '../../platform/live-bus.js';
-import { PrismaService } from '../../platform/prisma.service.js';
+import { PrismaService, type Tx } from '../../platform/prisma.service.js';
 import { formatCop, sha256 } from '../../platform/text.js';
 import { AuthService, SESSION_COOKIE } from '../identity/index.js';
 import { readSupportAttachmentFile, saveSupportAttachment, SUPPORT_FILE_RE } from './attachments.js';
+import { cancelLicenses, colombiaDay, grantLicenses, licenseDates, licenseNotice, toLicense } from './licenses.js';
 import { buildAutoReply, detectLicenseDelivery, ORDER_STATUS_LABELS } from './auto-reply.js';
 
 export const SUPPORT_COOKIE = 'athenea_support';
 export const SUPPORT_SESSION_DAYS = 30;
-const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, VERSION_TTL_S = 3600, SESSION_TTL_S = 300, TRIES = 6, TRIES_TTL_S = 900;
+const INITIAL_MESSAGES = 60, ADMIN_MESSAGES = 80, MOST_ORDERS = 30, ADMIN_ORDERS = 50, MOST_LICENSES = 200, VERSION_TTL_S = 3600, SESSION_TTL_S = 300, TRIES = 6, TRIES_TTL_S = 900;
 const versionKey = (threadId: string) => `support:v:${threadId}`;
 const sessionKey = (tokenHash: string) => `support:s:${tokenHash}`;
 const maskDoc = (doc: string) => (doc.length <= 4 ? doc : `${'•'.repeat(doc.length - 4)}${doc.slice(-4)}`);
@@ -254,9 +258,10 @@ export class SupportService {
       ...(after ? { id: { gt: after } } : {}),
     };
 
-    const [messages, orders] = await Promise.all([
+    const [messages, orders, licenses] = await Promise.all([
       this.db.supportMessage.findMany({ where: messageWhere, orderBy: { id: after ? 'asc' : 'desc' }, take: INITIAL_MESSAGES }).then((list) => (after ? list : list.toReversed())),
       session.registered ? this.ordersFor(session.document, MOST_ORDERS) : Promise.resolve([]),
+      session.registered ? this.activeLicenses(session.document) : Promise.resolve([]),
     ]);
 
     if (thread.unreadUser > 0) {
@@ -269,6 +274,7 @@ export class SupportService {
       status: thread.status as SupportStatus,
       messages: messages.map(toMessage),
       orders,
+      licenses,
     };
   }
 
@@ -442,7 +448,7 @@ export class SupportService {
       this.live.emit({ t: 'support', threadId: id });
     }
 
-    const [applicant, orders, messagesRaw] = await Promise.all([
+    const [applicant, orders, licenses, messagesRaw] = await Promise.all([
       // De quien no está verificado no se muestran datos ni pedidos de esa cédula: podría ser otra persona
       thread.registered ? this.db.applicant.findFirst({
         where: { document: thread.document, phone: thread.phone ?? undefined },
@@ -455,6 +461,7 @@ export class SupportService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: ADMIN_ORDERS,
       }) : [],
+      thread.registered ? this.licensesOf(thread.document) : [],
       this.db.supportMessage.findMany({
         where: { threadId: id, ...(before ? { id: { lt: before } } : {}) },
         orderBy: { id: 'desc' },
@@ -485,6 +492,7 @@ export class SupportService {
           items: mapped.items.map((item, idx) => ({ ...item, source: o.items[idx]?.source ?? null })),
         };
       }),
+      licenses,
       messages,
       hasMore,
     };
@@ -518,6 +526,7 @@ export class SupportService {
         if (open.length === 1) {
           const { id: orderId, code } = open[0]!;
           await tx.order.update({ where: { id: orderId }, data: { status: 'COMPLETED', statusNote: 'Entregado en el chat', updatedAt: new Date() } });
+          await grantLicenses(tx, { id: orderId, code, document: thread.document });
           const sys = await tx.supportMessage.create({
             data: { ...author, sender: 'SYSTEM', text: `Actualización del pedido ${code}: Entregado`, meta: { orderCode: code, status: 'COMPLETED', statusNote: null } },
           });
@@ -576,7 +585,7 @@ export class SupportService {
   /** Actualiza el estado de un pedido y notifica en tiempo real al usuario en su chat de soporte. */
   async updateOrderStatus(orderId: string, { status, note }: z.output<typeof AdminOrderStatusInput>, actor: { id: string; name: string }) {
     const out = await this.db.$transaction(async (tx) => {
-      const existing = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, code: true, document: true } });
+      const existing = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, code: true, document: true, status: true } });
       if (!existing) throw new NotFoundException('Pedido no encontrado');
 
       const order = await tx.order.update({
@@ -584,6 +593,9 @@ export class SupportService {
         data: { status, statusNote: note, updatedAt: new Date() },
         include: { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' } } },
       });
+
+      if (status === 'COMPLETED') await grantLicenses(tx, existing, existing.status === 'CANCELLED');
+      else if (status === 'CANCELLED') await cancelLicenses(tx, existing.code);
 
       let threadUpdate: { id: string; version: number } | null = null;
       if (existing.document) {
@@ -641,6 +653,8 @@ export class SupportService {
         include: { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' } } },
       });
 
+      if (order.status === 'COMPLETED') await grantLicenses(tx, { id: order.id, code, document: thread.document });
+
       const text = `Vinculamos tu pedido ${code} a tu documento. Estado actual: ${ORDER_STATUS_LABELS[order.status as OrderStatus]}.`;
       await tx.supportMessage.create({
         data: {
@@ -662,6 +676,38 @@ export class SupportService {
 
     await this.notify(out.updated.id, out.updated.version);
     return toOrder(out.order);
+  }
+
+  async addLicense(threadId: string, { name, plan, expiresOn }: z.output<typeof AdminLicenseInput>, actor: { id: string; name: string }) {
+    if (expiresOn && expiresOn < colombiaDay()) throw new BadRequestException('Esa fecha ya pasó: elige hoy o un día que falte');
+    return this.tellLicense(actor, async (tx) => {
+      const thread = await tx.supportThread.findUnique({ where: { id: threadId }, select: { document: true, registered: true } });
+      if (!thread) throw new NotFoundException('Conversación no encontrada');
+      if (!thread.registered) throw new BadRequestException('Esta cédula aún no está registrada en capacitación');
+      return tx.license.create({ data: { document: thread.document, name, plan, ...licenseDates(expiresOn) } });
+    });
+  }
+
+  async changeLicense(id: string, { status, expiresOn }: z.output<typeof AdminLicenseChange>, actor: { id: string; name: string }) {
+    if (status === 'ACTIVE' && expiresOn && expiresOn < colombiaDay()) throw new BadRequestException('Para dejarla activa, elige una fecha que no haya pasado');
+    return this.tellLicense(actor, async (tx) => {
+      if (!(await tx.license.count({ where: { id } }))) throw new NotFoundException('Licencia no encontrada');
+      return tx.license.update({ where: { id }, data: { status, expiresOn: licenseDates(expiresOn).expiresOn } });
+    });
+  }
+
+  /** Cambia la licencia y se lo cuenta a la persona. No toca quién escribió de último: si esperaba respuesta, sigue por responder. */
+  private async tellLicense(actor: { id: string; name: string }, change: (tx: Tx) => Promise<Prisma.LicenseModel>): Promise<SupportLicense> {
+    const out = await this.db.$transaction(async (tx) => {
+      const row = await change(tx), license = toLicense(row);
+      const where = { document_registered: { document: row.document, registered: true } };
+      const thread = await tx.supportThread.findUnique({ where, select: { id: true } });
+      if (!thread) return { license };
+      await tx.supportMessage.create({ data: { threadId: thread.id, sender: 'SYSTEM', authorId: actor.id, authorName: actor.name, text: licenseNotice(license) } });
+      return { license, thread: await tx.supportThread.update({ where, data: { version: { increment: 1 }, unreadUser: { increment: 1 } }, select: { id: true, version: true } }) };
+    });
+    if (out.thread) await this.notify(out.thread.id, out.thread.version);
+    return out.license;
   }
 
   // ---------- Internos ----------
@@ -696,7 +742,7 @@ export class SupportService {
   }
 
   private async buildMe(session: SessionCtx): Promise<SupportMe> {
-    const [thread, messages, orders] = await Promise.all([
+    const [thread, messages, orders, licenses] = await Promise.all([
       this.db.supportThread.findUniqueOrThrow({ where: { id: session.threadId }, select: { status: true, version: true, displayName: true } }),
       this.db.supportMessage.findMany({
         where: { threadId: session.threadId, ...(session.registered ? { sessionRef: null } : { sessionRef: session.tokenHash }) },
@@ -704,6 +750,7 @@ export class SupportService {
         take: INITIAL_MESSAGES,
       }),
       session.registered ? this.ordersFor(session.document, MOST_ORDERS) : Promise.resolve([]),
+      session.registered ? this.activeLicenses(session.document) : Promise.resolve([]),
     ]);
     await this.db.supportThread.updateMany({ where: { id: session.threadId, unreadUser: { gt: 0 } }, data: { unreadUser: 0 } });
     return {
@@ -715,6 +762,7 @@ export class SupportService {
       broadcastUrl: session.registered ? (this.config.WHATSAPP_CHANNEL_URL ?? null) : null,
       messages: messages.toReversed().map(toMessage),
       orders,
+      licenses,
     };
   }
 
@@ -726,6 +774,16 @@ export class SupportService {
       take: limit,
     });
     return rows.map(toOrder);
+  }
+
+  /** Primero lo que vence antes; lo que no vence, al final. */
+  private async licensesOf(document: string): Promise<SupportLicense[]> {
+    const rows = await this.db.license.findMany({ where: { document }, orderBy: [{ expiresOn: { sort: 'asc', nulls: 'last' } }, { id: 'desc' }], take: MOST_LICENSES });
+    return rows.map((row) => toLicense(row));
+  }
+  private async activeLicenses(document: string): Promise<SupportLicense[]> {
+    const rows = await this.db.license.findMany({ where: { document, status: 'ACTIVE', OR: [{ expiresOn: null }, { expiresOn: { gte: new Date(colombiaDay()) } }] }, orderBy: [{ expiresOn: { sort: 'asc', nulls: 'last' } }, { id: 'desc' }], take: MOST_LICENSES });
+    return rows.map((row) => toLicense(row));
   }
 
   private async notify(threadId: string, version: number) {

@@ -98,6 +98,8 @@ export function DayField({ value, today, onChange }: { value: string; today: str
   const [open, setOpen] = useState(false), root = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
+    // Al final de una lista con desplazamiento, el mes quedaría cortado
+    root.current?.querySelector('[role=dialog]')?.scrollIntoView({ block: 'nearest' });
     const outside = (e: globalThis.PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -107,7 +109,7 @@ export function DayField({ value, today, onChange }: { value: string; today: str
       <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`Día: ${longDate(noon(value))}`} onClick={() => setOpen(!open)} className="group flex h-9 w-full items-center gap-2 rounded-lg border border-line-strong bg-sheet pr-2.5 pl-3 font-medium text-ink transition-colors duration-150 hover:border-ink/35 aria-expanded:border-ink/50 pointer-coarse:h-11">
         <IconCalendar size={16} aria-hidden className="shrink-0 text-muted" /><span className="tnum min-w-0 flex-1 truncate text-left">{dayName(value, today)}</span><IconChevronDown size={15} aria-hidden className="shrink-0 text-muted transition-transform duration-200 ease-out group-aria-expanded:rotate-180" />
       </button>
-      {open ? <div role="dialog" aria-label="Elegir el día" className="menu absolute top-full left-0 z-30 mt-1.5 w-64 rounded-xl border border-line bg-sheet p-2 shadow-float"><MiniMonth value={value} today={today} min={value < today ? value : today} onPick={(day) => { onChange(day); setOpen(false); button.current?.focus(); }} /></div> : null}
+      {open ? <div role="dialog" aria-label="Elegir el día" className="menu absolute top-full left-0 z-30 mt-1.5 w-64 scroll-mb-3 rounded-xl border border-line bg-sheet p-2 shadow-float"><MiniMonth value={value} today={today} min={value < today ? value : today} onPick={(day) => { onChange(day); setOpen(false); button.current?.focus(); }} /></div> : null}
     </div>
   );
 }

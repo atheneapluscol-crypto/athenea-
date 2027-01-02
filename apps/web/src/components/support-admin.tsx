@@ -1,6 +1,6 @@
 'use client';
 import { ORDER_STATUSES, type OrderStatus, type SupportMessage, type SupportThreadDetail, type SupportThreadRow } from '@athenea/contracts';
-import { IconAlertTriangle, IconArrowLeft, IconPackage } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowLeft, IconKey, IconPackage } from '@tabler/icons-react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { mergeMessages, ORDER_STATUS_META } from '@/lib/support';
 import type { Counted } from '@/lib/types';
 import { phone } from './people';
 import { Picker } from './picker';
+import { Licenses } from './support-licenses';
 import { Composer, uploadSupportFile } from './support-media';
 import { itemDetail, orderTotal, ProductThumb, StatusPill } from './support-order-card';
 import { Conversation, useOutbox } from './support-thread';
@@ -80,7 +81,7 @@ const drafts = new Map<string, string>();
 function Thread({ id, onBack }: { id: string; onBack: () => void }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState(() => drafts.get(id) ?? '');
-  const [showing, setShowing] = useState<'chat' | 'orders'>('chat');
+  const [showing, setShowing] = useState<'chat' | 'orders' | 'licenses'>('chat');
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [more, setMore] = useState<boolean>();
   const [older, setOlder] = useState(false);
@@ -105,24 +106,28 @@ function Thread({ id, onBack }: { id: string; onBack: () => void }) {
 
   if (error && !data) return <Frame className="h-full"><Failed error={error} retry={() => void refetch()} /></Frame>;
   if (isPending || !data) return <Frame className="h-full"><SkeletonRows rows={4} /></Frame>;
-  const { thread, applicant, orders } = data, resolved = thread.status === 'RESOLVED', number = applicant?.phone ?? thread.phone;
+  const { thread, applicant, orders, licenses } = data, toggle = (view: 'orders' | 'licenses') => setShowing(showing === view ? 'chat' : view), active = licenses.filter((l) => l.status === 'ACTIVE').length;
+  const resolved = thread.status === 'RESOLVED', number = applicant?.phone ?? thread.phone;
   return (
     <Frame className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b border-line py-3 pr-3 pl-5 max-lg:pl-2">
+      <header className="flex items-center gap-2 border-b max-sm:flex-wrap border-line py-3 pr-3 pl-5 max-lg:pl-2">
         <Button variant="ghost" size="icon" aria-label="Volver a la lista" onClick={onBack} className="lg:hidden"><IconArrowLeft size={20} /></Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base">{thread.displayName}</h2>
           <p className="tnum truncate text-muted">{number ? <><span className="select-all">{phone(number)}</span> · </> : null}cédula <span className="select-all">{count(Number(thread.document))}</span></p>
         </div>
-        <Button variant={showing === 'orders' ? 'primary' : 'ghost'} aria-pressed={showing === 'orders'} onClick={() => setShowing(showing === 'orders' ? 'chat' : 'orders')}><IconPackage size={18} aria-hidden /><span className="max-sm:sr-only">Pedidos</span> <span className="tnum">{orders.length}</span></Button>
+        <div className="flex items-center gap-1 max-sm:order-last max-sm:w-full">
+          <Button variant={showing === 'orders' ? 'primary' : 'ghost'} aria-pressed={showing === 'orders'} onClick={() => toggle('orders')}><IconPackage size={18} aria-hidden />Pedidos <span className="tnum">{orders.length}</span></Button>
+          <Button variant={showing === 'licenses' ? 'primary' : 'ghost'} aria-pressed={showing === 'licenses'} onClick={() => toggle('licenses')}><IconKey size={18} aria-hidden />Licencias <span className="tnum">{active}</span></Button>
+        </div>
         <Button loading={close.isPending} onClick={() => close.mutate(resolved ? 'IN_PROGRESS' : 'RESOLVED')}>{resolved ? 'Reabrir' : 'Resolver'}</Button>
       </header>
       {thread.registered ? null : <p className="flex items-center gap-2 bg-warn-wash px-5 py-2.5 text-warn"><IconAlertTriangle size={16} aria-hidden className="shrink-0" />No se ha registrado: nadie ha comprobado que esa cédula sea suya.</p>}
-      <div className={cx('flex min-h-0 flex-1 flex-col', showing === 'orders' && 'hidden')}>
+      <div className={cx('flex min-h-0 flex-1 flex-col', showing !== 'chat' && 'hidden')}>
         <Conversation side="ADMIN" look={LOOK} messages={messages} orders={orders} sending={outbox.sending} onRetry={outbox.retry} onDrop={outbox.drop} onOlder={more ? () => void before() : undefined} older={older} empty={<p className="text-center text-muted">Sin mensajes todavía.</p>} />
         <div className="px-4 pt-1 pb-4"><Composer draft={draft} onDraft={write} onSend={outbox.add} label="Respuesta" placeholder="Escribe la respuesta" look={`${LOOK} hover:opacity-90`} /></div>
       </div>
-      {showing === 'orders' ? <Orders id={id} orders={orders} canLink={thread.registered} /> : null}
+      {showing === 'orders' ? <Orders id={id} orders={orders} canLink={thread.registered} /> : showing === 'licenses' ? <Licenses id={id} licenses={licenses} canAdd={thread.registered} /> : null}
     </Frame>
   );
 }

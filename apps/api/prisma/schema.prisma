@@ -497,11 +497,37 @@ model OrderItem {
   quantity     Int
   order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variant      Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  licenses     License[]
 
   @@index([orderId])
   @@index([variantId])
   @@index([productName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("order_items")
+}
+
+/// Una cuenta o un plan que alguien tiene. Nace al entregar el pedido, o la agrega el equipo. El nombre va copiado: sigue igual aunque cambie el catálogo
+model License {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  document  String
+  name      String
+  plan      String     @default("")
+  /// ACTIVE, SUSPENDED, EXPIRED o CANCELLED. Una activa con la fecha pasada también se lee como vencida
+  status    String     @default("ACTIVE")
+  startsOn  DateTime   @map("starts_on") @db.Date
+  /// El último día que sirve, en Colombia. Sin fecha, no vence
+  expiresOn DateTime?  @map("expires_on") @db.Date
+  orderCode String?    @map("order_code")
+  itemId    String?    @map("item_id") @db.Uuid
+  /// De un renglón con varias unidades, cuál es
+  unit      Int        @default(1)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  item      OrderItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@unique([itemId, unit])
+  @@index([document])
+  @@index([orderCode])
+  @@map("licenses")
 }
 
 /// Copia propia de una imagen enlazada desde otro lado. Sin `url`, aún no se ha podido traer.

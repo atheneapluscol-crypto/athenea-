@@ -67,6 +67,7 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
   const orderKey = randomUUID();
   const supportOrderRes = await post('/orders', { idempotencyKey: orderKey, items: [{ variantId: saved.variants[0].id, quantity: 1 }] });
   const supportOrder = (await h.db.order.findFirstOrThrow({ where: { code: supportOrderRes.code } })).id;
+  const supportLicense = (await h.db.license.create({ data: { document: '1234567', name: 'Netflix', startsOn: new Date('2027-01-01') } })).id;
   const bothCookies = `${cookie}; ${supportCookie}`;
   /** Un cuerpo válido por ruta. Una ruta nueva sin el suyo rompe esta prueba. */
   const BODIES: Record<string, [url: string, body: unknown][]> = {
@@ -117,6 +118,8 @@ it('ningún cuerpo absurdo tumba ninguna ruta', async () => {
     'POST /admin/support/:id/reply': [[`/admin/support/${supportThread}/reply`, { text: 'Hola, te atiendo ahora.' }]],
     'PATCH /admin/support/:id/status': [[`/admin/support/${supportThread}/status`, { status: 'IN_PROGRESS' }]],
     'PATCH /admin/support/orders/:orderId/status': [[`/admin/support/orders/${supportOrder}/status`, { status: 'CONFIRMED', note: 'Confirmado' }]],
+    'POST /admin/support/:id/licenses': [[`/admin/support/${supportThread}/licenses`, { name: 'Netflix', plan: 'Perfil 1', expiresOn: '2099-01-31' }]],
+    'PATCH /admin/support/licenses/:licenseId': [[`/admin/support/licenses/${supportLicense}`, { status: 'SUSPENDED', expiresOn: null }]],
     'POST /admin/support/:id/orders/link': [[`/admin/support/${supportThread}/orders/link`, { code: supportOrderRes.code }]],
   };
   const NO_BODY = new Set(['POST /auth/logout', 'POST /support/logout', 'POST /support/messages/upload', 'POST /admin/support/:id/upload', 'POST /admin/people/:id/code', 'POST /admin/imports', 'POST /admin/imports/:id/confirm', 'POST /admin/media/uploads', 'POST /bot/lista', 'POST /admin/assistant/talk/restart', 'POST /admin/assistant/talk/:id/compare', 'POST /admin/assistant/talk/:id/import']);

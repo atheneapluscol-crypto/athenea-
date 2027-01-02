@@ -1,6 +1,8 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Module, Param, Patch, Post, Query, Req as Request, Res } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import {
+  AdminLicenseChange,
+  AdminLicenseInput,
   AdminOrderLinkInput,
   AdminOrderStatusInput,
   AdminSupportMessagesQuery,
@@ -144,6 +146,16 @@ class AdminSupportController {
   @Patch('orders/:orderId/status')
   setOrderStatus(@Param('orderId', uuid) orderId: string, @Body(zod(AdminOrderStatusInput)) body: z.output<typeof AdminOrderStatusInput>, @CurrentUser() user: SessionUser) {
     return this.support.updateOrderStatus(orderId, body, user);
+  }
+
+  @Post(':id/licenses')
+  addLicense(@Param('id', uuid) id: string, @Body(zod(AdminLicenseInput)) body: z.output<typeof AdminLicenseInput>, @CurrentUser() user: SessionUser) {
+    return this.support.addLicense(id, body, user);
+  }
+
+  @Patch('licenses/:licenseId')
+  changeLicense(@Param('licenseId', uuid) id: string, @Body(zod(AdminLicenseChange)) body: z.output<typeof AdminLicenseChange>, @CurrentUser() user: SessionUser) {
+    return this.support.changeLicense(id, body, user);
   }
 
   @Post(':id/orders/link') @HttpCode(200)

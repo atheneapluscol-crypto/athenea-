@@ -1,12 +1,13 @@
 'use client';
-import type { SupportMe, SupportOrder, SupportSync } from '@athenea/contracts';
+import type { SupportLicense, SupportMe, SupportOrder, SupportSync } from '@athenea/contracts';
 import { IconArrowsMaximize, IconLogout, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { cop, pastDay } from '@/lib/format';
+import { dayKey } from '@/lib/live';
 import { joined } from '@/lib/progress';
-import { isOpenOrder, keepChat, mergeMessages } from '@/lib/support';
+import { isOpenOrder, keepChat, licenseLeft, mergeMessages, writtenDay } from '@/lib/support';
 import { Composer, uploadSupportFile } from '../support-media';
 import { itemDetail, orderTotal, ProductThumb, StatusPill } from '../support-order-card';
 import { Conversation, useOutbox } from '../support-thread';
@@ -17,7 +18,7 @@ import { siteButton } from './parts';
 export interface PendingOrder { code: string; total: number; message: string; idempotencyKey: string }
 export interface ChatRequest { message?: string; pendingOrder?: PendingOrder }
 type UnregisteredReply = { registered: false; message: string; joinUrl: string };
-type Tab = 'chat' | 'orders';
+type Tab = 'chat' | 'orders' | 'licenses';
 type Who = { document: string; phone: string };
 
 /** Conversando se pregunta seguido; con el chat quieto, menos. */
@@ -125,16 +126,38 @@ function Orders({ orders, onNavigate }: { orders: SupportOrder[]; onNavigate: ()
   );
 }
 
-const Tabs = ({ tab, onTab, open, className = '' }: { tab: Tab; onTab: (tab: Tab) => void; open: number; className?: string }) => (
+/** Lo que tiene activo, primero lo que vence antes. */
+function Licenses({ licenses }: { licenses: SupportLicense[] }) {
+  const today = dayKey(Date.now());
+  return (
+    <ul className="divide-y divide-line px-5">
+      {licenses.map((license) => {
+        const { text, soon } = licenseLeft(license, today);
+        return (
+          <li key={license.id} className="flex items-baseline justify-between gap-4 py-4 text-base">
+            <div className="min-w-0">
+              <p className="line-clamp-2 leading-snug font-medium text-ink">{license.name}</p>
+              <p className="text-sm text-muted">{[license.plan, license.expiresOn ? `hasta el ${writtenDay(license.expiresOn)}` : ''].filter(Boolean).join(' · ')}</p>
+            </div>
+            <p className={`tnum shrink-0 text-sm font-medium ${soon ? 'text-warn' : 'text-ok'}`}>{text}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const Tabs = ({ tab, onTab, open, licenses, className = '' }: { tab: Tab; onTab: (tab: Tab) => void; open: number; licenses: number; className?: string }) => (
   <div role="group" aria-label="Qué ver" className={`flex rounded-full bg-ink/6 p-1 ${className}`}>
-    {([['chat', 'Conversación'], ['orders', 'Pedidos']] as const).map(([value, label]) => (
-      <button key={value} type="button" aria-pressed={tab === value} onClick={() => onTab(value)} className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,color] duration-200 ${tab === value ? 'bg-white text-ink shadow-button' : 'text-muted hover:text-ink'}`}>
+    {([['chat', 'Chat'], ['orders', 'Pedidos'], ...(licenses ? [['licenses', 'Licencias'] as const] : [])] as const).map(([value, label]) => (
+      <button key={value} type="button" aria-pressed={tab === value} onClick={() => onTab(value)} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-[background-color,color] sm:px-3.5 duration-200 ${tab === value ? 'bg-white text-ink shadow-button' : 'text-muted hover:text-ink'}`}>
         {label}{value === 'orders' && open ? <span className="tnum text-brand">{open}<span className="sr-only"> en camino</span></span> : null}
       </button>
     ))}
   </div>
 );
 
+const SIDE_TITLE = 'px-5 pt-6 font-display text-item text-ink max-lg:hidden';
 const ROUND = 'grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-ink/6 hover:text-ink';
 const noop = () => {};
 
@@ -145,7 +168,7 @@ export function SupportChat({ open, mode = 'dialog', request, onConsumed = noop,
   const [checked, setChecked] = useState(false);
   const [session, setSession] = useState<SupportMe | null>(null);
   const [draft, setDraft] = useState('');
-  const [tab, setTab] = useState<Tab>('chat');
+  const [picked, setTab] = useState<Tab>('chat');
   const [problem, setProblem] = useState<string | null>(null);
   const known = useRef<{ last?: string; version?: number; resync?: boolean }>({});
   const talked = useRef(0);
@@ -159,7 +182,7 @@ export function SupportChat({ open, mode = 'dialog', request, onConsumed = noop,
     // Si entre lo que se tenía y esto hubo otro cambio (un pedido, algo del panel), se pregunta otra vez por todo
     const full = sync.orders !== undefined, skipped = !full && known.current.version !== undefined && sync.version !== known.current.version + 1;
     if (full) known.current.resync = false; else if (skipped) known.current.resync = true; else known.current.version = sync.version;
-    setSession((prev) => prev && { ...prev, version: skipped ? prev.version : sync.version, status: sync.status ?? prev.status, messages: mergeMessages(prev.messages, sync.messages ?? []), orders: sync.orders ?? prev.orders });
+    setSession((prev) => prev && { ...prev, version: skipped ? prev.version : sync.version, status: sync.status ?? prev.status, messages: mergeMessages(prev.messages, sync.messages ?? []), orders: sync.orders ?? prev.orders, licenses: sync.licenses ?? prev.licenses });
   }, []);
 
   const outbox = useOutbox(async (text, file) => {
@@ -225,9 +248,11 @@ export function SupportChat({ open, mode = 'dialog', request, onConsumed = noop,
   };
 
   const form = <IdentifyForm pending={request?.pendingOrder} onEnter={enter} onClose={onClose} />;
-  const running = session?.orders.filter(isOpenOrder).length ?? 0, side = isPage && !!session?.orders.length;
+  const licenses = session?.licenses ?? [], running = session?.orders.filter(isOpenOrder).length ?? 0, side = isPage && !!(session?.orders.length || licenses.length);
+  // Si se queda sin licencias mientras las mira, vuelve a la conversación
+  const tab = picked === 'licenses' && !licenses.length ? 'chat' : picked;
   const talk = session ? (
-    <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${tab === 'orders' ? side ? 'max-lg:hidden' : 'hidden' : ''}`}>
+    <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${tab !== 'chat' ? side ? 'max-lg:hidden' : 'hidden' : ''}`}>
       <Conversation side="USER" look={LOOK} messages={session.messages} orders={session.orders} sending={outbox.sending} onRetry={outbox.retry} onDrop={outbox.drop} linked onNavigate={onClose} className={isPage ? 'mx-auto w-full max-w-3xl' : ''}
         top={session.broadcastUrl ? <p className="mb-auto pb-4 text-center text-sm text-muted">Entérate de lo nuevo en el <a href={session.broadcastUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-brand underline underline-offset-3 hover:text-ink">canal de novedades</a></p> : null}
         empty={(
@@ -259,13 +284,16 @@ export function SupportChat({ open, mode = 'dialog', request, onConsumed = noop,
       <div className="support-room flex flex-col bg-white text-text">
         <h1 className="sr-only">Soporte</h1>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pr-3 pl-3 lg:pl-6">
-          {session.registered ? <Tabs tab={tab} onTab={setTab} open={running} className={side ? 'lg:hidden' : ''} /> : null}
+          {session.registered ? <Tabs tab={tab} onTab={setTab} open={running} licenses={licenses.length} className={side ? 'lg:hidden' : ''} /> : null}
           <p className={`min-w-0 truncate text-base text-muted ${session.registered && !side ? 'hidden' : session.registered ? 'max-lg:hidden' : 'pl-2'}`}><span className="font-medium text-ink">{session.firstName ?? 'Sin registro'}</span> · cédula {session.documentMask}</p>
           <button type="button" onClick={() => void leave()} className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted transition-colors hover:bg-ink/6 hover:text-ink"><IconLogout size={16} aria-hidden />Salir</button>
         </div>
         <div className="flex min-h-0 flex-1">
           {talk}
-          {side || tab === 'orders' ? <section aria-label="Tus pedidos" className={`flex min-h-0 flex-col overflow-y-auto [scrollbar-width:thin] ${side ? 'max-lg:flex-1 lg:w-96 lg:shrink-0 lg:border-l lg:border-line' : 'mx-auto w-full max-w-3xl flex-1'} ${tab === 'chat' ? 'max-lg:hidden' : ''}`}>{side ? <h2 className="px-5 pt-6 font-display text-item text-ink max-lg:hidden">Tus pedidos</h2> : null}{orders}</section> : null}
+          {side || tab === 'orders' ? <aside aria-label="Tus licencias y pedidos" className={`flex min-h-0 flex-col overflow-y-auto [scrollbar-width:thin] ${side ? 'max-lg:flex-1 lg:w-96 lg:shrink-0 lg:border-l lg:border-line' : 'mx-auto w-full max-w-3xl flex-1'} ${tab === 'chat' ? 'max-lg:hidden' : ''}`}>
+            {licenses.length ? <section aria-label="Tus licencias" className={tab === 'orders' ? 'max-lg:hidden' : ''}><h2 className={SIDE_TITLE}>Tus licencias</h2><Licenses licenses={licenses} /></section> : null}
+            <section aria-label="Tus pedidos" className={`flex flex-1 flex-col ${tab === 'licenses' ? 'max-lg:hidden' : ''}`}>{side ? <h2 className={SIDE_TITLE}>Tus pedidos</h2> : null}{orders}</section>
+          </aside> : null}
         </div>
       </div>
     );
@@ -275,11 +303,11 @@ export function SupportChat({ open, mode = 'dialog', request, onConsumed = noop,
     <dialog ref={dialog} aria-label="Soporte ATHENEA+" onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }}
       className="support-dialog fixed inset-0 z-50 m-0 hidden h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-white p-0 text-text shadow-float open:flex sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[min(44rem,calc(100dvh-2.5rem))] sm:w-[27rem] sm:rounded-3xl">
       <div className="flex shrink-0 items-center gap-1 border-b border-line py-2 pr-2 pl-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]">
-        <div className="min-w-0 flex-1">{session?.registered ? <Tabs tab={tab} onTab={setTab} open={running} className="w-fit" /> : <p className="pl-2 font-display text-item text-ink">Soporte</p>}</div>
+        <div className="min-w-0 flex-1">{session?.registered ? <Tabs tab={tab} onTab={setTab} open={running} licenses={licenses.length} className="w-fit" /> : <p className="pl-2 font-display text-item text-ink">Soporte</p>}</div>
         {session ? <Link href="/soporte" onClick={onClose} aria-label="Abrir en pantalla completa" className={ROUND}><IconArrowsMaximize size={20} aria-hidden /></Link> : null}
         <button type="button" onClick={onClose} aria-label="Cerrar" className={ROUND}><IconX size={20} aria-hidden /></button>
       </div>
-      {!checked ? <div className="flex-1" aria-busy="true" /> : session ? <>{talk}{tab === 'orders' ? <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">{orders}</div> : null}</> : <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-sm px-6 py-8">{form}</div></div>}
+      {!checked ? <div className="flex-1" aria-busy="true" /> : session ? <>{talk}{tab === 'chat' ? null : <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">{tab === 'orders' ? orders : <Licenses licenses={licenses} />}</div>}</> : <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-sm px-6 py-8">{form}</div></div>}
     </dialog>
   );
 }

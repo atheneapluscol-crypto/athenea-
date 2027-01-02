@@ -1,5 +1,5 @@
-import type { OrderStatus, SupportMessage } from '@athenea/contracts';
-import { dayKey } from './live';
+import type { LicenseStatus, OrderStatus, SupportLicense, SupportMessage } from '@athenea/contracts';
+import { dateParts, dayKey } from './live';
 
 export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: string }> = {
   PENDING: { label: 'Recibido', tone: 'bg-ink/6 text-ink' },
@@ -9,6 +9,22 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: strin
   CANCELLED: { label: 'Cancelado', tone: 'bg-bad-wash text-bad' },
 };
 export const isOpenOrder = ({ status }: { status: OrderStatus }) => status !== 'COMPLETED' && status !== 'CANCELLED';
+
+export const LICENSE_STATUS_META: Record<LicenseStatus, { label: string; tone: string }> = {
+  ACTIVE: { label: 'Activa', tone: 'bg-ok-wash text-ok' },
+  SUSPENDED: { label: 'Suspendida', tone: 'bg-warn-wash text-warn' },
+  EXPIRED: { label: 'Vencida', tone: 'bg-ink/6 text-muted' },
+  CANCELLED: { label: 'Cancelada', tone: 'bg-bad-wash text-bad' },
+};
+/** «4 de febrero de 2027» */
+export const writtenDay = (day: string) => { const { day: d, month } = dateParts(`${day}T12:00:00-05:00`); return `${d} de ${month} de ${day.slice(0, 4)}`; };
+/** Cuánto le queda a una licencia, y si ya toca renovarla. */
+export function licenseLeft({ expiresOn }: Pick<SupportLicense, 'expiresOn'>, today: string): { text: string; soon: boolean } {
+  if (!expiresOn) return { text: 'No vence', soon: false };
+  const days = Math.round((Date.parse(expiresOn) - Date.parse(today)) / 86_400_000);
+  if (days < 0) return { text: `Venció el ${writtenDay(expiresOn)}`, soon: false };
+  return { text: days === 0 ? 'Vence hoy' : days === 1 ? 'Vence mañana' : `Quedan ${days} días`, soon: days <= 5 };
+}
 
 /** Lo que dice un aviso de pedido además del código y el estado, que ya salen aparte. */
 export function noticeNote({ text, meta }: SupportMessage): string {

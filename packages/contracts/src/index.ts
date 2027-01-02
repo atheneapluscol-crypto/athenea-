@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isVideoId, JOIN_QUESTIONS, ORDER_STATUSES, SUPPLY_KINDS, SUPPORT_SENDERS, SUPPORT_STATUSES } from './navegador.js';
+import { isVideoId, JOIN_QUESTIONS, LICENSE_STATUSES, ORDER_STATUSES, SUPPLY_KINDS, SUPPORT_SENDERS, SUPPORT_STATUSES } from './navegador.js';
 import { transcriptLines, transcriptText, type TranscriptLine } from './transcript.js';
 
 export * from './navegador.js';
@@ -453,6 +453,7 @@ export type ChatPiece = { t: 'text'; text: string } | { t: 'doing'; text: string
 
 // ---------- Soporte integrado ----------
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type LicenseStatus = (typeof LICENSE_STATUSES)[number];
 export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
 export type SupportSender = (typeof SUPPORT_SENDERS)[number];
 export interface SupportAttachment {
@@ -501,6 +502,16 @@ export interface SupportOrder {
   updatedAt: string;
   items: SupportOrderItem[];
 }
+/** `status` ya cuenta la fecha: una activa que se pasó sale vencida. Los días van como «2027-02-01». */
+export interface SupportLicense {
+  id: string;
+  name: string;
+  plan: string;
+  status: LicenseStatus;
+  startsOn: string;
+  expiresOn: string | null;
+  orderCode: string | null;
+}
 export interface SupportMe {
   registered: boolean;
   firstName: string | null;
@@ -510,6 +521,8 @@ export interface SupportMe {
   broadcastUrl?: string | null;
   messages: SupportMessage[];
   orders: SupportOrder[];
+  /** Solo las que están activas. */
+  licenses: SupportLicense[];
 }
 export interface SupportSync {
   changed: boolean;
@@ -517,6 +530,7 @@ export interface SupportSync {
   status?: SupportStatus;
   messages?: SupportMessage[];
   orders?: SupportOrder[];
+  licenses?: SupportLicense[];
 }
 /** La cédula sola no abre nada: va con el número con el que esa persona se registró. `helpWithoutRegistration` abre una conversación nueva, sin pedidos ni historia. */
 export const SupportSessionInput = z.object({
@@ -552,6 +566,9 @@ export const AdminOrderStatusInput = z.object({
   status: z.enum(ORDER_STATUSES),
   note: optionalText(500),
 });
+/** Sin `expiresOn`, no vence. */
+export const AdminLicenseInput = z.object({ name: text(200), plan: clean().max(120).default(''), expiresOn: z.iso.date().nullable() });
+export const AdminLicenseChange = z.object({ status: z.enum(LICENSE_STATUSES), expiresOn: z.iso.date().nullable() });
 export const AdminOrderLinkInput = z.object({
   code: clean().min(4).max(20).transform((v) => v.toUpperCase()),
 });
@@ -587,6 +604,7 @@ export interface SupportThreadDetail {
     createdAt: string;
   } | null;
   orders: (Omit<SupportOrder, 'items'> & { items: (SupportOrderItem & { source: string | null })[] })[];
+  licenses: SupportLicense[];
   messages: SupportMessage[];
   hasMore: boolean;
 }

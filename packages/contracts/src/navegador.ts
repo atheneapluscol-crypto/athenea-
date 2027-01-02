@@ -22,5 +22,6 @@ export const SUPPLY_KINDS = ['gone', 'sold_out', 'price', 'moved', 'renamed', 'b
 
 // ---------- Soporte y pedidos ----------
 export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const LICENSE_STATUSES = ['ACTIVE', 'SUSPENDED', 'EXPIRED', 'CANCELLED'] as const;
 export const SUPPORT_STATUSES = ['OPEN', 'WAITING', 'IN_PROGRESS', 'RESOLVED'] as const;
 export const SUPPORT_SENDERS = ['USER', 'BOT', 'ADMIN', 'SYSTEM'] as const;

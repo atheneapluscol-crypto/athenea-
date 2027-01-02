@@ -276,3 +276,59 @@ it('lo que preguntó antes de registrarse lo sigue viendo al entrar, con sus fot
   expect((await h.call('GET', '/admin/support', { cookie: adminCookie })).body.items).toMatchObject([{ displayName: 'Nueva Persona', unreadAdmin: 1 }]);
   expect(await h.db.supportThread.count()).toBe(1);
 });
+
+it('al entregar un pedido nacen sus licencias; la persona ve solo las activas y el equipo les cambia el estado', async () => {
+  const { product } = await h.catalog();
+  const variant = product.variants[0]!;
+  await h.db.variant.update({ where: { id: variant.id }, data: { label: '30 DIAS' } });
+  const enter = await h.call('POST', '/support/session', { body: A }), cookie = h.cookieOf(enter.headers);
+  expect(enter.body.licenses).toEqual([]);
+  const key = randomUUID(), { code } = (await h.call('POST', '/orders', { body: { idempotencyKey: key, items: [{ variantId: variant.id, quantity: 2 }] } })).body;
+  await h.call('POST', '/support/orders/claim', { cookie, body: { idempotencyKey: key } });
+  const order = await h.db.order.findUniqueOrThrow({ where: { code } }), thread = await h.db.supportThread.findFirstOrThrow({ where: { document: DOC_A } });
+  const status = (value: string) => h.call('PATCH', `/admin/support/orders/${order.id}/status`, { cookie: adminCookie, body: { status: value } });
+  const mine = async () => (await h.call('GET', '/support/me', { cookie })).body.licenses as { id: string; name: string; plan: string; expiresOn: string | null }[];
+  const change = (id: string, body: object, as = adminCookie) => h.call('PATCH', `/admin/support/licenses/${id}`, { cookie: as, body });
+  const day = (by: number) => new Date(Date.now() - 5 * 3_600_000 + by * 86_400_000).toISOString().slice(0, 10);
+
+  // Entregarlo dos veces no las repite
+  await status('COMPLETED'); await status('COMPLETED');
+  const two = await mine();
+  expect(two).toHaveLength(2);
+  expect(two[0]).toMatchObject({ name: product.name, plan: '30 DIAS', expiresOn: day(30) });
+
+  // Suspenderla la quita de la vista de la persona, le avisa, y no la da por atendida si esperaba respuesta
+  await h.call('POST', '/support/messages', { cookie, body: { text: 'Hola' } });
+  const before = (await h.call('GET', '/support/sync', { cookie })).body.version;
+  expect((await change(two[0]!.id, { status: 'SUSPENDED', expiresOn: day(30) })).body).toMatchObject({ status: 'SUSPENDED' });
+  const sync = (await h.call('GET', `/support/sync?v=${before}`, { cookie })).body;
+  expect(sync).toMatchObject({ changed: true, licenses: [{ id: two[1]!.id }] });
+  expect(sync.messages.at(-1).text).toBe(`Tu licencia ${product.name} (30 DIAS) está suspendida.`);
+  expect((await h.db.supportThread.findUniqueOrThrow({ where: { id: thread.id } })).lastSender).toBe('USER');
+
+  // Una fecha que ya pasó no se puede dejar activa; la que se vence sola se lee vencida
+  expect((await change(two[0]!.id, { status: 'ACTIVE', expiresOn: day(-1) })).status).toBe(400);
+  await h.db.license.update({ where: { id: two[1]!.id }, data: { expiresOn: new Date(day(-1)) } });
+  expect(await mine()).toEqual([]);
+  const seen = (await h.call('GET', `/admin/support/${thread.id}`, { cookie: adminCookie })).body.licenses as { id: string; status: string }[];
+  expect(new Map(seen.map((l) => [l.id, l.status]))).toEqual(new Map([[two[0]!.id, 'SUSPENDED'], [two[1]!.id, 'EXPIRED']]));
+  await change(two[1]!.id, { status: 'ACTIVE', expiresOn: day(0) });
+  expect(await mine()).toMatchObject([{ id: two[1]!.id, expiresOn: day(0) }]);
+
+  // Cancelar el pedido las apaga, y entregarlo otra vez las devuelve
+  await status('CANCELLED');
+  expect(await mine()).toEqual([]);
+  await status('COMPLETED');
+  expect(await mine()).toHaveLength(2);
+
+  // Una agregada a mano, sin fecha. La de otra persona no se ve
+  const added = await h.call('POST', `/admin/support/${thread.id}/licenses`, { cookie: adminCookie, body: { name: 'Netflix', plan: 'Perfil 2', expiresOn: null } });
+  expect(added.status).toBe(201);
+  expect(await mine()).toHaveLength(3);
+  const other = h.cookieOf((await h.call('POST', '/support/session', { body: B })).headers);
+  expect((await h.call('GET', '/support/me', { cookie: other })).body.licenses).toEqual([]);
+  const guest = h.cookieOf((await h.call('POST', '/support/session', { body: { ...A, phone: '3005550000', helpWithoutRegistration: true } })).headers);
+  expect((await h.call('GET', '/support/me', { cookie: guest })).body.licenses).toEqual([]);
+  // Con la sesión del chat no se cambia nada
+  expect((await change(added.body.id, { status: 'ACTIVE', expiresOn: null }, cookie)).status).toBe(401);
+});
