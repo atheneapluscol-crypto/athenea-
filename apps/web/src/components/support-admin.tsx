@@ -10,6 +10,7 @@ import { INCOMING, useUrlState } from '@/lib/hooks';
 import { cleanSystemText, isActiveLicense, ORDER_STATUS_META, sameTurn, startsNewDay, SUPPORT_STATUS_META } from '@/lib/support';
 import type { Counted } from '@/lib/types';
 import { AttachmentList, MediaButtons, StagedAttachment, uploadSupportFile, useVoiceRecorder, validatePickedFile } from './support-media';
+import { OrderMessageCard } from './support-order-card';
 import { Button, Empty, Failed, Frame, Pagination, Search, SkeletonRows, Tabs, cx } from './ui';
 
 type Bucket = 'pending' | 'active' | 'resolved' | 'all';
@@ -114,7 +115,15 @@ function OrderCard({
   );
 }
 
-function AdminMessageRow({ message, grouped }: { message: SupportMessage; grouped: boolean }) {
+function AdminMessageRow({
+  message,
+  order,
+  grouped,
+}: {
+  message: SupportMessage;
+  order?: SupportThreadDetail['orders'][number];
+  grouped: boolean;
+}) {
   if (message.sender === 'SYSTEM') {
     const meta = message.meta.status ? ORDER_STATUS_META[message.meta.status] : null;
     const body = cleanSystemText(message);
@@ -144,19 +153,23 @@ function AdminMessageRow({ message, grouped }: { message: SupportMessage; groupe
           <time dateTime={message.at}>{timeOfDay(message.at)}</time>
         </div>
       ) : null}
-      <div
-        className={cx(
-          'max-w-[36rem] rounded-2xl px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]',
-          message.sender === 'ADMIN'
-            ? 'rounded-br-sm bg-brand text-sheet'
-            : message.sender === 'BOT'
-              ? 'rounded-br-sm bg-brand-wash text-ink'
-              : 'rounded-bl-sm bg-wash text-ink',
-        )}
-      >
-        {message.text.trim() ? <p className="whitespace-pre-line">{message.text}</p> : null}
-        <AttachmentList items={message.meta.attachments} inverted={message.sender === 'ADMIN'} />
-      </div>
+      {message.sender === 'USER' && order ? (
+        <OrderMessageCard order={order} />
+      ) : (
+        <div
+          className={cx(
+            'max-w-[36rem] rounded-2xl px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]',
+            message.sender === 'ADMIN'
+              ? 'rounded-br-sm bg-brand text-sheet'
+              : message.sender === 'BOT'
+                ? 'rounded-br-sm bg-brand-wash text-ink'
+                : 'rounded-bl-sm bg-wash text-ink',
+          )}
+        >
+          {message.text.trim() ? <p className="whitespace-pre-line">{message.text}</p> : null}
+          <AttachmentList items={message.meta.attachments} inverted={message.sender === 'ADMIN'} />
+        </div>
+      )}
     </div>
   );
 }
@@ -235,6 +248,7 @@ function ThreadPane({ id, onBack }: { id: string; onBack: () => void }) {
   if (isPending || !data) return <Frame className="p-5"><SkeletonRows /></Frame>;
 
   const { thread, applicant, orders, messages } = data;
+  const ordersByCode = new Map(orders.map((o) => [o.code, o]));
   return (
     <Frame className="flex h-full min-h-[34rem] flex-col overflow-hidden">
       <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
@@ -274,7 +288,11 @@ function ThreadPane({ id, onBack }: { id: string; onBack: () => void }) {
                 {startsNewDay(messages, i) ? (
                   <p className="py-1 text-center text-xs text-muted">{pastDay(m.at)}</p>
                 ) : null}
-                <AdminMessageRow message={m} grouped={sameTurn(messages, i)} />
+                <AdminMessageRow
+                  message={m}
+                  order={m.sender === 'USER' && m.meta.orderCode ? ordersByCode.get(m.meta.orderCode) : undefined}
+                  grouped={sameTurn(messages, i)}
+                />
               </Fragment>
             )) : (
               <p className="py-12 text-center text-sm text-muted">Sin mensajes todavía.</p>

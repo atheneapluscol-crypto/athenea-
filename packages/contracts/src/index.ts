@@ -485,6 +485,11 @@ export interface SupportOrderItem {
   variantLabel: string;
   unitPrice: number | null;
   quantity: number;
+  productSlug?: string | null;
+  imageUrl?: string | null;
+  categoryName?: string | null;
+  optionName?: string | null;
+  description?: string | null;
 }
 export interface SupportOrder {
   id: string;

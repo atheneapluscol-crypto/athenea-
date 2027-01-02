@@ -197,5 +197,6 @@ it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenc
 
   const me = await h.call('GET', '/support/me', { cookie: cookieA });
   expect(me.body.orders[0]).toMatchObject({ status: 'COMPLETED', statusNote: 'Licencia entregada en el chat' });
+  expect(me.body.orders[0].items[0]).toMatchObject({ productSlug: product.slug, categoryName: expect.any(String) });
   expect(me.body.orders[0].statusNote).not.toContain('secreta-123');
 });

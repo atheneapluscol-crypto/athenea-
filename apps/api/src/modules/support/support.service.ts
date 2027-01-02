@@ -50,9 +50,53 @@ const toMessage = (m: RawMessage): SupportMessage => ({
   at: m.createdAt.toISOString(),
 });
 
+const shortDescription = (raw: string | null | undefined) => {
+  const clean = raw?.replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+  return clean.length > 140 ? `${clean.slice(0, 139).trimEnd()}…` : clean;
+};
+
+const ORDER_ITEMS_INCLUDE = {
+  items: {
+    orderBy: { id: 'asc' as const },
+    include: {
+      variant: {
+        select: {
+          product: {
+            select: {
+              slug: true,
+              imageUrls: true,
+              optionName: true,
+              description: true,
+              category: { select: { name: true, imageUrl: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderInclude;
+
+type RawOrderItem = {
+  id: string;
+  productName: string;
+  variantLabel: string;
+  unitPrice: number | null;
+  quantity: number;
+  source?: string | null;
+  variant?: {
+    product: {
+      slug: string;
+      imageUrls: string[];
+      optionName: string | null;
+      description: string | null;
+      category: { name: string; imageUrl: string | null };
+    };
+  } | null;
+};
 type RawOrder = {
   id: string; code: string; total: bigint; status: string; statusNote: string | null; createdAt: Date; updatedAt: Date;
-  items: { id: string; productName: string; variantLabel: string; unitPrice: number | null; quantity: number; source?: string | null }[];
+  items: RawOrderItem[];
 };
 const toOrder = (o: RawOrder): SupportOrder => ({
   id: o.id,
@@ -62,16 +106,27 @@ const toOrder = (o: RawOrder): SupportOrder => ({
   statusNote: o.statusNote,
   createdAt: o.createdAt.toISOString(),
   updatedAt: o.updatedAt.toISOString(),
-  items: o.items.map(({ id, productName, variantLabel, unitPrice, quantity }) => ({ id, productName, variantLabel, unitPrice, quantity })),
+  items: o.items.map(({ id, productName, variantLabel, unitPrice, quantity, variant }) => ({
+    id,
+    productName,
+    variantLabel,
+    unitPrice,
+    quantity,
+    productSlug: variant?.product.slug ?? null,
+    imageUrl: variant?.product.imageUrls[0] ?? variant?.product.category.imageUrl ?? null,
+    categoryName: variant?.product.category.name ?? null,
+    optionName: variant?.product.optionName ?? null,
+    description: shortDescription(variant?.product.description),
+  })),
 });
 
 const orderSummaryText = (o: { code: string; total: bigint; items: { productName: string; variantLabel: string; unitPrice: number | null; quantity: number }[] }) => {
-  const lines = o.items.map((l) => {
-    const variant = l.variantLabel === 'Único' ? '' : ` (${l.variantLabel})`;
-    return `• ${l.quantity} x ${l.productName}${variant}: ${l.unitPrice === null ? 'por consultar' : formatCop(l.unitPrice * l.quantity)}`;
-  });
+  const first = o.items[0];
+  if (!first) return `Pedido ${o.code}`;
+  const variant = first.variantLabel === 'Único' ? '' : ` (${first.variantLabel})`;
+  const extra = o.items.length > 1 ? ` +${o.items.length - 1} más` : '';
   const total = Number(o.total);
-  return [`Consulta de pedido ${o.code}:`, ...lines, ...(total > 0 ? [`Total: ${formatCop(total)}`] : [])].join('\n');
+  return `${first.quantity} × ${first.productName}${variant}${extra}${total > 0 ? ` · ${formatCop(total)}` : ''}`;
 };
 
 type SessionCtx = { tokenHash: string; threadId: string; document: string; registered: boolean };
@@ -448,7 +503,7 @@ export class SupportService {
       }),
       this.db.order.findMany({
         where: { document: thread.document },
-        include: { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' } } },
+        include: ORDER_ITEMS_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: ADMIN_ORDERS,
       }),
@@ -474,12 +529,13 @@ export class SupportService {
         createdAt: thread.createdAt.toISOString(),
       },
       applicant: applicant ? { ...applicant, createdAt: applicant.createdAt.toISOString() } : null,
-      orders: orders.map((o) => ({
-        ...toOrder(o),
-        items: o.items.map(({ id: itemId, productName, variantLabel, unitPrice, quantity, source }) => ({
-          id: itemId, productName, variantLabel, unitPrice, quantity, source,
-        })),
-      })),
+      orders: orders.map((o) => {
+        const mapped = toOrder(o);
+        return {
+          ...mapped,
+          items: mapped.items.map((item, idx) => ({ ...item, source: o.items[idx]?.source ?? null })),
+        };
+      }),
       messages,
       hasMore,
     };
@@ -795,7 +851,7 @@ export class SupportService {
   private async ordersFor(document: string, limit: number): Promise<SupportOrder[]> {
     const rows = await this.db.order.findMany({
       where: { document },
-      include: { items: { omit: { orderId: true, variantId: true }, orderBy: { id: 'asc' } } },
+      include: ORDER_ITEMS_INCLUDE,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });

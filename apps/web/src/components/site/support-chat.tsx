@@ -8,6 +8,7 @@ import { cop, pastDay, timeOfDay } from '@/lib/format';
 import { joined } from '@/lib/progress';
 import { cleanSystemText, isActiveLicense, ORDER_STATUS_META, sameTurn, startsNewDay } from '@/lib/support';
 import { AttachmentList, MediaButtons, StagedAttachment, uploadSupportFile, useVoiceRecorder, validatePickedFile } from '../support-media';
+import { OrderMessageCard, ProductThumb } from '../support-order-card';
 import { DOCUMENT_ERROR, isDocument } from './already';
 import { siteButton } from './parts';
 
@@ -285,10 +286,12 @@ function PageEntryIntro() {
 
 function MessageRow({
   message,
+  order,
   grouped,
   onClose,
 }: {
   message: SupportMessage;
+  order?: SupportOrder;
   grouped: boolean;
   onClose: () => void;
 }) {
@@ -334,7 +337,9 @@ function MessageRow({
         </div>
       ) : null}
 
-      {hasText || hasAttachments ? (
+      {mine && order ? (
+        <OrderMessageCard order={order} linkProducts onNavigate={onClose} />
+      ) : hasText || hasAttachments ? (
         mine ? (
           <div className="max-w-[min(84%,32rem)] rounded-2xl rounded-br-sm bg-azure px-4 py-2.5 text-base leading-relaxed text-white shadow-button [overflow-wrap:anywhere]">
             {hasText ? <p className="whitespace-pre-line">{message.text}</p> : null}
@@ -396,9 +401,13 @@ function OrdersList({ orders, wide = false }: { orders: SupportOrder[]; wide?: b
               {active.map((order) => (
                 <li key={order.id} className="rounded-2xl border border-line bg-white p-4 shadow-sheet md:p-5">
                   <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ok-wash text-ok">
-                      <IconCheck size={20} aria-hidden />
-                    </span>
+                    {order.items[0] ? (
+                      <ProductThumb item={order.items[0]} size="md" />
+                    ) : (
+                      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-ok-wash text-ok">
+                        <IconCheck size={20} aria-hidden />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -411,6 +420,7 @@ function OrdersList({ orders, wide = false }: { orders: SupportOrder[]; wide?: b
                           <p className="tnum mt-0.5 text-sm text-muted">{order.code} · {timeOfDay(order.updatedAt)}</p>
                         </div>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok-wash px-2.5 py-0.5 text-sm font-medium text-ok">
+                          <IconCheck size={16} aria-hidden />
                           Activa
                         </span>
                       </div>
@@ -434,9 +444,13 @@ function OrdersList({ orders, wide = false }: { orders: SupportOrder[]; wide?: b
               {pending.map((order) => (
                 <li key={order.id} className="rounded-2xl border border-line bg-white p-4 shadow-button">
                   <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-wash text-muted">
-                      <IconPackage size={20} aria-hidden />
-                    </span>
+                    {order.items[0] ? (
+                      <ProductThumb item={order.items[0]} size="md" />
+                    ) : (
+                      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-wash text-muted">
+                        <IconPackage size={20} aria-hidden />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="tnum text-base font-semibold text-ink">{order.code}</span>
@@ -717,6 +731,7 @@ export function SupportChat({
   };
 
   const activeCount = session ? session.orders.filter(isActiveLicense).length : 0;
+  const ordersByCode = session ? new Map(session.orders.map((o) => [o.code, o])) : null;
 
   const conversationBody = session ? (
     <>
@@ -775,6 +790,7 @@ export function SupportChat({
                   ) : null}
                   <MessageRow
                     message={m}
+                    order={m.sender === 'USER' && m.meta.orderCode ? ordersByCode?.get(m.meta.orderCode) : undefined}
                     grouped={sameTurn(session.messages, i)}
                     onClose={onClose}
                   />
