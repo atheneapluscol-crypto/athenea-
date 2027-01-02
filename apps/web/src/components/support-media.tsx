@@ -1,429 +1,190 @@
 'use client';
 import type { SupportAttachment } from '@athenea/contracts';
-import { IconMicrophone, IconPaperclip, IconPhoto, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconX } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
-import { ApiError } from '@/lib/api';
+import { IconArrowUp, IconMicrophone, IconPaperclip, IconPhoto, IconPlayerPause, IconPlayerPlay, IconTrash, IconX } from '@tabler/icons-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { api } from '@/lib/api';
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const AUDIO_MIMES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+const MAX_BYTES = 5 * 1024 * 1024;
+const PICK = 'image/jpeg,image/png,image/webp,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav';
+const RECORDS = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
 
-export function formatDuration(seconds: number): string {
-  const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-  const m = Math.floor(whole / 60);
-  const s = whole % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
+const clock = (seconds: number) => { const s = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const wrongFile = (file: File) => (!file.size ? 'El archivo está vacío.' : file.size > MAX_BYTES ? 'El archivo pesa más de 5 MB.' : /^(image|audio)\//.test(file.type) ? null : 'Solo puedes enviar imágenes o audios.');
+
+export function uploadSupportFile<T>(url: string, file: File, text: string): Promise<T> {
+  const body = new FormData();
+  body.append('file', file, file.name);
+  if (text) body.append('text', text);
+  return api<T>(url, { method: 'POST', body });
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export async function uploadSupportFile<T>(url: string, file: File, text: string): Promise<T> {
-  const form = new FormData();
-  form.append('file', file, file.name);
-  if (text.trim()) form.append('text', text.trim());
-  const res = await fetch(`/api${url}`, { method: 'POST', credentials: 'same-origin', body: form });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null) as { message?: string } | null;
-    throw new ApiError(res.status, body?.message || 'No se pudo subir el archivo.');
-  }
-  return res.json() as Promise<T>;
-}
-
-export function validatePickedFile(file: File): string | null {
-  if (!file.size) return 'El archivo está vacío.';
-  if (file.size > MAX_UPLOAD_BYTES) return 'El archivo supera el máximo de 5 MB.';
-  if (!file.type.startsWith('image/') && !file.type.startsWith('audio/')) {
-    return 'Solo puedes enviar imágenes o audios.';
-  }
-  return null;
-}
-
-export function useVoiceRecorder(onRecorded: (file: File) => void, onError: (msg: string) => void) {
-  const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const cancelledRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-
-  const stopStream = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    recorderRef.current = null;
-    setRecording(false);
-    setSeconds(0);
-  };
-
-  useEffect(() => () => stopStream(), []);
+function useRecorder(onDone: (file: File) => void, onError: (message: string) => void) {
+  const [seconds, setSeconds] = useState<number>();
+  const now = useRef<{ recorder: MediaRecorder; keep: boolean; gone: boolean }>(undefined);
+  const stop = (keep: boolean) => { if (now.current) { now.current.keep = keep; if (now.current.recorder.state !== 'inactive') now.current.recorder.stop(); } };
+  useEffect(() => () => { if (now.current) { now.current.gone = true; now.current.keep = false; if (now.current.recorder.state !== 'inactive') now.current.recorder.stop(); } }, []);
 
   const start = async () => {
-    if (recording) return;
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      onError('Tu navegador no permite grabar audio. Usa el botón de archivo para adjuntar uno.');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = AUDIO_MIMES.find((m) => MediaRecorder.isTypeSupported(m));
-      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      streamRef.current = stream;
-      recorderRef.current = recorder;
-      chunksRef.current = [];
-      cancelledRef.current = false;
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      recorder.onstop = () => {
-        const wasCancelled = cancelledRef.current;
-        const blobType = (recorder.mimeType || mime || 'audio/webm').split(';')[0]!;
-        const ext = blobType.includes('mp4') ? 'm4a' : blobType.includes('ogg') ? 'ogg' : 'webm';
-        const blob = new Blob(chunksRef.current, { type: blobType });
-        stopStream();
-        if (!wasCancelled && blob.size > 0) {
-          onRecorded(new File([blob], `audio-${Date.now()}.${ext}`, { type: blobType }));
-        }
-      };
-
-      recorder.start();
-      setRecording(true);
-      setSeconds(0);
-      timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-    } catch {
-      stopStream();
-      onError('Permite el acceso al micrófono para grabar una nota de voz.');
-    }
-  };
-
-  const finish = () => {
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
-  };
-
-  const cancel = () => {
-    cancelledRef.current = true;
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
-    else stopStream();
-  };
-
-  return { recording, seconds, start, finish, cancel };
-}
-
-const AUDIO_PLAY_EVENT = 'athenea:audio-play';
-const WAVE_BARS = 28;
-
-/** Alturas deterministas (22%–96%) para mostrar una onda limpia sin decodificar el archivo antes de darle play. */
-function waveformOf(seed: string): number[] {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const bars: number[] = [];
-  for (let i = 0; i < WAVE_BARS; i += 1) {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    const wave = 0.55 + 0.45 * Math.sin((i / WAVE_BARS) * Math.PI);
-    const noise = ((h >>> 0) % 100) / 100;
-    bars.push(Math.round((0.22 + noise * 0.74 * wave) * 100));
-  }
-  return bars;
-}
-
-function VoiceNotePlayer({ attachment, inverted }: { attachment: SupportAttachment; inverted: boolean }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const probedRef = useRef(false);
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const bars = waveformOf(attachment.id || attachment.url);
-
-  useEffect(() => {
-    const onOtherPlay = (event: Event) => {
-      const playingId = (event as CustomEvent<string>).detail;
-      if (playingId !== attachment.id) audioRef.current?.pause();
+    if (now.current) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return onError('Este navegador no graba audio. Puedes adjuntarlo con el clip.');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!stream) return onError('Para grabar, permite el uso del micrófono.');
+    const mimeType = RECORDS.find((m) => MediaRecorder.isTypeSupported(m)), recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined), chunks: Blob[] = [], mine = { recorder, keep: false, gone: false }, from = Date.now();
+    now.current = mine;
+    const timer = setInterval(() => setSeconds((Date.now() - from) / 1000), 250);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); now.current = undefined;
+      if (mine.gone) return;
+      setSeconds(undefined);
+      const type = (recorder.mimeType || 'audio/webm').split(';')[0]!, blob = new Blob(chunks, { type });
+      if (mine.keep && blob.size) onDone(new File([blob], `nota-de-voz.${type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'}`, { type }));
     };
-    window.addEventListener(AUDIO_PLAY_EVENT, onOtherPlay);
-    return () => window.removeEventListener(AUDIO_PLAY_EVENT, onOtherPlay);
-  }, [attachment.id]);
-
-  const syncDuration = () => {
-    const el = audioRef.current;
-    if (!el) return;
-    if (Number.isFinite(el.duration) && el.duration > 0) {
-      setDuration(el.duration);
-      if (probedRef.current) {
-        probedRef.current = false;
-        el.currentTime = 0;
-        setCurrentTime(0);
-      }
-      return;
-    }
-    if (el.duration === Infinity && !probedRef.current) {
-      probedRef.current = true;
-      el.currentTime = 1e101;
-    }
+    recorder.start(); setSeconds(0);
   };
+  return { seconds, start, send: () => stop(true), cancel: () => stop(false) };
+}
 
-  const toggle = async () => {
-    const el = audioRef.current;
-    if (!el) return;
-    if (el.paused) {
-      setFailed(false);
-      window.dispatchEvent(new CustomEvent(AUDIO_PLAY_EVENT, { detail: attachment.id }));
-      try {
-        await el.play();
-      } catch (err) {
-        const name = err instanceof DOMException ? err.name : '';
-        if (name !== 'AbortError' && name !== 'NotAllowedError') setFailed(true);
-      }
-    } else {
-      el.pause();
-    }
+const BARS = 32, FLAT = Array.from({ length: BARS }, () => 0.14);
+type Sound = { bars: number[]; length: number };
+const sounds = new Map<string, Promise<Sound | null>>();
+/** La onda de verdad y cuánto dura, leídas del propio audio. Si este navegador no lo entiende, la onda queda plana y suena igual. */
+async function readSound(url: string): Promise<Sound | null> {
+  try {
+    const data = await (await fetch(url, { credentials: 'same-origin' })).arrayBuffer(), audio = await new OfflineAudioContext(1, 1, 16_000).decodeAudioData(data), wave = audio.getChannelData(0), step = Math.max(1, Math.floor(wave.length / BARS));
+    const loud = Array.from({ length: BARS }, (_, i) => { let sum = 0; for (let j = i * step; j < Math.min(wave.length, (i + 1) * step); j += 8) sum += wave[j]! ** 2; return Math.sqrt((sum * 8) / step); }), top = Math.max(...loud, 0.01);
+    return { length: audio.duration, bars: loud.map((v) => Math.max(0.14, v / top)) };
+  } catch { return null; }
+}
+
+const PLAYING = 'athenea:audio';
+function VoiceNote({ id, url }: { id: string; url: string }) {
+  const box = useRef<HTMLDivElement>(null), audio = useRef<HTMLAudioElement>(null);
+  const [sound, setSound] = useState<Sound | null>(null);
+  const [known, setKnown] = useState(0);
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [broken, setBroken] = useState(false);
+
+  // El audio se lee cuando se llega a él, no todos los de la conversación de una vez. El que va en camino (`blob:`), cuando ya llegó
+  useEffect(() => {
+    let gone = false;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting || url.startsWith('blob:')) return;
+      seen.disconnect();
+      const reading = sounds.get(id) ?? readSound(url);
+      sounds.set(id, reading);
+      void reading.then((found) => { if (!gone) setSound(found); });
+    });
+    seen.observe(box.current!);
+    const other = (e: Event) => { if ((e as CustomEvent<string>).detail !== id) audio.current?.pause(); };
+    window.addEventListener(PLAYING, other);
+    return () => { gone = true; seen.disconnect(); window.removeEventListener(PLAYING, other); };
+  }, [id, url]);
+
+  const length = sound?.length || known, bars = sound?.bars ?? FLAT;
+  const toggle = () => {
+    const el = audio.current!;
+    if (!el.paused) return el.pause();
+    window.dispatchEvent(new CustomEvent(PLAYING, { detail: id }));
+    setBroken(false);
+    el.play().catch((error: Error) => { if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') setBroken(true); });
   };
+  return (
+    <div ref={box} className="flex w-64 max-w-full items-center gap-3 py-1">
+      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- notas de voz de una conversación: no tienen subtítulos */}
+      <audio ref={audio} preload="none" src={url} onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onDurationChange={(e) => { if (Number.isFinite(e.currentTarget.duration)) setKnown(e.currentTarget.duration); }}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setAt(0); }} onError={() => setBroken(true)} />
+      <button type="button" onClick={toggle} aria-label={playing ? 'Pausar nota de voz' : 'Oír nota de voz'} className="grid size-10 shrink-0 place-items-center rounded-full bg-current/12 transition-[background-color,transform] duration-150 hover:bg-current/20 active:scale-95">
+        {playing ? <IconPlayerPause size={20} className="fill-current" aria-hidden /> : <IconPlayerPlay size={20} className="translate-x-px fill-current" aria-hidden />}
+      </button>
+      <div className="relative flex h-8 min-w-0 flex-1 items-center gap-0.5">
+        {bars.map((v, i) => <span key={i} aria-hidden style={{ height: `${v * 100}%` }} className={`flex-1 rounded-full bg-current transition-[height,opacity] duration-300 ease-out ${length && (i + 0.5) / BARS <= at / length ? '' : 'opacity-35'}`} />)}
+        <input type="range" min={0} max={length || 1} step={0.05} value={Math.min(at, length || 1)} disabled={!length} aria-label="Por dónde va la nota de voz" aria-valuetext={`${clock(at)} de ${clock(length)}`}
+          onChange={(e) => { const to = Number(e.target.value); audio.current!.currentTime = to; setAt(to); }} className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default" />
+      </div>
+      <span className="tnum w-9 shrink-0 text-right text-sm opacity-80">{broken ? 'Error' : clock(at || Math.round(length))}</span>
+    </div>
+  );
+}
 
-  const seek = (next: number) => {
-    const el = audioRef.current;
-    if (!el || !duration) return;
-    el.currentTime = next;
-    setCurrentTime(next);
-  };
+/** La imagen en grande, encima de la conversación: Escape cierra la imagen, no el chat. */
+function Viewer({ url, name, onClose }: { url: string; name: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!, own = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') e.stopPropagation(); };
+    el.showModal(); el.addEventListener('keydown', own);
+    return () => el.removeEventListener('keydown', own);
+  }, []);
+  return (
+    <dialog ref={ref} aria-label={name} onClose={onClose} onClick={() => ref.current?.close()} className="m-0 size-full max-h-none max-w-none place-items-center bg-transparent p-4 backdrop:bg-night/85 open:grid sm:p-10">
+      <img src={url} alt={name} className="max-h-[calc(100dvh-6rem)] max-w-full rounded-xl object-contain" />
+      <button type="button" aria-label="Cerrar imagen" className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 grid size-11 place-items-center rounded-full bg-night/70 text-white transition-colors hover:bg-night"><IconX size={24} aria-hidden /></button>
+    </dialog>
+  );
+}
 
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const shownTime = playing || currentTime > 0 ? currentTime : duration;
+export function Attachments({ items }: { items: SupportAttachment[] }) {
+  const [open, setOpen] = useState<SupportAttachment>();
+  return (
+    <>
+      {items.map((file) => (file.kind === 'image' ? (
+        <button key={file.id} type="button" onClick={() => setOpen(file)} aria-label={`Ver en grande: ${file.name}`} className="block cursor-zoom-in overflow-hidden rounded-xl">
+          <img src={file.url} alt={file.name} loading="lazy" decoding="async" className="max-h-72 min-h-16 w-auto max-w-full object-cover sm:max-w-72" />
+        </button>
+      ) : <VoiceNote key={file.id} id={file.id} url={file.url} />))}
+      {open ? <Viewer url={open.url} name={open.name} onClose={() => setOpen(undefined)} /> : null}
+    </>
+  );
+}
+
+const ICON = 'grid size-10 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95';
+/**
+ * Donde se escribe, igual en la página y en el panel. Un clip para todo lo que se adjunta; a la derecha, el micrófono, que al escribir pasa a ser enviar.
+ * La nota de voz se envía al terminar de grabar.
+ */
+export function Composer({ draft, onDraft, onSend, label, placeholder, look }: { draft: string; onDraft: (text: string) => void; onSend: (text: string, file: File | null) => void; label: string; placeholder: string; look: string }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null), input = useRef<HTMLInputElement>(null);
+  const voice = useRecorder((note) => { const wrong = wrongFile(note); if (wrong) setError(wrong); else onSend('', note); }, setError);
+  const recording = voice.seconds !== undefined, ready = draft.trim() !== '' || file !== null;
+
+  useLayoutEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }, [draft, recording]);
+
+  const pick = (next?: File) => { if (!next) return; const wrong = wrongFile(next); setError(wrong); if (!wrong) { setFile(next); area.current?.focus(); } };
+  const submit = (e?: FormEvent) => { e?.preventDefault(); if (!ready) return; onSend(draft.trim(), file); onDraft(''); setFile(null); setError(null); area.current?.focus(); };
+  const keys = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } };
+  const paste = (e: ClipboardEvent) => { const image = [...e.clipboardData.files].find((f) => f.type.startsWith('image/')); if (image) { e.preventDefault(); pick(image); } };
 
   return (
-    <div className="flex w-56 max-w-full items-center gap-3 py-0.5 sm:w-64">
-      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- notas de voz enviadas en vivo sin subtítulos previos */}
-      <audio
-        ref={audioRef}
-        preload="metadata"
-        src={attachment.url}
-        onLoadedMetadata={syncDuration}
-        onDurationChange={syncDuration}
-        onTimeUpdate={() => {
-          const el = audioRef.current;
-          if (!el) return;
-          if (probedRef.current && Number.isFinite(el.duration) && el.duration > 0) {
-            syncDuration();
-            return;
-          }
-          setCurrentTime(el.currentTime);
-        }}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => {
-          setPlaying(false);
-          setCurrentTime(0);
-        }}
-        onError={() => setFailed(true)}
-      />
-
-      <button
-        type="button"
-        onClick={() => void toggle()}
-        aria-label={playing ? 'Pausar nota de voz' : 'Reproducir nota de voz'}
-        className={`grid size-9 shrink-0 place-items-center rounded-full transition-[background-color,transform] active:scale-95 ${
-          inverted ? 'bg-current/15 text-current hover:bg-current/25' : 'bg-brand text-sheet hover:opacity-90'
-        }`}
-      >
-        {playing ? (
-          <IconPlayerPause size={16} className="fill-current" aria-hidden />
+    <form onSubmit={submit}>
+      {error ? <p role="alert" className="mb-2 px-3 text-sm text-bad">{error}</p> : null}
+      <div className="rounded-3xl border border-line-strong bg-sheet p-1 transition-colors duration-150 focus-within:border-brand">
+        {file ? (
+          <p className="mx-2 mt-1.5 mb-1 flex items-center gap-2 text-sm text-ink">
+            {file.type.startsWith('image/') ? <IconPhoto size={16} className="shrink-0 text-brand" aria-hidden /> : <IconMicrophone size={16} className="shrink-0 text-brand" aria-hidden />}
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
+            <button type="button" onClick={() => setFile(null)} aria-label="Quitar archivo" className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/6 hover:text-ink"><IconX size={16} aria-hidden /></button>
+          </p>
+        ) : null}
+        {recording ? (
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={voice.cancel} aria-label="Borrar la grabación" className={`${ICON} text-muted hover:bg-ink/6 hover:text-bad`}><IconTrash size={20} aria-hidden /></button>
+            <p role="status" className="flex flex-1 items-center gap-2.5 px-2 text-base text-ink"><span className="size-2.5 animate-pulse rounded-full bg-bad" aria-hidden />Grabando <span className="tnum text-muted">{clock(voice.seconds!)}</span></p>
+            <button type="button" onClick={voice.send} aria-label="Enviar nota de voz" className={`${ICON} ${look}`}><IconArrowUp size={20} aria-hidden /></button>
+          </div>
         ) : (
-          <IconPlayerPlay size={16} className="translate-x-[1px] fill-current" aria-hidden />
+          <div className="flex items-end gap-1">
+            <input ref={input} type="file" accept={PICK} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+            <button type="button" onClick={() => input.current?.click()} aria-label="Adjuntar imagen o audio" className={`${ICON} text-muted hover:bg-ink/6 hover:text-ink`}><IconPaperclip size={20} aria-hidden /></button>
+            <textarea ref={area} rows={1} maxLength={2_000} enterKeyHint="send" value={draft} onChange={(e) => { onDraft(e.target.value); setError(null); }} onKeyDown={keys} onPaste={paste} placeholder={placeholder} aria-label={label}
+              className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-base text-ink outline-none [scrollbar-width:thin] pointer-coarse:text-[1rem]" />
+            {ready ? <button type="submit" aria-label="Enviar" className={`${ICON} ${look}`}><IconArrowUp size={20} aria-hidden /></button>
+              : <button type="button" onClick={() => void voice.start()} aria-label="Grabar nota de voz" className={`${ICON} text-muted hover:bg-ink/6 hover:text-ink`}><IconMicrophone size={20} aria-hidden /></button>}
+          </div>
         )}
-      </button>
-
-      <div className="relative flex h-7 min-w-0 flex-1 items-center">
-        <div className="flex h-full w-full items-center gap-[2px]" aria-hidden>
-          {bars.map((height, i) => {
-            const passed = duration > 0 && (i + 0.5) / bars.length <= progress;
-            return (
-              <span
-                key={i}
-                style={{ height: `${height}%` }}
-                className={`flex-1 rounded-full transition-colors ${
-                  passed
-                    ? (inverted ? 'bg-current' : 'bg-brand')
-                    : (inverted ? 'bg-current/30' : 'bg-line-strong')
-                }`}
-              />
-            );
-          })}
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={duration || 1}
-          step={0.05}
-          value={Math.min(currentTime, duration || 1)}
-          disabled={!duration}
-          aria-label="Posición de la nota de voz"
-          onChange={(e) => seek(Number(e.target.value))}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
-        />
       </div>
-
-      <span className={`tnum w-9 shrink-0 text-right text-sm font-medium ${inverted ? 'text-current/85' : 'text-muted'}`}>
-        {failed ? 'Error' : formatDuration(shownTime)}
-      </span>
-    </div>
-  );
-}
-
-export function AttachmentList({ items, inverted = false }: { items?: SupportAttachment[]; inverted?: boolean }) {
-  if (!items?.length) return null;
-  return (
-    <div className="mt-1.5 flex flex-col gap-2 first:mt-0">
-      {items.map((att) => (
-        att.kind === 'image' ? (
-          <a
-            key={att.id}
-            href={att.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block overflow-hidden rounded-2xl"
-          >
-            <img
-              src={att.url}
-              alt={att.name}
-              loading="lazy"
-              className="max-h-64 w-auto max-w-[17rem] rounded-2xl object-cover"
-            />
-          </a>
-        ) : (
-          <VoiceNotePlayer key={att.id} attachment={att} inverted={inverted} />
-        )
-      ))}
-    </div>
-  );
-}
-
-export function StagedAttachment({ file, onClear }: { file: File; onClear: () => void }) {
-  const isImage = file.type.startsWith('image/');
-  return (
-    <div className="mb-2 flex items-center gap-2 rounded-xl bg-wash px-3 py-1.5 text-sm text-ink">
-      {isImage ? <IconPhoto size={16} className="shrink-0 text-brand" aria-hidden /> : <IconMicrophone size={16} className="shrink-0 text-brand" aria-hidden />}
-      <span className="min-w-0 flex-1 truncate">{file.name}</span>
-      <span className="tnum shrink-0 text-muted">{formatSize(file.size)}</span>
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label="Quitar archivo"
-        className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-white hover:text-ink"
-      >
-        <IconX size={16} aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-export function MediaButtons({
-  disabled,
-  recording,
-  seconds,
-  onPick,
-  onRecordStart,
-  onRecordFinish,
-  onRecordCancel,
-}: {
-  disabled: boolean;
-  recording: boolean;
-  seconds: number;
-  onPick: (file: File) => void;
-  onRecordStart: () => void;
-  onRecordFinish: () => void;
-  onRecordCancel: () => void;
-}) {
-  const imageInput = useRef<HTMLInputElement>(null);
-  const audioInput = useRef<HTMLInputElement>(null);
-
-  if (recording) {
-    return (
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="tnum flex items-center gap-1.5 rounded-full bg-bad-wash px-2.5 py-1 text-sm font-medium text-bad">
-          <span className="size-2 rounded-full bg-bad" aria-hidden />
-          {formatDuration(seconds)}
-        </span>
-        <button
-          type="button"
-          onClick={onRecordCancel}
-          aria-label="Cancelar grabación"
-          title="Cancelar"
-          className="grid size-9 place-items-center rounded-xl text-muted hover:bg-wash hover:text-ink"
-        >
-          <IconX size={20} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={onRecordFinish}
-          aria-label="Detener y adjuntar audio"
-          title="Listo"
-          className="grid size-9 place-items-center rounded-xl bg-bad text-white hover:opacity-90"
-        >
-          <IconPlayerStop size={20} aria-hidden />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      <input
-        ref={imageInput}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        hidden
-        onChange={(e) => {
-          const picked = e.target.files?.[0];
-          e.target.value = '';
-          if (picked) onPick(picked);
-        }}
-      />
-      <input
-        ref={audioInput}
-        type="file"
-        accept="audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav"
-        hidden
-        onChange={(e) => {
-          const picked = e.target.files?.[0];
-          e.target.value = '';
-          if (picked) onPick(picked);
-        }}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => imageInput.current?.click()}
-        aria-label="Adjuntar imagen"
-        title="Imagen"
-        className="grid size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-wash hover:text-ink disabled:opacity-40"
-      >
-        <IconPhoto size={20} aria-hidden />
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => audioInput.current?.click()}
-        aria-label="Adjuntar archivo de audio"
-        title="Subir audio"
-        className="grid size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-wash hover:text-ink disabled:opacity-40"
-      >
-        <IconPaperclip size={20} aria-hidden />
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onRecordStart}
-        aria-label="Grabar nota de voz"
-        title="Nota de voz"
-        className="grid size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-wash hover:text-ink disabled:opacity-40"
-      >
-        <IconMicrophone size={20} aria-hidden />
-      </button>
-    </div>
+    </form>
   );
 }

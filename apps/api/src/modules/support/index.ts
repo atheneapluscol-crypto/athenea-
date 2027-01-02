@@ -68,10 +68,11 @@ class SupportController {
   }
 
   /** Con el chat cerrado: si ya le contestaron. */
-  @Get('unread') @Access('public') @RouteConfig({ rateLimit: { max: 30, timeWindow: '1 minute' } })
+  @Get('unread') @Access('public') @RouteConfig({ rateLimit: { max: 120, timeWindow: '1 minute' } })
   unread(@Request() req: Req) { return this.support.unread(req.cookies[SUPPORT_COOKIE]); }
 
-  @Get('sync') @Access('public') @RouteConfig({ rateLimit: { max: 60, timeWindow: '1 minute' } })
+  /** Muchos celulares comparten dirección, y cada chat abierto pregunta hasta 20 veces por minuto. Sin novedades solo toca Redis. */
+  @Get('sync') @Access('public') @RouteConfig({ rateLimit: { max: 600, timeWindow: '1 minute' } })
   sync(@Request() req: Req, @Query(zod(SupportSyncQuery)) query: z.output<typeof SupportSyncQuery>) {
     return this.support.sync(req.cookies[SUPPORT_COOKIE], query.after, query.v);
   }

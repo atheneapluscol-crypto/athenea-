@@ -1,28 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { buildAutoReply, businessHoursMessage, detectLicenseDelivery } from '../../src/modules/support/auto-reply.js';
+import { buildAutoReply, detectLicenseDelivery, receivedMessage } from '../../src/modules/support/auto-reply.js';
 
+const at = (iso: string) => new Date(iso);
 describe('respuesta automática de soporte', () => {
-  it('envía el horario real de atención cuando no hay respuesta reciente', () => {
-    const reply = buildAutoReply({ activeHuman: false, recentBotReplyAt: null });
-    expect(reply?.text).toContain('8 a. m.');
-    expect(reply?.text).toContain('10 p. m.');
-    expect(reply?.needsHuman).toBe(true);
+  it('dice cuándo le contestan según el día y la hora de Colombia', () => {
+    // 2027-01-01 es viernes; atienden de 8 a 22, y sábado y domingo de 9 a 22
+    expect(receivedMessage(at('2027-01-01T15:00:00Z'))).toBe('Recibimos tu mensaje. Un asesor te contesta por aquí.');
+    expect(receivedMessage(at('2027-01-01T11:00:00Z'))).toContain('Abrimos hoy a las 8 a. m.');
+    expect(receivedMessage(at('2027-01-02T03:30:00Z'))).toContain('Abrimos mañana sábado a las 9 a. m.');
+    expect(receivedMessage(at('2027-01-02T05:30:00Z'))).toContain('Abrimos hoy a las 9 a. m.');
+    expect(receivedMessage(at('2027-01-04T03:30:00Z'))).toContain('Abrimos mañana lunes a las 8 a. m.');
   });
 
-  it('no interrumpe cuando un asesor ya está atendiendo', () => {
-    expect(buildAutoReply({ activeHuman: true, recentBotReplyAt: null })).toBeNull();
-  });
-
-  it('no repite el horario antes de 6 horas', () => {
-    const now = new Date('2027-01-01T15:00:00Z');
-    const recent = new Date('2027-01-01T12:00:00Z');
-    expect(buildAutoReply({ activeHuman: false, recentBotReplyAt: recent, now })).toBeNull();
-  });
-
-  it('vuelve a enviar el horario después de 6 horas', () => {
-    const now = new Date('2027-01-01T20:00:00Z');
-    const old = new Date('2027-01-01T12:00:00Z');
-    expect(buildAutoReply({ activeHuman: false, recentBotReplyAt: old, now })?.text).toBe(businessHoursMessage());
+  it('calla si un asesor escribió hace poco o si ya lo dijo, y vuelve a hablar después', () => {
+    const now = at('2027-01-01T20:00:00Z'), recent = at('2027-01-01T17:00:00Z'), old = at('2027-01-01T12:00:00Z');
+    expect(buildAutoReply({ advisorAt: null, recentBotReplyAt: null, now })).toBe(receivedMessage(now));
+    expect(buildAutoReply({ advisorAt: recent, recentBotReplyAt: null, now })).toBeNull();
+    expect(buildAutoReply({ advisorAt: null, recentBotReplyAt: recent, now })).toBeNull();
+    expect(buildAutoReply({ advisorAt: old, recentBotReplyAt: old, now })).toBe(receivedMessage(now));
   });
 
   it('detecta cuando el asesor entrega una licencia en el chat', () => {

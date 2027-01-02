@@ -1,46 +1,48 @@
-import type { OrderStatus, SupportMessage, SupportOrder, SupportStatus } from '@athenea/contracts';
+import type { OrderStatus, SupportMessage } from '@athenea/contracts';
 import { dayKey } from './live';
 
 export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: string }> = {
-  PENDING: { label: 'Recibido', tone: 'bg-wash text-ink border-line-strong' },
-  CONFIRMED: { label: 'Confirmado', tone: 'bg-brand-wash text-brand border-brand/25' },
-  IN_PROGRESS: { label: 'En proceso', tone: 'bg-warn-wash text-warn border-warn/25' },
-  COMPLETED: { label: 'Licencia activa', tone: 'bg-ok-wash text-ok border-ok/25' },
-  CANCELLED: { label: 'Cancelado', tone: 'bg-bad-wash text-bad border-bad/25' },
+  PENDING: { label: 'Recibido', tone: 'bg-ink/6 text-ink' },
+  CONFIRMED: { label: 'Confirmado', tone: 'bg-brand-wash text-brand' },
+  IN_PROGRESS: { label: 'En proceso', tone: 'bg-warn-wash text-warn' },
+  COMPLETED: { label: 'Entregado', tone: 'bg-ok-wash text-ok' },
+  CANCELLED: { label: 'Cancelado', tone: 'bg-bad-wash text-bad' },
 };
+export const isOpenOrder = ({ status }: { status: OrderStatus }) => status !== 'COMPLETED' && status !== 'CANCELLED';
 
-export const SUPPORT_STATUS_META: Record<SupportStatus, { label: string; tone: string }> = {
-  OPEN: { label: 'Abierta', tone: 'bg-wash text-ink border-line-strong' },
-  WAITING: { label: 'Esperando', tone: 'bg-warn-wash text-warn border-warn/25' },
-  IN_PROGRESS: { label: 'En atención', tone: 'bg-brand-wash text-brand border-brand/25' },
-  RESOLVED: { label: 'Resuelta', tone: 'bg-ok-wash text-ok border-ok/25' },
-};
-
-export const isActiveLicense = (order: Pick<SupportOrder, 'status'>) => order.status === 'COMPLETED';
-
-/** Quita el encabezado repetido en avisos de pedido para que el código y el estado no salgan dos veces. */
-export function cleanSystemText(message: SupportMessage): string {
-  const raw = message.text.trim();
-  if (!message.meta.orderCode) return raw;
-  const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (lines[0]?.toLowerCase().startsWith(`actualización del pedido ${message.meta.orderCode.toLowerCase()}`)) {
-    return lines.slice(1).join('\n');
-  }
-  return raw;
+/** Lo que dice un aviso de pedido además del código y el estado, que ya salen aparte. */
+export function noticeNote({ text, meta }: SupportMessage): string {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  return (meta.orderCode && lines[0]?.toLowerCase().startsWith(`actualización del pedido ${meta.orderCode.toLowerCase()}`) ? lines.slice(1) : lines).join('\n');
 }
 
-/** Indica si conviene abrir un separador de día antes del mensaje actual. */
-export const startsNewDay = (messages: SupportMessage[], index: number) =>
-  index === 0 || dayKey(messages[index - 1]!.at) !== dayKey(messages[index]!.at);
+/** Lo nuevo sobre lo que ya había, sin repetir y en orden. */
+export function mergeMessages(known: SupportMessage[], next: SupportMessage[]) {
+  if (!next.length) return known;
+  const all = new Map([...known, ...next].map((m) => [m.id, m]));
+  return [...all.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
 
-/** Evita repetir nombre/hora cuando el mismo remitente encadena mensajes en el mismo minuto. */
-export function sameTurn(messages: SupportMessage[], index: number): boolean {
-  if (index === 0) return false;
-  const prev = messages[index - 1]!;
-  const cur = messages[index]!;
-  if (prev.sender === 'SYSTEM' || cur.sender === 'SYSTEM') return false;
-  if (prev.sender !== cur.sender || prev.authorName !== cur.authorName) return false;
-  return dayKey(prev.at) === dayKey(cur.at) && Math.abs(Date.parse(cur.at) - Date.parse(prev.at)) < 5 * 60_000;
+const quiet = ({ sender }: SupportMessage) => sender === 'SYSTEM' || sender === 'BOT';
+export const startsNewDay = (messages: SupportMessage[], i: number) => i === 0 || dayKey(messages[i - 1]!.at) !== dayKey(messages[i]!.at);
+/** Quien ya venía escribiendo sigue: no se repiten su nombre ni la hora. */
+export function sameTurn(messages: SupportMessage[], i: number): boolean {
+  const before = messages[i - 1], now = messages[i];
+  return !!before && !!now && !quiet(before) && !quiet(now) && before.sender === now.sender && before.authorName === now.authorName && !startsNewDay(messages, i) && Date.parse(now.at) - Date.parse(before.at) < 5 * 60_000;
+}
+
+const SECRET = /^(usuario|user|correo|e-?mail|cuenta|clave|contraseña|password|pin|perfil|c[oó]digo|licencia|serial)\s*:\s*(\S.*)$/i;
+export type Line = { kind: 'text'; text: string } | { kind: 'secret'; label: string; value: string };
+/** El mensaje por partes: los datos de acceso («Clave: x») van aparte, para copiarlos sin equivocarse. */
+export function readLines(text: string): Line[] {
+  const parts: Line[] = [];
+  for (const raw of text.trim().split('\n')) {
+    const found = SECRET.exec(raw.trim()), last = parts.at(-1);
+    if (found) parts.push({ kind: 'secret', label: found[1]!, value: found[2]!.trim() });
+    else if (last?.kind === 'text') last.text += `\n${raw}`;
+    else if (raw.trim()) parts.push({ kind: 'text', text: raw });
+  }
+  return parts;
 }
 
 /** Este navegador tiene una conversación abierta: solo entonces vale la pena preguntar si ya le contestaron. */

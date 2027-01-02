@@ -3,7 +3,7 @@ import { SupportChat } from '@/components/site/support-chat';
 
 export const metadata: Metadata = {
   title: 'Soporte | ATHENEA+',
-  description: 'Canal integrado de soporte y seguimiento de pedidos con tu número de documento.',
+  description: 'Escríbenos y sigue tus pedidos en un solo lugar.',
 };
 
 export default function SoportePage() {

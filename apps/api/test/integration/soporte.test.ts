@@ -87,12 +87,12 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
   const steal = await h.call('POST', '/support/orders/claim', { cookie: cookieB, body: { idempotencyKey } });
   expect(steal.status).toBe(409);
 
-  // Usuario escribe -> recibe únicamente la respuesta automática del horario de atención
+  // Usuario escribe -> recibe solo el aviso de que llegó
   const faq = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Comisiones y pagos' } });
   expect(faq.status).toBe(200);
-  expect(faq.body.messages.at(-1).text).toContain('Horario de atención');
+  expect(faq.body.messages.at(-1).text).toContain('Recibimos tu mensaje');
 
-  // Un segundo mensaje seguido no repite el horario
+  // Un segundo mensaje seguido no repite el aviso
   const secondMsg = await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Quedo atento' } });
   expect(secondMsg.status).toBe(200);
   expect(secondMsg.body.messages).toHaveLength(1);
@@ -123,18 +123,29 @@ it('flujo completo: cédula, vinculación de pedido, auto-respuesta, respuesta a
     body: { text: 'Listo Andrés, ya quedó tu pedido completado.' },
   });
   expect(replied.status).toBe(200);
+  const buckets = async () => (await h.call('GET', '/admin/support?bucket=all', { cookie: adminCookie })).body.counts;
+  expect(await buckets()).toEqual({ pending: 0, active: 1, resolved: 0, all: 1 });
 
   // Usuario sincroniza por cursor y recibe la notificación del pedido y la respuesta del admin
   const sync = await h.call('GET', `/support/sync?v=${secondMsg.body.version}&after=${secondMsg.body.messages.at(-1).id}`, { cookie: userCookie });
   expect(sync.status).toBe(200);
   expect(sync.body.changed).toBe(true);
   expect(sync.body.orders[0]).toMatchObject({ code, status: 'COMPLETED', statusNote: 'Cuenta activada y entregada' });
-  expect(sync.body.messages.some((m: { sender: string; text: string }) => m.sender === 'SYSTEM' && m.text.includes('Completado'))).toBe(true);
+  expect(sync.body.messages.some((m: { sender: string; text: string }) => m.sender === 'SYSTEM' && m.text.includes('Entregado'))).toBe(true);
   expect(sync.body.messages.some((m: { sender: string; text: string }) => m.sender === 'ADMIN' && m.text.includes('Listo Andrés'))).toBe(true);
 
   // Segundo poll con la misma versión devuelve changed: false sin cambios
   const same = await h.call('GET', `/support/sync?v=${sync.body.version}&after=${sync.body.messages.at(-1).id}`, { cookie: userCookie });
   expect(same.body).toEqual({ changed: false, version: sync.body.version });
+
+  // Si vuelve a escribir, otra vez espera respuesta, aunque ya la hubieran atendido. Y una conversación resuelta se reabre sola
+  await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Otra pregunta' } });
+  expect(await buckets()).toMatchObject({ pending: 1, active: 0 });
+  await h.call('PATCH', `/admin/support/${threadId}/status`, { cookie: adminCookie, body: { status: 'RESOLVED' } });
+  expect(await buckets()).toMatchObject({ pending: 0, resolved: 1 });
+  await h.call('POST', '/support/messages', { cookie: userCookie, body: { text: 'Falta algo' } });
+  expect(await buckets()).toMatchObject({ pending: 1, resolved: 0 });
+  expect((await h.call('GET', '/admin/dashboard', { cookie: adminCookie })).body.support.pending).toBe(1);
 });
 
 it('permite imágenes y audios privados con magic bytes y canal de difusión solo a registrados', async () => {
@@ -197,7 +208,7 @@ it('detecta entrega de licencia en el chat y activa el pedido sin copiar credenc
   });
 
   const me = await h.call('GET', '/support/me', { cookie: cookieA });
-  expect(me.body.orders[0]).toMatchObject({ status: 'COMPLETED', statusNote: 'Licencia entregada en el chat' });
+  expect(me.body.orders[0]).toMatchObject({ status: 'COMPLETED', statusNote: 'Entregado en el chat' });
   expect(me.body.orders[0].items[0]).toMatchObject({ productSlug: product.slug, categoryName: expect.any(String) });
   expect(me.body.orders[0].statusNote).not.toContain('secreta-123');
 });
@@ -250,7 +261,7 @@ it('pedir ayuda sin registro con la cédula de alguien va aparte y no muestra lo
 it('lo que preguntó antes de registrarse lo sigue viendo al entrar, con sus fotos', async () => {
   const guest = h.cookieOf((await h.call('POST', '/support/session', { body: { ...GUEST, helpWithoutRegistration: true } })).headers);
   const sent = await h.upload('/support/messages/upload', guest, 'foto.png', TINY_PNG, 'image/png', {}, { text: '¿Cómo me registro?' });
-  // Una foto también espera respuesta y recibe el horario
+  // Una foto también espera respuesta y recibe el aviso
   expect(sent.body).toMatchObject({ status: 'WAITING' });
   expect(sent.body.messages).toHaveLength(2);
   const file = sent.body.messages[0].meta.attachments[0].url.replace(/^\/api/, '');

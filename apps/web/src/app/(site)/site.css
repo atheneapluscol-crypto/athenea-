@@ -41,8 +41,19 @@ html:has(.site) { background: var(--color-night); scroll-behavior: smooth; scrol
 @keyframes screen-in-tab { from { opacity: 0; } }
 
 /* Por dónde escribirnos: una hoja que sube en celular; en computador, un menú junto al botón (la posición la pone channels.tsx) */
-.support-dialog[open] { animation: none; }
+/* El chat de soporte: en computador, un cuadro en la esquina; en celular y en `/soporte`, toda la pantalla */
+.support-dialog[open] { animation: support-in 240ms var(--ease-out); }
+.support-dialog::backdrop { background: rgb(3 9 23 / 0.6); }
+@keyframes support-in { from { opacity: 0; transform: translateY(1.25rem); } }
+.support-news { animation: screen-in-tab 160ms ease-out; }
+.support-sample > * { animation: support-in 480ms var(--ease-out) backwards; }
+.support-sample > :nth-child(2) { animation-delay: 500ms; }
+.support-sample > :nth-child(3) { animation-delay: 1100ms; }
+.support-room { height: calc(100dvh - 4rem - var(--top)); overflow-y: auto; }
+.support-room.flex { overflow: hidden; }
 .site:has(.support-page) > footer { display: none; }
+@media (width < 64rem) { .site:has(.support-page) { .site-header { display: none; } #contenido { padding-top: var(--top); } .support-room { height: calc(100dvh - var(--top) - var(--tabs)); } } }
+@media (prefers-reduced-motion: reduce) { .support-dialog[open], .support-news, .support-sample > * { animation: none; } }
 @media (width < 40rem) { body:has(.support-dialog[open]) { overflow: hidden; } }
 .channels { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 1.5rem 1.5rem 0 0; transform: translateY(100%); transition: transform 240ms var(--ease-out), opacity 140ms, display 240ms allow-discrete, overlay 240ms allow-discrete; }
 .channels:is([open], :popover-open) { animation: none; transform: none; transition-duration: 340ms; }

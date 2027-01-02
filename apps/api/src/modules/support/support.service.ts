@@ -132,6 +132,9 @@ const orderSummaryText = (o: { code: string; total: bigint; items: { productName
   return `${first.quantity} × ${first.productName}${variant}${extra}${total > 0 ? ` · ${formatCop(total)}` : ''}`;
 };
 
+/** Por responder: lo último lo escribió la persona, aunque ya la hubieran atendido antes. */
+const PENDING = Prisma.sql`(status <> 'RESOLVED' AND last_sender = 'USER')`;
+
 type SessionCtx = { tokenHash: string; threadId: string; document: string; registered: boolean };
 type Bucket = z.output<typeof AdminSupportQuery>['bucket'];
 type BucketCounts = Record<Bucket, number>;
@@ -288,24 +291,21 @@ export class SupportService {
   private async hear(session: SessionCtx, text: string, attachment?: SupportAttachment): Promise<SupportSync> {
     const scope = session.registered ? null : session.tokenHash;
     const { saved, created } = await this.db.$transaction(async (tx) => {
-      const [thread, lastBot] = await Promise.all([
-        tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }),
-        tx.supportMessage.findFirst({ where: { threadId: session.threadId, sender: 'BOT', sessionRef: scope }, orderBy: { id: 'desc' }, select: { createdAt: true } }),
-      ]);
+      const last = (sender: SupportSender) => tx.supportMessage.findFirst({ where: { threadId: session.threadId, sender, sessionRef: scope }, orderBy: { id: 'desc' }, select: { createdAt: true } });
+      const [thread, advisor, bot] = await Promise.all([tx.supportThread.findUnique({ where: { id: session.threadId }, select: { status: true } }), last('ADMIN'), last('BOT')]);
       if (!thread) throw new UnauthorizedException('Sesión no válida');
-      const attended = thread.status === 'IN_PROGRESS';
-      const reply = buildAutoReply({ activeHuman: attended, recentBotReplyAt: lastBot?.createdAt ?? null });
+      const reply = buildAutoReply({ advisorAt: advisor?.createdAt ?? null, recentBotReplyAt: bot?.createdAt ?? null });
       const created: RawMessage[] = await tx.supportMessage.createManyAndReturn({
         data: [
           { threadId: session.threadId, sender: 'USER', sessionRef: scope, text, meta: (attachment ? { attachments: [attachment] } : {}) as unknown as Prisma.InputJsonValue },
-          ...(reply ? [{ threadId: session.threadId, sender: 'BOT', sessionRef: scope, text: reply.text }] : []),
+          ...(reply ? [{ threadId: session.threadId, sender: 'BOT', sessionRef: scope, text: reply }] : []),
         ],
         select: { id: true, sender: true, authorName: true, text: true, meta: true, createdAt: true },
       });
       const saved = await tx.supportThread.update({
         where: { id: session.threadId },
         data: {
-          status: attended ? 'IN_PROGRESS' : 'WAITING',
+          status: thread.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'WAITING',
           version: { increment: 1 },
           lastMessage: previewOf(text) || labelOf(attachment),
           lastSender: 'USER',
@@ -392,7 +392,7 @@ export class SupportService {
 
   async listThreads({ bucket, q, page, pageSize }: z.output<typeof AdminSupportQuery>): Promise<{ items: SupportThreadRow[]; total: number; page: number; pageSize: number; counts: BucketCounts }> {
     const skip = (page - 1) * pageSize;
-    const statusFilter = (b: Bucket) => (b === 'pending' ? Prisma.sql`status IN ('OPEN', 'WAITING')` : b === 'active' ? Prisma.sql`status = 'IN_PROGRESS'` : b === 'resolved' ? Prisma.sql`status = 'RESOLVED'` : Prisma.sql`TRUE`);
+    const statusFilter = (b: Bucket) => (b === 'pending' ? PENDING : b === 'active' ? Prisma.sql`status <> 'RESOLVED' AND NOT ${PENDING}` : b === 'resolved' ? Prisma.sql`status = 'RESOLVED'` : Prisma.sql`TRUE`);
     const like = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
 
     // Quien entró y todavía no ha escrito no espera nada de nadie
@@ -416,8 +416,8 @@ export class SupportService {
         LIMIT ${pageSize} OFFSET ${skip}`,
       this.db.$queryRaw<BucketCounts[]>`
         SELECT
-          (count(*) FILTER (WHERE status IN ('OPEN', 'WAITING')))::int AS pending,
-          (count(*) FILTER (WHERE status = 'IN_PROGRESS'))::int AS active,
+          (count(*) FILTER (WHERE ${statusFilter('pending')}))::int AS pending,
+          (count(*) FILTER (WHERE ${statusFilter('active')}))::int AS active,
           (count(*) FILTER (WHERE status = 'RESOLVED'))::int AS resolved,
           count(*)::int AS all
         FROM support_threads WHERE ${baseWhere}`,
@@ -517,9 +517,9 @@ export class SupportService {
         const open = await tx.order.findMany({ where: { document: thread.document, status: { in: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'] } }, select: { id: true, code: true }, take: 2 });
         if (open.length === 1) {
           const { id: orderId, code } = open[0]!;
-          await tx.order.update({ where: { id: orderId }, data: { status: 'COMPLETED', statusNote: 'Licencia entregada en el chat', updatedAt: new Date() } });
+          await tx.order.update({ where: { id: orderId }, data: { status: 'COMPLETED', statusNote: 'Entregado en el chat', updatedAt: new Date() } });
           const sys = await tx.supportMessage.create({
-            data: { ...author, sender: 'SYSTEM', text: `Actualización del pedido ${code}: Completado\nLicencia activada`, meta: { orderCode: code, status: 'COMPLETED', statusNote: 'Licencia activada' } },
+            data: { ...author, sender: 'SYSTEM', text: `Actualización del pedido ${code}: Entregado`, meta: { orderCode: code, status: 'COMPLETED', statusNote: null } },
           });
           lastAt = sys.createdAt;
         }

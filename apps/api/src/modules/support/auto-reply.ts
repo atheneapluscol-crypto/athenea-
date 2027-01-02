@@ -5,49 +5,36 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING: 'Recibido',
   CONFIRMED: 'Confirmado',
   IN_PROGRESS: 'En proceso',
-  COMPLETED: 'Completado',
+  COMPLETED: 'Entregado',
   CANCELLED: 'Cancelado',
 };
 
-const HOURS_COOLDOWN_MS = 6 * 60 * 60_000;
+const QUIET_MS = 6 * 60 * 60_000;
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+const NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const formatHour = (hhmm: string) => {
-  const [rawH = '0', rawM = '00'] = hhmm.split(':');
-  const h = Number(rawH);
-  const period = h >= 12 ? 'p. m.' : 'a. m.';
-  const hour12 = h % 12 || 12;
-  return rawM === '00' ? `${hour12} ${period}` : `${hour12}:${rawM} ${period}`;
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return `${h === 12 || h === 0 ? 12 : h % 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'p. m.' : 'a. m.'}`;
 };
 
-/** Horario real tomado de `CONTENT.contact.hours` para que nunca quede desfasado. */
-export function businessHoursMessage(): string {
-  const { monday, saturday } = CONTENT.contact.hours;
-  return `Horario de atención: lunes a viernes de ${formatHour(monday.from)} a ${formatHour(monday.to)}, y sábado y domingo de ${formatHour(saturday.from)} a ${formatHour(saturday.to)} (hora Colombia). Tu mensaje quedó registrado y un asesor te responderá por aquí.`;
-}
-
-export interface AutoReplyResult {
-  text: string;
-  needsHuman: boolean;
-}
-
-/**
- * Única respuesta automática del chat: el horario de atención.
- * No interrumpe cuando un asesor ya atiende (`activeHuman`) ni se repite antes de 6 horas.
- */
-export function buildAutoReply(context: {
-  activeHuman: boolean;
-  recentBotReplyAt: Date | null;
-  now?: Date;
-}): AutoReplyResult | null {
-  if (context.activeHuman) return null;
-  const nowMs = (context.now ?? new Date()).getTime();
-  if (context.recentBotReplyAt && nowMs - context.recentBotReplyAt.getTime() < HOURS_COOLDOWN_MS) {
-    return null;
+/** Recibido, y cuándo le contestan: con el horario de `CONTENT.contact.hours` y la hora de Colombia, que es siempre UTC-5. */
+export function receivedMessage(now = new Date()): string {
+  const local = new Date(now.getTime() - 5 * 3_600_000), today = local.getUTCDay(), time = local.toISOString().slice(11, 16);
+  const got = 'Recibimos tu mensaje.', later = 'y te contestamos por aquí.';
+  for (let i = 0; i <= 7; i++) {
+    const day = (today + i) % 7, { open, from, to } = CONTENT.contact.hours[DAYS[day]!];
+    if (!open || (i === 0 && time >= to)) continue;
+    if (i === 0 && time >= from) break;
+    return `${got} Abrimos ${['hoy', `mañana ${NAMES[day]!}`][i] ?? `el ${NAMES[day]!}`} a las ${formatHour(from)} ${later}`;
   }
-  return {
-    text: businessHoursMessage(),
-    needsHuman: true,
-  };
+  return `${got} Un asesor te contesta por aquí.`;
+}
+
+/** Única respuesta automática del chat. Calla si un asesor escribió hace poco, y no se repite antes de 6 horas. */
+export function buildAutoReply({ advisorAt, recentBotReplyAt, now = new Date() }: { advisorAt: Date | null; recentBotReplyAt: Date | null; now?: Date }): string | null {
+  const recent = (at: Date | null) => at !== null && now.getTime() - at.getTime() < QUIET_MS;
+  return recent(advisorAt) || recent(recentBotReplyAt) ? null : receivedMessage(now);
 }
 
 const READY_RE = /(?<!sin )\blicencia\s+(?:ya\s+)?(?:est[aá]\s+|qued[oó]\s+)?(?:activada|activa|entregada|lista|asignada)\b/i;
